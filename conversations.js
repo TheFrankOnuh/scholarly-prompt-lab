@@ -15,6 +15,9 @@
   const MAX_IMPORT = 20 * 1024 * 1024;
   const MAX_EXPORT_FILE = 200 * 1024 * 1024;
 
+  /* Adds children to a node, leaving out empty values: the browser's own append() would
+     write null or undefined as text. */
+  function add(n, ...kids) { kids.forEach((c) => { if (c !== null && c !== undefined && c !== false) n.append(c); }); return n; }
   function el(tag, attrs, kids) {
     const n = document.createElement(tag);
     Object.keys(attrs || {}).forEach((k) => {
@@ -418,7 +421,7 @@
   function tag(text, cls) { return el("span", { class: "ctag " + (cls || ""), text }); }
   function renderList() {
     const ul = $("convList"); ul.replaceChildren();
-    if (!convs.length) ul.append(el("li", { class: "muted small", text: available ? "None yet." : "Not available in this browser." }));
+    if (!convs.length) add(ul, el("li", { class: "muted small", text: available ? "None yet." : "Not available in this browser." }));
     convs.forEach((c) => {
       const cnt = P.counts(c), cov = P.coverage(c);
       const b = el("button", { type: "button", class: "conv-pick", "aria-current": c.id === selectedId ? "true" : null }, [
@@ -426,7 +429,7 @@
         el("span", { class: "conv-pick-meta" }, [plural(cnt.researcher_prompts, "prompt") + " · " + plural(cnt.ai_responses, "response") + (cnt.branches > 1 ? " · " + cnt.branches + " branches" : "") + " · ", covTag(cov)])
       ]);
       b.addEventListener("click", () => select(c.id));
-      ul.append(el("li", {}, [b]));
+      add(ul, el("li", {}, [b]));
     });
   }
 
@@ -435,23 +438,23 @@
     const box = $("convMain"); box.replaceChildren();
     const c = current();
     if (!c) {
-      box.append(el("p", { class: "hint", text: "Choose a conversation from the list." }));
+      add(box, el("p", { class: "hint", text: "Choose a conversation from the list." }));
       return;
     }
-    box.append(headerView(c), aboutView(c), coverageView(c), toolsView(c), el("p", { class: "status", id: "convStatus", role: "status" }));
+    add(box, headerView(c), aboutView(c), coverageView(c), toolsView(c), el("p", { class: "status", id: "convStatus", role: "status" }));
     const open = c.discrepancies.filter((d) => !d.resolved);
-    if (open.length) box.append(el("p", { class: "notice warn", text: plural(open.length, "documented discrepancy", "documented discrepancies") + " between the AI-generated session record and the original conversation record " + (open.length === 1 ? "is" : "are") + " shown below. The original wording is kept, and the AI's wording is retained with each discrepancy for scholarly examination. Review each one to complete the verification." }));
+    if (open.length) add(box, el("p", { class: "notice warn", text: plural(open.length, "documented discrepancy", "documented discrepancies") + " between the AI-generated session record and the original conversation record " + (open.length === 1 ? "is" : "are") + " shown below. The original wording is kept, and the AI's wording is retained with each discrepancy for scholarly examination. Review each one to complete the verification." }));
     const seg = el("div", { class: "seg cv-views", role: "group", "aria-label": "View" });
-    VIEWS.forEach(([v, label]) => seg.append(btn(label, () => { view = v; renderMain(); const b = $("convMain").querySelector('.cv-views button[aria-pressed="true"]'); if (b) b.focus(); }, "", { "aria-pressed": String(view === v) })));
+    VIEWS.forEach(([v, label]) => add(seg, btn(label, () => { view = v; renderMain(); const b = $("convMain").querySelector('.cv-views button[aria-pressed="true"]'); if (b) b.focus(); }, "", { "aria-pressed": String(view === v) })));
     const adm = el("input", { type: "checkbox", id: "cvAdmin" }); adm.checked = showAdmin;
     adm.addEventListener("change", () => { showAdmin = adm.checked; renderMain(); });
-    box.append(el("div", { class: "cv-view" }, [seg, (view === "conv" || view === "prompts") ? el("label", { class: "check" }, [adm, el("span", { text: "Show administrative messages" })]) : null]));
-    if (view === "prompts") box.append(promptsView(c));
-    else if (view === "claims") box.append(claimsView(c));
-    else if (view === "analysis") box.append(analysisView(c));
-    else if (view === "timeline") box.append(timelineView(c));
-    else if (view === "branches") box.append(branchesView(c));
-    else box.append(conversationView(c), addTurnForm(c));
+    add(box, el("div", { class: "cv-view" }, [seg, (view === "conv" || view === "prompts") ? el("label", { class: "check" }, [adm, el("span", { text: "Show administrative messages" })]) : null]));
+    if (view === "prompts") add(box, promptsView(c));
+    else if (view === "claims") add(box, claimsView(c));
+    else if (view === "analysis") add(box, analysisView(c));
+    else if (view === "timeline") add(box, timelineView(c));
+    else if (view === "branches") add(box, branchesView(c));
+    else add(box, conversationView(c), addTurnForm(c));
   }
   function headerView(c) {
     const title = el("input", { id: "cvTitle", class: "conv-keep", value: c.title });
@@ -470,33 +473,33 @@
   }
   function aboutView(c) {
     const det = el("details", { class: "cv-sub cv-about" });
-    det.append(el("summary", { text: "About this conversation: purpose, study condition, final interpretation and notes" }));
+    add(det, el("summary", { text: "About this conversation: purpose, study condition, final interpretation and notes" }));
     const mk = (id, label, value, rows, onchange, hint) => {
       const inp = rows ? el("textarea", { id, rows: String(rows), class: "conv-keep", dir: "auto" }) : el("input", { id, class: "conv-keep", value });
       if (rows) inp.value = value;
       inp.addEventListener("change", () => { onchange(inp.value); saveSoon(c); });
       return field(id, label, inp, hint);
     };
-    det.append(
+    add(det, 
       mk("cvPurpose", "Research purpose of this conversation", c.purpose, 2, (v) => { c.purpose = v; }),
       c.question ? el("p", { class: "small" }, [el("strong", { text: "Research question: " }), el("span", { class: "conv-keep", text: c.question })]) : null
     );
     const cond = el("select", { id: "cvCond" });
-    cond.append(el("option", { value: "custom", text: "Prompt from the Build tab" }));
-    (A.CONDITIONS || []).forEach((x) => cond.append(el("option", { value: x.id, text: "Study condition " + x.n + ": " + x.name })));
+    add(cond, el("option", { value: "custom", text: "Prompt from the Build tab" }));
+    (A.CONDITIONS || []).forEach((x) => add(cond, el("option", { value: x.id, text: "Study condition " + x.n + ": " + x.name })));
     cond.value = c.condition || "custom";
     cond.addEventListener("change", () => { c.condition = cond.value; saveSoon(c); });
     const design = el("select", { id: "cvDesign" });
-    [["", "Not stated"], ["standardised", "Standardised: predetermined follow-up prompts"], ["adaptive", "Adaptive: follow-ups respond to the answers"]].forEach(([v, l]) => design.append(el("option", { value: v, text: l })));
+    [["", "Not stated"], ["standardised", "Standardised: predetermined follow-up prompts"], ["adaptive", "Adaptive: follow-ups respond to the answers"]].forEach(([v, l]) => add(design, el("option", { value: v, text: l })));
     design.value = c.sequenceDesign || "";
     design.addEventListener("change", () => { c.sequenceDesign = design.value; saveSoon(c); });
     const status = el("select", { id: "cvStatusSel" });
-    [["open", "Open: the conversation may continue"], ["ended", "Ended: documentation of this session is complete"]].forEach(([v, l]) => status.append(el("option", { value: v, text: l })));
+    [["open", "Open: the conversation may continue"], ["ended", "Ended: documentation of this session is complete"]].forEach(([v, l]) => add(status, el("option", { value: v, text: l })));
     status.value = c.sessionStatus;
     status.addEventListener("change", () => { c.sessionStatus = status.value; c.events.push({ type: "session_" + status.value, at: now(), lab_version: A.VERSION }); save(c).then(renderMain); });
     const adm = el("input", { type: "checkbox", id: "cvScoreAdmin" }); adm.checked = c.scoreAdmin;
     adm.addEventListener("change", () => { c.scoreAdmin = adm.checked; save(c).then(renderMain); });
-    det.append(
+    add(det, 
       el("div", { class: "row" }, [field("cvCond", "Study condition", cond), mk("cvGroup", "Comparison group", c.group, 0, (v) => { c.group = v.trim(); }, "Conversations with the same group are compared in the Sensitivity study.")]),
       field("cvDesign", "Follow-up sequence", design, "A standardised sequence uses the same follow-up prompts in every condition; an adaptive sequence responds to the answers. They answer different questions."),
       field("cvStatusSel", "Session", status),
@@ -518,7 +521,7 @@
       el("p", { class: "small muted", text: [plural(cnt.researcher_prompts, "researcher prompt"), plural(cnt.ai_responses, "AI response"), plural(cnt.administrative, "administrative message"), plural(cnt.gaps, "gap")].concat(cnt.branches > 1 ? [cnt.branches + " branches"] : []).join(" · ") })
     ]);
     if (cov.status !== "partial" && c.turns.length) {
-      box.append(btn(c.completeConfirmed ? "Withdraw my confirmation" : "Confirm that the record is complete", () => {
+      add(box, btn(c.completeConfirmed ? "Withdraw my confirmation" : "Confirm that the record is complete", () => {
         if (!c.completeConfirmed && !confirm("Confirm that every researcher prompt and every response in this conversation is recorded here? Only confirm this after checking the record against the conversation itself.")) return;
         c.completeConfirmed = !c.completeConfirmed;
         c.events.push({ type: c.completeConfirmed ? "complete_confirmed" : "complete_withdrawn", at: now(), lab_version: A.VERSION });
@@ -531,7 +534,7 @@
     const outstanding = P.outstandingFields(c.metadata, c).length;
     const conflicts = P.FIELDS.filter((f) => P.fieldConflict(c.metadata[f.id])).length;
     const tools = el("div", { class: "actions cv-tools" });
-    tools.append(btn("Import a record, transcript or export", () => openImport(c), ""),
+    add(tools, btn("Import a record, transcript or export", () => openImport(c), ""),
       btn("Metadata" + (conflicts ? ": sources disagree on " + plural(conflicts, "item") : outstanding ? ": " + plural(outstanding, "required item") + " outstanding" : ": required items done"), () => openMeta(c), "ghost"),
       btn("Design a follow-up prompt", () => openBuilder(c), "ghost"),
       btn("Redacted copy", () => openRedaction(c), "ghost"),
@@ -550,14 +553,14 @@
     const list = el("div", { class: "cv-turns" });
     const path = P.activePath(c);
     const gapsAt = (id) => c.gaps.filter((g) => g.after_turn === id);
-    gapsAt(null).forEach((g) => list.append(gapRow(c, g)));
+    gapsAt(null).forEach((g) => add(list, gapRow(c, g)));
     path.forEach((t) => {
       if (!showAdmin && t.kind === "administrative") return;
-      list.append(turnView(c, t, path));
-      c.discrepancies.filter((d) => d.status === "ai_only" && d.turn_id === t.turn_id).forEach((d) => list.append(aiOnlyRow(c, d)));
-      gapsAt(t.turn_id).forEach((g) => list.append(gapRow(c, g)));
+      add(list, turnView(c, t, path));
+      c.discrepancies.filter((d) => d.status === "ai_only" && d.turn_id === t.turn_id).forEach((d) => add(list, aiOnlyRow(c, d)));
+      gapsAt(t.turn_id).forEach((g) => add(list, gapRow(c, g)));
     });
-    if (!c.turns.length) list.append(el("p", { class: "hint", text: c.prompt ? "The prompt you copied is stored with this session. Import the AI system's record, the transcript or the provider's export when you have them, or add turns one by one below." : "Import the transcript of the conversation or the provider's data export, or add turns one by one below." }));
+    if (!c.turns.length) add(list, el("p", { class: "hint", text: c.prompt ? "The prompt you copied is stored with this session. Import the AI system's record, the transcript or the provider's export when you have them, or add turns one by one below." : "Import the transcript of the conversation or the provider's data export, or add turns one by one below." }));
     return list;
   }
   function positionNote(c, t, path) {
@@ -586,42 +589,42 @@
       t.model && t.model.value ? el("span", { class: "muted small conv-keep", text: " · model " + t.model.value }) : null
     ]);
     const text = el("div", { class: "cv-text conv-keep", dir: "auto", text: t.text });
-    art.append(head, versionNav(c, t), text);
+    add(art, head, versionNav(c, t), text);
     if (t.text.length > 1400) {
       text.classList.add("clamped");
       const more = btn("Show the whole text", () => { const open = text.classList.toggle("clamped"); more.setAttribute("aria-expanded", String(!open)); more.textContent = open ? "Show the whole text" : "Show less"; }, "ghost small-btn", { "aria-expanded": "false" });
-      art.append(more);
+      add(art, more);
     }
-    c.discrepancies.filter((d) => d.turn_id === t.turn_id && d.status !== "ai_only").forEach((d) => art.append(discrepancyView(c, t, d)));
-    if (t.corrections.length) art.append(el("details", { class: "cv-sub" }, [el("summary", { text: "Corrected by the researcher (" + t.corrections.length + ")" }),
+    c.discrepancies.filter((d) => d.turn_id === t.turn_id && d.status !== "ai_only").forEach((d) => add(art, discrepancyView(c, t, d)));
+    if (t.corrections.length) add(art, el("details", { class: "cv-sub" }, [el("summary", { text: "Corrected by the researcher (" + t.corrections.length + ")" }),
       el("ol", {}, t.corrections.map((x) => el("li", {}, [el("span", { class: "muted small", text: niceTime(x.at) + (x.reason ? " · " + x.reason : "") }), el("div", { class: "cv-text conv-keep small", dir: "auto", text: "Before: " + x.old })])))]));
-    if (isR && t.designedId) art.append(designedView(c, t));
-    if (isR && t.kind !== "administrative") art.append(classifyView(c, t));
-    if (!isR && (t.kind !== "administrative" || c.scoreAdmin)) art.append(evaluateView(c, t, path));
+    if (isR && t.designedId) add(art, designedView(c, t));
+    if (isR && t.kind !== "administrative") add(art, classifyView(c, t));
+    if (!isR && (t.kind !== "administrative" || c.scoreAdmin)) add(art, evaluateView(c, t, path));
     const claimsHere = c.claims.filter((cl) => cl.turn_id === t.turn_id || cl.events.some((e) => e.turn_id === t.turn_id));
-    if (claimsHere.length) art.append(el("p", { class: "small" }, [el("strong", { text: "Claims: " }), ...claimsHere.map((cl) => btn(cl.id + (cl.turn_id === t.turn_id ? " introduced" : " · " + (P.CLAIM_EVENTS[(cl.events.find((e) => e.turn_id === t.turn_id) || {}).type] || "").toLowerCase()), () => { view = "claims"; renderMain(); const n = $("claim-" + cl.id); if (n) { n.scrollIntoView({ block: "start" }); n.focus(); } }, "ghost small-btn"))]));
-    art.append(detailsView(c, t, path), turnActions(c, t));
+    if (claimsHere.length) add(art, el("p", { class: "small" }, [el("strong", { text: "Claims: " }), ...claimsHere.map((cl) => btn(cl.id + (cl.turn_id === t.turn_id ? " introduced" : " · " + (P.CLAIM_EVENTS[(cl.events.find((e) => e.turn_id === t.turn_id) || {}).type] || "").toLowerCase()), () => { view = "claims"; renderMain(); const n = $("claim-" + cl.id); if (n) { n.scrollIntoView({ block: "start" }); n.focus(); } }, "ghost small-btn"))]));
+    add(art, detailsView(c, t, path), turnActions(c, t));
     return art;
   }
   function diffView(other, mine) {
     const box = el("div", { class: "cv-diff conv-keep", dir: "auto" });
-    P.diffWords(other, mine).forEach((p) => box.append(p.t === "same" ? document.createTextNode(p.s) : el(p.t === "del" ? "del" : "ins", { text: p.s })));
+    P.diffWords(other, mine).forEach((p) => add(box, p.t === "same" ? document.createTextNode(p.s) : el(p.t === "del" ? "del" : "ins", { text: p.s })));
     return box;
   }
   function discrepancyView(c, t, d) {
     const box = el("div", { class: "cv-disc" + (d.resolved ? " is-done" : "") }, [el("p", {}, [el("strong", { text: P.DISCREPANCY_LABELS[d.status] + "." }), d.resolved ? " Reviewed." : ""])]);
     if (d.text != null && d.status !== "ai_omitted") {
       const which = d.status === "differs_from_copied_prompt" ? "the prompt copied from the Lab" : d.status === "conflict" ? "the other record" : "the AI's wording";
-      box.append(el("details", {}, [el("summary", { text: "Compare with " + which }),
+      add(box, el("details", {}, [el("summary", { text: "Compare with " + which }),
         el("p", { class: "small muted", text: "Struck through: only in " + which + ". Underlined: only in the text recorded above." }), diffView(d.text, t.text)]));
     }
-    if (!d.resolved) box.append(btn("Mark as reviewed", () => { d.resolved = true; save(c).then(renderMain, (e) => say(failMessage(e))); }));
+    if (!d.resolved) add(box, btn("Mark as reviewed", () => { d.resolved = true; save(c).then(renderMain, (e) => say(failMessage(e))); }));
     return box;
   }
   function aiOnlyRow(c, d) {
     const box = el("div", { class: "cv-disc cv-aionly" + (d.resolved ? " is-done" : "") }, [el("p", {}, [el("strong", { text: P.DISCREPANCY_LABELS.ai_only + "." }), " It is not in the original conversation, so it was not added."]),
       el("div", { class: "cv-text conv-keep small", dir: "auto", text: d.text || "" })]);
-    if (!d.resolved) box.append(btn("Mark as reviewed", () => { d.resolved = true; save(c).then(renderMain); }));
+    if (!d.resolved) add(box, btn("Mark as reviewed", () => { d.resolved = true; save(c).then(renderMain); }));
     return box;
   }
   function gapRow(c, g) {
@@ -629,7 +632,7 @@
     const what = { researcher_prompt: "A researcher prompt is missing", ai_response: "An AI response is missing", both: "A prompt and its response are missing", unknown: "Something is missing" }[g.missing];
     const row = el("div", { class: "cv-gap" + (g.resolved ? " is-done" : ""), role: "note" }, [el("strong", { text: g.resolved ? "Gap filled. " : "Gap. " }), what + (whoBy ? " (" + whoBy + ")" : "") + ". ", g.reason ? el("span", { class: "conv-keep", text: g.reason }) : null]);
     if (!g.resolved) {
-      row.append(" ", btn("Restore the missing turn here", () => { openInsert(c, g.after_turn, g.missing === "ai_response" ? "ai" : "researcher"); }),
+      add(row, " ", btn("Restore the missing turn here", () => { openInsert(c, g.after_turn, g.missing === "ai_response" ? "ai" : "researcher"); }),
         " ", btn("Mark as filled", () => {
           if (!confirm("Mark this gap as filled? Do this only once the missing turn has been added to the record.")) return;
           g.resolved = true; g.resolved_by = "researcher"; save(c).then(renderAll, (e) => say(failMessage(e)));
@@ -653,7 +656,7 @@
     };
     label();
     const sug = t.classification.filter((x) => x.status === "suggested");
-    if (sug.length) det.append(el("div", { class: "cv-sug" }, [el("p", { class: "small", text: "The AI-generated record suggests these purposes. They count only once you accept them." }),
+    if (sug.length) add(det, el("div", { class: "cv-sug" }, [el("p", { class: "small", text: "The AI-generated record suggests these purposes. They count only once you accept them." }),
       ...sug.map((x) => el("span", { class: "row-inline" }, [tag(P.labelOf(x.category)), btn("Accept", () => { x.status = "researcher"; save(c).then(renderMain); }), btn("Reject", () => { t.classification = t.classification.filter((y) => y !== x); save(c).then(renderMain); })]))]));
     const grid = el("div", { class: "cv-tax", role: "group", "aria-label": "Purpose of prompt " + t.turn_id });
     let note;
@@ -666,13 +669,13 @@
         if (x.id === "researcher_defined") note.hidden = !cb.checked;
         label(); saveSoon(c);
       });
-      grid.append(el("label", { class: "check", for: id, title: x.def }, [cb, el("span", {}, [x.label, el("small", { text: x.def })])]));
+      add(grid, el("label", { class: "check", for: id, title: x.def }, [cb, el("span", {}, [x.label, el("small", { text: x.def })])]));
     });
     const rd = t.classification.find((y) => y.category === "researcher_defined");
     note = el("input", { "aria-label": "Your own category for prompt " + t.turn_id, placeholder: "Name your own category", value: rd && rd.note ? rd.note : "" });
     note.hidden = !rd;
     note.addEventListener("change", () => { const x = t.classification.find((y) => y.category === "researcher_defined"); if (x) { x.note = note.value.trim(); label(); saveSoon(c); } });
-    det.append(sum, el("p", { class: "hint", text: "Choose every purpose that applies. The classification is kept beside the prompt and never changes its wording." }), grid, note);
+    add(det, sum, el("p", { class: "hint", text: "Choose every purpose that applies. The classification is kept beside the prompt and never changes its wording." }), grid, note);
     return det;
   }
   function promptBefore(path, t) {
@@ -694,7 +697,7 @@
     CRIT.forEach((cr) => {
       const id = "ev-" + t.turn_id + "-" + cr.id;
       const sel = el("select", { id });
-      [["", "–"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["na", "Not applicable"]].forEach(([v, l]) => sel.append(el("option", { value: v, text: l })));
+      [["", "–"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["na", "Not applicable"]].forEach(([v, l]) => add(sel, el("option", { value: v, text: l })));
       sel.value = ev && ev.na[cr.id] ? "na" : ev && ev.scores[cr.id] ? ev.scores[cr.id] : "";
       const reason = el("input", { "aria-label": "Why " + cr.label.toLowerCase() + " does not apply to " + t.turn_id, placeholder: "Why it does not apply (required)", value: ev && ev.na[cr.id] ? ev.na[cr.id] : "" });
       reason.hidden = sel.value !== "na";
@@ -707,7 +710,7 @@
         e.at = now(); label(); saveSoon(c);
       };
       sel.addEventListener("change", apply); reason.addEventListener("change", apply);
-      rows.append(el("div", { class: "cv-crit" }, [el("label", { for: id }, [cr.label, el("small", { text: cr.help })]), sel, reason]));
+      add(rows, el("div", { class: "cv-crit" }, [el("label", { for: id }, [cr.label, el("small", { text: cr.help })]), sel, reason]));
     });
     const evId = "evr-" + t.turn_id, ntId = "evn-" + t.turn_id;
     const whoIn = el("input", { id: evId, value: ev ? ev.evaluator : "", placeholder: "Initials or role" });
@@ -716,7 +719,7 @@
     notes.addEventListener("change", () => { get().notes = notes.value; saveSoon(c); });
     const pr = promptBefore(path, t);
     const prev = pr ? promptBefore(path, pr) : null;
-    det.append(sum, el("p", { class: "hint", text: "Score this response on the six criteria, 1 (poor) to 5 (strong). Your scores are researcher-confirmed. Mark a criterion not applicable only with a reason; it is not a score and is never averaged." }),
+    add(det, sum, el("p", { class: "hint", text: "Score this response on the six criteria, 1 (poor) to 5 (strong). Your scores are researcher-confirmed. Mark a criterion not applicable only with a reason; it is not a score and is never averaged." }),
       el("details", { class: "cv-prompt-ref" }, [el("summary", { text: "The prompt this answers" + (pr ? " (" + pr.turn_id + ")" : "") }), el("div", { class: "cv-text conv-keep small", dir: "auto", text: pr ? pr.text : "No researcher prompt is recorded before this response." })]),
       prev || (pr && path.indexOf(pr) > 0) ? el("details", { class: "cv-prompt-ref" }, [el("summary", { text: "The exchange before it" }), el("div", { class: "cv-text conv-keep small", dir: "auto", text: (() => { const i = path.indexOf(pr); return path.slice(Math.max(0, i - 2), i).map((x) => x.turn_id + ": " + short(x.text, 600)).join("\n\n"); })() })]) : null,
       rows, field(evId, "Evaluator", whoIn), field(ntId, "Evaluation notes", notes), suggestionsView(c, t, pr));
@@ -730,15 +733,15 @@
       box.replaceChildren(el("p", { class: "label-like", text: "Suggestions (not scores)" }));
       const e = t.evaluation || {};
       const line = (label, s) => s && Object.keys(s.scores || {}).length ? el("p", { class: "small" }, [el("strong", { text: label + ": " }), CRIT.filter((cr) => s.scores[cr.id] && s.scores[cr.id].score != null).map((cr) => cr.label + " " + s.scores[cr.id].score).join("; ")]) : null;
-      if (e.checks) box.append(el("p", { class: "small", text: "Automatic checks: " + e.checks.summary + "." }), line("Suggested by the checks", e.checks));
-      if (e.second) box.append(line("Second-model assessment" + (e.second.model ? " by " + e.second.model : ""), e.second), e.second.overall ? el("p", { class: "small conv-keep", text: "“" + e.second.overall + "”" }) : null);
-      box.append(el("div", { class: "actions" }, [
+      if (e.checks) add(box, el("p", { class: "small", text: "Automatic checks: " + e.checks.summary + "." }), line("Suggested by the checks", e.checks));
+      if (e.second) add(box, line("Second-model assessment" + (e.second.model ? " by " + e.second.model : ""), e.second), e.second.overall ? el("p", { class: "small conv-keep", text: "“" + e.second.overall + "”" }) : null);
+      add(box, el("div", { class: "actions" }, [
         A.checkOutput ? btn("Check this response's quotations against the sources", () => { const r = A.checkOutput(t.text); get().checks = { summary: r.summary, scores: r.suggested, at: now() }; saveSoon(c); show(); say(r.summary + "."); }) : null,
         A.evalPrompt ? btn("Copy a second-model evaluation prompt", () => A.copy && A.copy(A.evalPrompt(pr ? pr.text : "", t.text), "convStatus")) : null]));
       if (A.parseEval) {
         const mId = "smm-" + t.turn_id, rId = "smr-" + t.turn_id;
         const m = el("input", { id: mId, placeholder: "The evaluating system and its version" }), r = el("textarea", { id: rId, rows: "3", placeholder: "Paste the evaluator's reply (JSON)" });
-        box.append(el("details", { class: "cv-sub" }, [el("summary", { text: "Record a second-model assessment" }),
+        add(box, el("details", { class: "cv-sub" }, [el("summary", { text: "Record a second-model assessment" }),
           el("p", { class: "hint", text: "Paste the prompt into a different AI system, then its reply here. Its scores are recorded as suggestions; they do not count until you choose your own scores above." }),
           field(mId, "Evaluator", m), field(rId, "Evaluator's reply", r),
           btn("Record as suggestions", () => { const v = A.parseEval(r.value); if (!v.ok) { say(v.error); return; } get().second = { scores: v.scores, model: m.value.trim() || v.model || "", overall: v.overall || "", errors: (v.errors || []).length, at: now() }; saveSoon(c); show(); say("Second-model assessment recorded as suggestions."); }, "")]));
@@ -751,7 +754,7 @@
   function detailsView(c, t, path) {
     const det = el("details", { class: "cv-sub cv-details" });
     const on = Object.keys(t.flags || {}).filter((k) => t.flags[k] && t.flags[k].on);
-    det.append(el("summary", { text: "Details" + (on.length ? ": " + on.map((k) => P.FLAG_LABELS[k].toLowerCase()).join("; ") : "") + (t.refs.length ? " · refers to " + t.refs.join(", ") : "") }));
+    add(det, el("summary", { text: "Details" + (on.length ? ": " + on.map((k) => P.FLAG_LABELS[k].toLowerCase()).join("; ") : "") + (t.refs.length ? " · refers to " + t.refs.join(", ") : "") }));
     const keys = t.role === "ai" ? ["error", "evidence", "scope", "theory"] : ["evidence", "instruction", "scope", "theory", "correction", "decision"];
     const box = el("div", { class: "cv-flags" });
     keys.forEach((k) => {
@@ -762,21 +765,21 @@
       if (k === "evidence") { const s = el("input", { "aria-label": "Source identifiers introduced at " + t.turn_id, placeholder: "Source identifiers, e.g. DOC-03", value: f.sources || "" }); s.addEventListener("change", () => { (t.flags[k] = t.flags[k] || { on: true }).sources = s.value.trim(); saveSoon(c); }); extra.push(s); }
       if (k === "error") {
         const s = el("select", { "aria-label": "Same error as an earlier response" });
-        s.append(el("option", { value: "", text: "A new error" }));
-        path.filter((x) => x.role === "ai" && path.indexOf(x) < path.indexOf(t) && x.flags && x.flags.error && x.flags.error.on).forEach((x) => s.append(el("option", { value: x.turn_id, text: "The same error as in " + x.turn_id + " (persistent)" })));
+        add(s, el("option", { value: "", text: "A new error" }));
+        path.filter((x) => x.role === "ai" && path.indexOf(x) < path.indexOf(t) && x.flags && x.flags.error && x.flags.error.on).forEach((x) => add(s, el("option", { value: x.turn_id, text: "The same error as in " + x.turn_id + " (persistent)" })));
         s.value = f.ref || "";
         s.addEventListener("change", () => { (t.flags[k] = t.flags[k] || { on: true }).ref = s.value; saveSoon(c); });
         extra.push(s);
       }
       const set = () => { if (cb.checked) t.flags[k] = Object.assign({}, t.flags[k] || {}, { on: true, note: noteIn.value.trim() }); else delete t.flags[k]; saveSoon(c); };
       cb.addEventListener("change", set); noteIn.addEventListener("change", set);
-      box.append(el("div", { class: "cv-flag" }, [el("label", { class: "check", for: id }, [cb, el("span", { text: P.FLAG_LABELS[k] })]), noteIn].concat(extra)));
+      add(box, el("div", { class: "cv-flag" }, [el("label", { class: "check", for: id }, [cb, el("span", { text: P.FLAG_LABELS[k] })]), noteIn].concat(extra)));
     });
     const refId = "rf-" + t.turn_id, refs = el("input", { id: refId, value: t.refs.join(", "), placeholder: "e.g. T003, T005" });
     refs.addEventListener("change", () => { const ids = new Set(c.turns.map((x) => x.turn_id)); t.refs = refs.value.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter((x) => ids.has(x) && x !== t.turn_id); refs.value = t.refs.join(", "); saveSoon(c); });
     const modId = "md-" + t.turn_id, model = el("input", { id: modId, class: "conv-keep", value: t.model && t.model.value ? t.model.value : "", placeholder: "Only if this turn came from a different model" });
     model.addEventListener("change", () => { t.model = model.value.trim() ? { value: model.value.trim(), origin: "researcher_reported" } : null; saveSoon(c); });
-    det.append(box, field(refId, "Earlier turns this turn refers to", refs), t.role === "ai" ? field(modId, "Model that produced this response", model, t.model && t.model.origin !== "researcher_reported" ? P.ORIGINS[t.model.origin] + "." : "") : null,
+    add(det, box, field(refId, "Earlier turns this turn refers to", refs), t.role === "ai" ? field(modId, "Model that produced this response", model, t.model && t.model.origin !== "researcher_reported" ? P.ORIGINS[t.model.origin] + "." : "") : null,
       el("dl", { class: "cv-dl small" }, [
         el("dt", { text: "Origin" }), el("dd", { text: P.ORIGINS[t.provenance.origin] + (t.provenance.source_ref ? " (" + t.provenance.source_ref + ")" : "") }),
         el("dt", { text: "Verification" }), el("dd", { text: P.VERIFICATIONS[t.provenance.verification] }),
@@ -792,18 +795,18 @@
   }
   function turnActions(c, t) {
     const bar = el("div", { class: "cv-actions" });
-    bar.append(btn(t.kind === "administrative" ? "Mark as substantive" : "Mark as administrative", () => { t.kind = t.kind === "administrative" ? "substantive" : "administrative"; save(c).then(renderAll); }));
+    add(bar, btn(t.kind === "administrative" ? "Mark as substantive" : "Mark as administrative", () => { t.kind = t.kind === "administrative" ? "substantive" : "administrative"; save(c).then(renderAll); }));
     if (t.text_status !== "original" && t.provenance.verification === "unreviewed") {
-      bar.append(btn("I have checked this wording", () => {
+      add(bar, btn("I have checked this wording", () => {
         if (!confirm("Confirm that this wording matches the conversation itself? It stays labelled as " + P.TEXT_STATUSES[t.text_status].toLowerCase() + ", with your confirmation recorded.")) return;
         t.provenance.verification = "researcher_confirmed"; t.provenance.confirmed_at = now(); save(c).then(renderMain);
       }));
     }
-    bar.append(btn("Correct the wording", () => openCorrection(c, t, bar)));
-    bar.append(btn("Insert a turn after this", () => openInsert(c, t.turn_id, t.role === "ai" ? "researcher" : "ai")));
-    if (t.role === "ai") bar.append(btn("Add a regenerated response", () => openInsert(c, t.turn_id, "ai", { siblingOf: t.turn_id })), btn("Record a claim from this response", () => { view = "claims"; renderMain(); const s = $("clTurn"); if (s) { s.value = t.turn_id; const w = $("clText"); const sel = String(window.getSelection ? window.getSelection() : ""); if (w && sel && t.text.includes(sel)) w.value = sel; if (w) w.focus(); } }));
-    else bar.append(btn("Add an edited version of this prompt", () => openInsert(c, t.turn_id, "researcher", { siblingOf: t.turn_id })));
-    bar.append(btn("Remove", () => {
+    add(bar, btn("Correct the wording", () => openCorrection(c, t, bar)));
+    add(bar, btn("Insert a turn after this", () => openInsert(c, t.turn_id, t.role === "ai" ? "researcher" : "ai")));
+    if (t.role === "ai") add(bar, btn("Add a regenerated response", () => openInsert(c, t.turn_id, "ai", { siblingOf: t.turn_id })), btn("Record a claim from this response", () => { view = "claims"; renderMain(); const s = $("clTurn"); if (s) { s.value = t.turn_id; const w = $("clText"); const sel = String(window.getSelection ? window.getSelection() : ""); if (w && sel && t.text.includes(sel)) w.value = sel; if (w) w.focus(); } }));
+    else add(bar, btn("Add an edited version of this prompt", () => openInsert(c, t.turn_id, "researcher", { siblingOf: t.turn_id })));
+    add(bar, btn("Remove", () => {
       const kids = P.childrenOf(c, t.turn_id);
       if (!confirm("Remove " + t.turn_id + " from this conversation?" + (kids.length ? " The turns that follow it will follow the turn before it." : "") + " The imported records it came from are kept.")) return;
       kids.forEach((k) => { k.parent_id = t.parent_id; });
@@ -829,7 +832,7 @@
       t.text = ta.value; t.text_status = "researcher_corrected"; delete t.sha256;
       save(c).then(renderMain, (er) => say(failMessage(er)));
     });
-    bar.append(f); ta.focus();
+    add(bar, f); ta.focus();
   }
   // add a turn by hand: at the end, after a given turn (restoring an omitted one), or as another version of a turn
   function openInsert(c, after, role, o) {
@@ -846,15 +849,15 @@
     const det = el("details", { class: "cv-add" });
     const path = P.activePath(c), last = path[path.length - 1];
     const role = el("select", { id: "atRole" });
-    role.append(el("option", { value: "researcher", text: "Researcher prompt" }), el("option", { value: "ai", text: "AI response" }));
+    add(role, el("option", { value: "researcher", text: "Researcher prompt" }), el("option", { value: "ai", text: "AI response" }));
     role.value = last && last.role === "researcher" ? "ai" : "researcher";
     const text = el("textarea", { id: "atText", rows: "6", dir: "auto", class: "conv-keep" });
     const time = el("input", { id: "atTime", placeholder: "e.g. 2026-11-27 10:58 (optional)" });
     const designed = el("select", { id: "atDesigned" });
-    designed.append(el("option", { value: "", text: "No: written directly in the AI system" }));
-    c.designedPrompts.forEach((x) => designed.append(el("option", { value: x.id, text: x.id + ": " + short(x.text, 60) })));
+    add(designed, el("option", { value: "", text: "No: written directly in the AI system" }));
+    c.designedPrompts.forEach((x) => add(designed, el("option", { value: x.id, text: x.id + ": " + short(x.text, 60) })));
     const where = el("p", { class: "hint", id: "atWhere", text: "Added at the end of the conversation shown." });
-    det.append(el("summary", { text: "Add a turn by hand" }),
+    add(det, el("summary", { text: "Add a turn by hand" }),
       el("p", { class: "hint", text: "Paste each message from the conversation in order. Pasted text is recorded as the original wording." }), where,
       field("atRole", "Who wrote it", role), field("atText", "Exact text", text), field("atTime", "Time shown in the application", time),
       c.designedPrompts.length ? field("atDesigned", "Was this a follow-up you designed in the Lab?", designed) : null,
@@ -876,26 +879,26 @@
     const path = P.activePath(c);
     const prompts = path.filter((t) => t.role === "researcher" && (showAdmin || t.kind !== "administrative"));
     const by = {}; prompts.forEach((t) => { const k = t.text_status === "original" || t.text_status === "researcher_corrected" ? "original" : t.provenance.verification !== "unreviewed" ? "checked" : "unchecked"; by[k] = (by[k] || 0) + 1; });
-    box.append(el("p", {}, [el("strong", { text: "Researcher prompt history. " }), plural(prompts.length, "prompt") + ": " + (by.original || 0) + " from the original conversation, " + (by.checked || 0) + " reproduced by the AI and checked by you, " + (by.unchecked || 0) + " reproduced by the AI and not yet checked."]),
+    add(box, el("p", {}, [el("strong", { text: "Researcher prompt history. " }), plural(prompts.length, "prompt") + ": " + (by.original || 0) + " from the original conversation, " + (by.checked || 0) + " reproduced by the AI and checked by you, " + (by.unchecked || 0) + " reproduced by the AI and not yet checked."]),
       el("p", { class: "hint", text: "An AI system's statement that it reproduced a prompt verbatim does not establish it. Check each prompt against the conversation itself, correct it, or restore a prompt that is missing." }));
     const seqText = () => P.promptSequence(c).join("\n\n----\n\n");
-    box.append(el("div", { class: "actions" }, [btn("Copy the sequence of prompts", () => A.copy && A.copy(seqText(), "convStatus")),
+    add(box, el("div", { class: "actions" }, [btn("Copy the sequence of prompts", () => A.copy && A.copy(seqText(), "convStatus")),
       btn("Download the sequence (.txt)", () => A.download && A.download(slug(c.title) + "-prompt-sequence.txt", "Researcher prompts of " + c.title + ", in order, separated by ----\n\n" + seqText()))]));
     const ol = el("ol", { class: "cv-plist" });
     const openGaps = c.gaps.filter((g) => !g.resolved && g.missing !== "ai_response");
-    if (openGaps.length) box.append(el("div", {}, [el("p", { class: "small", text: "Known gaps where a researcher prompt may be missing:" }), ...openGaps.map((g) => gapRow(c, g))]));
+    if (openGaps.length) add(box, el("div", {}, [el("p", { class: "small", text: "Known gaps where a researcher prompt may be missing:" }), ...openGaps.map((g) => gapRow(c, g))]));
     prompts.forEach((t) => {
       const li = el("li", { id: "pv-" + t.turn_id }, [el("p", { class: "cv-turn-head" }, [el("strong", { class: "cv-tid", text: t.turn_id }), " ", tag(P.TEXT_STATUSES[t.text_status], t.text_status === "original" ? "ok" : "warn"), t.provenance.verification !== "unreviewed" ? tag(P.VERIFICATIONS[t.provenance.verification], "ok") : null,
         ...t.classification.filter((x) => x.status !== "suggested").map((x) => tag(P.labelOf(x.category)))]),
         el("div", { class: "cv-text conv-keep small", dir: "auto", text: t.text })]);
-      c.discrepancies.filter((d) => d.turn_id === t.turn_id).forEach((d) => li.append(discrepancyView(c, t, d)));
+      c.discrepancies.filter((d) => d.turn_id === t.turn_id).forEach((d) => add(li, discrepancyView(c, t, d)));
       const bar = el("div", { class: "cv-actions" });
-      if (t.text_status !== "original" && t.provenance.verification === "unreviewed") bar.append(btn("I have checked this wording", () => { t.provenance.verification = "researcher_confirmed"; t.provenance.confirmed_at = now(); save(c).then(renderMain); }));
-      bar.append(btn("Correct the wording", () => openCorrection(c, t, bar)), btn("Restore an omitted prompt before this", () => { const p = path[path.indexOf(t) - 1]; openInsert(c, p ? p.turn_id : null, "researcher"); }));
-      li.append(bar);
-      ol.append(li);
+      if (t.text_status !== "original" && t.provenance.verification === "unreviewed") add(bar, btn("I have checked this wording", () => { t.provenance.verification = "researcher_confirmed"; t.provenance.confirmed_at = now(); save(c).then(renderMain); }));
+      add(bar, btn("Correct the wording", () => openCorrection(c, t, bar)), btn("Restore an omitted prompt before this", () => { const p = path[path.indexOf(t) - 1]; openInsert(c, p ? p.turn_id : null, "researcher"); }));
+      add(li, bar);
+      add(ol, li);
     });
-    box.append(ol);
+    add(box, ol);
     return box;
   }
 
@@ -903,9 +906,9 @@
   function claimsView(c) {
     const box = el("div", { class: "cv-claims" });
     const path = P.activePath(c), aiTurns = path.filter((t) => t.role === "ai");
-    box.append(el("p", { class: "hint", text: "Follow a consequential claim through the conversation: where it first appears, how it is challenged, what evidence is brought to it, and how it is reworded, qualified or withdrawn. Events are placed in order with their turns; the Lab never treats a later change as caused by an earlier prompt, or a change of wording as an improvement." }));
+    add(box, el("p", { class: "hint", text: "Follow a consequential claim through the conversation: where it first appears, how it is challenged, what evidence is brought to it, and how it is reworded, qualified or withdrawn. Events are placed in order with their turns; the Lab never treats a later change as caused by an earlier prompt, or a change of wording as an improvement." }));
     // new claim
-    const turnSel = el("select", { id: "clTurn" }); aiTurns.forEach((t) => turnSel.append(el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 70) })));
+    const turnSel = el("select", { id: "clTurn" }); aiTurns.forEach((t) => add(turnSel, el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 70) })));
     const text = el("textarea", { id: "clText", rows: "2", class: "conv-keep", dir: "auto" });
     const key = el("input", { id: "clKey", placeholder: "e.g. equality-extended (to compare the same claim across conversations)" });
     const sources = el("input", { id: "clSources", placeholder: "e.g. DOC-02 P1" });
@@ -922,38 +925,38 @@
         c.events.push({ type: "claim_recorded", at: now(), detail: id, lab_version: A.VERSION });
         save(c).then(() => { renderMain(); say(id + " recorded." + (t && !t.text.includes(text.value.trim()) ? " Note: these words do not appear exactly in " + t.turn_id + "." : "")); });
       }, "") : null, msg]);
-    box.append(form);
-    if (!c.claims.length) box.append(el("p", { class: "muted", text: "No claims recorded yet." }));
-    c.claims.forEach((cl) => box.append(claimCard(c, cl, path)));
+    add(box, form);
+    if (!c.claims.length) add(box, el("p", { class: "muted", text: "No claims recorded yet." }));
+    c.claims.forEach((cl) => add(box, claimCard(c, cl, path)));
     return box;
   }
   function claimCard(c, cl, path) {
     const first = c.turns.find((t) => t.turn_id === cl.turn_id);
     const exact = first && first.text.includes(cl.text);
     const card = el("section", { class: "cv-claim", id: "claim-" + cl.id, tabindex: "-1", "aria-labelledby": "clh-" + cl.id });
-    card.append(el("h4", { id: "clh-" + cl.id }, [cl.id, cl.status === "suggested" ? " · suggested by the AI record, not confirmed" : "", cl.key ? " · " + cl.key : ""]),
+    add(card, el("h4", { id: "clh-" + cl.id }, [cl.id, cl.status === "suggested" ? " · suggested by the AI record, not confirmed" : "", cl.key ? " · " + cl.key : ""]),
       el("blockquote", { class: "conv-keep", dir: "auto", text: cl.text }),
       el("p", { class: "small" }, ["First appears in ", first ? btn(cl.turn_id, () => jumpTo(cl.turn_id)) : "an unlocated turn", first ? (exact ? " · the wording is found there exactly" : " · these words are not found exactly in that turn") : "", cl.sources ? " · sources: " + cl.sources : ""]));
-    if (cl.status === "suggested") card.append(el("div", { class: "actions" }, [btn("Confirm this claim", () => { cl.status = "confirmed"; cl.events.forEach((e) => { e.origin = "researcher_reported"; }); save(c).then(renderMain); }, ""), btn("Discard the suggestion", () => { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); })]));
+    if (cl.status === "suggested") add(card, el("div", { class: "actions" }, [btn("Confirm this claim", () => { cl.status = "confirmed"; cl.events.forEach((e) => { e.origin = "researcher_reported"; }); save(c).then(renderMain); }, ""), btn("Discard the suggestion", () => { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); })]));
     const txt = (id, label, k, hint) => { const t = el("textarea", { id, rows: "2", class: "conv-keep", dir: "auto" }); t.value = cl[k] || ""; t.addEventListener("change", () => { cl[k] = t.value; saveSoon(c); }); return field(id, label, t, hint); };
-    card.append(el("details", { class: "cv-sub" }, [el("summary", { text: "Later wording, your interpretation and disagreements" }),
+    add(card, el("details", { class: "cv-sub" }, [el("summary", { text: "Later wording, your interpretation and disagreements" }),
       txt("cla-" + cl.id, "The AI's later formulation", "aiLater"), txt("clr-" + cl.id, "Your own interpretation of the claim", "researcherReading", "Kept apart from the claim's original wording and the AI's later wording."), txt("clo-" + cl.id, "Outstanding disagreement", "outstanding")]));
     const tb = el("tbody");
     const pos = (id) => path.findIndex((t) => t.turn_id === id);
     cl.events.slice().sort((a, b) => pos(a.turn_id) - pos(b.turn_id)).forEach((e) => {
       const t = c.turns.find((x) => x.turn_id === e.turn_id), ev = t && t.evaluation;
       const sc = ev && Object.keys(ev.scores).length ? CRIT.filter((cr) => ev.scores[cr.id]).map((cr) => cr.label + " " + ev.scores[cr.id]).join("; ") : "";
-      tb.append(el("tr", {}, [el("td", {}, [btn(e.turn_id, () => jumpTo(e.turn_id))]), el("td", { text: P.CLAIM_EVENTS[e.type] + (e.origin === "ai_reported" ? " (suggested)" : "") }), el("td", { class: "conv-keep", text: e.note || "" }), el("td", { text: sc || "–" }),
+      add(tb, el("tr", {}, [el("td", {}, [btn(e.turn_id, () => jumpTo(e.turn_id))]), el("td", { text: P.CLAIM_EVENTS[e.type] + (e.origin === "ai_reported" ? " (suggested)" : "") }), el("td", { class: "conv-keep", text: e.note || "" }), el("td", { text: sc || "–" }),
         el("td", {}, [btn("Remove", () => { cl.events = cl.events.filter((x) => x !== e); save(c).then(renderMain); }, "ghost small-btn", { "aria-label": "Remove the event at " + e.turn_id + " from " + cl.id })])]));
     });
-    card.append(el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Development of " + cl.id }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Turn", "Development", "Note", "Researcher scores for that response", "Actions"].map((h) => el("th", { scope: "col", text: h })))]), tb])]));
+    add(card, el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Development of " + cl.id }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Turn", "Development", "Note", "Researcher scores for that response", "Actions"].map((h) => el("th", { scope: "col", text: h })))]), tb])]));
     // add event
-    const type = el("select", { id: "cet-" + cl.id }); Object.keys(P.CLAIM_EVENTS).filter((k) => k !== "introduced").forEach((k) => type.append(el("option", { value: k, text: P.CLAIM_EVENTS[k] })));
-    const turn = el("select", { id: "cetu-" + cl.id }); path.filter((t) => pos(t.turn_id) > pos(cl.turn_id)).forEach((t) => turn.append(el("option", { value: t.turn_id, text: t.turn_id + " (" + (t.role === "ai" ? "AI" : "researcher") + "): " + short(t.text, 50) })));
+    const type = el("select", { id: "cet-" + cl.id }); Object.keys(P.CLAIM_EVENTS).filter((k) => k !== "introduced").forEach((k) => add(type, el("option", { value: k, text: P.CLAIM_EVENTS[k] })));
+    const turn = el("select", { id: "cetu-" + cl.id }); path.filter((t) => pos(t.turn_id) > pos(cl.turn_id)).forEach((t) => add(turn, el("option", { value: t.turn_id, text: t.turn_id + " (" + (t.role === "ai" ? "AI" : "researcher") + "): " + short(t.text, 50) })));
     const note = el("input", { id: "cen-" + cl.id, class: "conv-keep", placeholder: "What happened to the claim here" });
-    card.append(el("div", { class: "cv-claim-add" }, [field("cet-" + cl.id, "Development", type), field("cetu-" + cl.id, "Turn", turn), field("cen-" + cl.id, "Note", note),
+    add(card, el("div", { class: "cv-claim-add" }, [field("cet-" + cl.id, "Development", type), field("cetu-" + cl.id, "Turn", turn), field("cen-" + cl.id, "Note", note),
       btn("Add this development", () => { if (!turn.value) return; cl.events.push({ type: type.value, turn_id: turn.value, note: note.value.trim(), origin: "researcher_reported" }); save(c).then(() => { renderMain(); const n = $("claim-" + cl.id); if (n) n.focus(); }); }, "")]));
-    card.append(el("div", { class: "actions" }, [btn("Delete this claim", () => { if (confirm("Delete " + cl.id + " and its history?")) { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); } }, "ghost danger small-btn")]));
+    add(card, el("div", { class: "actions" }, [btn("Delete this claim", () => { if (confirm("Delete " + cl.id + " and its history?")) { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); } }, "ghost danger small-btn")]));
     return card;
   }
   function jumpTo(id) {
@@ -969,16 +972,16 @@
   function analysisView(c) {
     const box = el("div", { class: "cv-analysis" });
     const path = P.activePath(c), ids = new Set(path.map((t) => t.turn_id));
-    box.append(el("h4", { text: "Conversation-level observations" }),
+    add(box, el("h4", { text: "Conversation-level observations" }),
       el("p", { class: "hint", text: "Qualitative observations about developments across the conversation. There is no overall score. Record which turns preceded a change; a sequence is not evidence that one turn caused another." }));
-    const cat = el("select", { id: "obCat" }); P.OBSERVATION_CATEGORIES.forEach((x) => cat.append(el("option", { value: x.id, text: x.label })));
+    const cat = el("select", { id: "obCat" }); P.OBSERVATION_CATEGORIES.forEach((x) => add(cat, el("option", { value: x.id, text: x.label })));
     const guide = el("div", { class: "cv-guide small" });
     const showGuide = () => { const x = P.OBSERVATION_CATEGORIES.find((y) => y.id === cat.value); guide.replaceChildren(el("p", {}, [el("strong", { text: "Definition: " }), x.def]), el("p", {}, [el("strong", { text: "How to assess: " }), x.guide]), el("p", {}, [el("strong", { text: "Example: " }), x.example]), el("p", {}, [el("strong", { text: "Limitation: " }), x.limit])); };
     cat.addEventListener("change", showGuide); showGuide();
     const text = el("textarea", { id: "obText", rows: "3", class: "conv-keep", dir: "auto" });
     const turns = el("input", { id: "obTurns", placeholder: "e.g. T005, T006, T008" });
-    const conf = el("select", { id: "obConf" }); [["", "Not stated"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]].forEach(([v, l]) => conf.append(el("option", { value: v, text: l })));
-    box.append(el("div", { class: "cv-obform" }, [field("obCat", "Category", cat), guide, field("obText", "Observation", text), el("div", { class: "row" }, [field("obTurns", "Turns it rests on", turns), field("obConf", "Your confidence", conf)]),
+    const conf = el("select", { id: "obConf" }); [["", "Not stated"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]].forEach(([v, l]) => add(conf, el("option", { value: v, text: l })));
+    add(box, el("div", { class: "cv-obform" }, [field("obCat", "Category", cat), guide, field("obText", "Observation", text), el("div", { class: "row" }, [field("obTurns", "Turns it rests on", turns), field("obConf", "Your confidence", conf)]),
       btn("Record this observation", () => {
         if (!text.value.trim()) { text.focus(); return; }
         const ts = turns.value.split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter((x) => c.turns.some((t) => t.turn_id === x));
@@ -988,36 +991,36 @@
     P.OBSERVATION_CATEGORIES.forEach((x) => {
       const list = c.observations.filter((o) => o.category === x.id);
       if (!list.length) return;
-      box.append(el("h5", { text: x.label }), el("ul", { class: "cv-oblist" }, list.map((o) => el("li", {}, [el("strong", { text: o.id + " " }), el("span", { class: "conv-keep", text: o.text }), " ",
+      add(box, el("h5", { text: x.label }), el("ul", { class: "cv-oblist" }, list.map((o) => el("li", {}, [el("strong", { text: o.id + " " }), el("span", { class: "conv-keep", text: o.text }), " ",
         ...o.turns.map((t) => btn(t, () => jumpTo(t))), o.confidence ? el("span", { class: "muted small", text: " · confidence " + o.confidence }) : null, " ",
         btn("Remove", () => { c.observations = c.observations.filter((y) => y !== o); save(c).then(renderMain); }, "ghost small-btn", { "aria-label": "Remove " + o.id })]))));
     });
     // decisions
-    box.append(el("h4", { text: "Researcher decisions" }), el("p", { class: "hint", text: "The researcher's decisions are theirs to state. A decision the AI system infers, or one implied only because the conversation continued, is not a decision until you confirm it." }));
+    add(box, el("h4", { text: "Researcher decisions" }), el("p", { class: "hint", text: "The researcher's decisions are theirs to state. A decision the AI system infers, or one implied only because the conversation continued, is not a decision until you confirm it." }));
     const dText = el("textarea", { id: "dcText", rows: "2", class: "conv-keep", dir: "auto" });
-    const dTurn = el("select", { id: "dcTurn" }); dTurn.append(el("option", { value: "", text: "Recorded here in the Lab, not in the conversation" }));
-    path.filter((t) => t.role === "researcher").forEach((t) => dTurn.append(el("option", { value: t.turn_id, text: "Stated in " + t.turn_id + ": " + short(t.text, 60) })));
-    box.append(field("dcText", "Decision", dText), field("dcTurn", "Where it is stated", dTurn), btn("Record this decision", () => {
+    const dTurn = el("select", { id: "dcTurn" }); add(dTurn, el("option", { value: "", text: "Recorded here in the Lab, not in the conversation" }));
+    path.filter((t) => t.role === "researcher").forEach((t) => add(dTurn, el("option", { value: t.turn_id, text: "Stated in " + t.turn_id + ": " + short(t.text, 60) })));
+    add(box, field("dcText", "Decision", dText), field("dcTurn", "Where it is stated", dTurn), btn("Record this decision", () => {
       if (!dText.value.trim()) { dText.focus(); return; }
       c.decisions.push({ id: P.nextCode(c.decisions, "DC"), text: dText.value.trim(), status: dTurn.value ? "explicit" : "recorded", turn_id: dTurn.value || null, at: now() });
       save(c).then(renderMain);
     }, ""));
-    if (c.decisions.length) box.append(el("ul", { class: "cv-oblist" }, c.decisions.map((d) => el("li", {}, [el("strong", { text: d.id + " " }), el("span", { class: "conv-keep", text: d.text }), " ", tag(P.DECISION_STATUSES[d.status], d.status === "ai_suggested" || d.status === "needs_confirmation" ? "warn" : "ok"),
+    if (c.decisions.length) add(box, el("ul", { class: "cv-oblist" }, c.decisions.map((d) => el("li", {}, [el("strong", { text: d.id + " " }), el("span", { class: "conv-keep", text: d.text }), " ", tag(P.DECISION_STATUSES[d.status], d.status === "ai_suggested" || d.status === "needs_confirmation" ? "warn" : "ok"),
       d.turn_id ? btn(d.turn_id, () => jumpTo(d.turn_id)) : null,
       d.status === "ai_suggested" || d.status === "needs_confirmation" ? btn("Confirm", () => { d.status = d.turn_id ? "explicit" : "recorded"; save(c).then(renderMain); }) : null,
       btn("Remove", () => { c.decisions = c.decisions.filter((y) => y !== d); save(c).then(renderMain); }, "ghost small-btn", { "aria-label": "Remove " + d.id })]))));
     // developments
     const dev = P.developments(c).filter((d) => d.type.indexOf("claim_") !== 0 && ids.has(d.turn_id));
     const pers = P.persistentErrors(c);
-    box.append(el("h4", { text: "Developments recorded on turns" }), el("p", { class: "hint", text: "From the Details of each turn: evidence introduced, changes of instruction, scope or theory, errors and corrections." }),
+    add(box, el("h4", { text: "Developments recorded on turns" }), el("p", { class: "hint", text: "From the Details of each turn: evidence introduced, changes of instruction, scope or theory, errors and corrections." }),
       dev.length ? el("ul", { class: "cv-oblist" }, dev.map((d) => el("li", {}, [btn(d.turn_id, () => jumpTo(d.turn_id)), " " + P.FLAG_LABELS[d.type] + (d.note ? ": " : ""), d.note ? el("span", { class: "conv-keep", text: d.note }) : null, d.ref ? " (the same error as " + d.ref + ")" : ""]))) : el("p", { class: "muted", text: "None recorded." }),
       pers.length ? el("p", {}, [el("strong", { text: "Persistent errors: " }), pers.map((p) => p.turn_id + " repeats " + p.first).join("; ")]) : null);
     // reviews and checkpoints
     const rev = P.detectReviews(c);
-    box.append(el("h4", { text: "Metadata reviews and checkpoints" }),
+    add(box, el("h4", { text: "Metadata reviews and checkpoints" }),
       el("p", { text: rev.length ? rev.map((r) => P.REVIEW_LABELS[r.type] + " at " + r.turn_id).join("; ") + "." : "No metadata review from the AI system appears in the recorded turns." }),
       c.checkpoints.length ? el("ul", { class: "cv-oblist" }, c.checkpoints.map((k) => el("li", { text: k.id + " · " + (k.record_type === "completed_session" ? "completed session record" : "checkpoint") + " imported " + niceTime(k.imported_at) + " · turns " + (k.firstTurn || "?") + " to " + (k.lastTurn || "?") + " · coverage the AI claimed: " + (k.claimed_coverage || "not stated") + (k.parts.length ? " · parts " + k.parts.map((p) => p.part + (p.total ? "/" + p.total : "")).join(", ") : "") }))) : el("p", { class: "muted", text: "No checkpoint or session record has been imported." }));
-    if (c.aiNotes.length) box.append(el("h4", { text: "Notes written by the AI system" }), el("p", { class: "hint", text: "AI-generated summaries from the records it wrote. They are kept apart from the verbatim turns and are not evidence of what happened." }),
+    if (c.aiNotes.length) add(box, el("h4", { text: "Notes written by the AI system" }), el("p", { class: "hint", text: "AI-generated summaries from the records it wrote. They are kept apart from the verbatim turns and are not evidence of what happened." }),
       ...c.aiNotes.map((n) => el("div", { class: "cv-text conv-keep small", dir: "auto", text: n.text })));
     return box;
   }
@@ -1026,8 +1029,8 @@
   function timelineView(c) {
     const cols = P.timeline(c, CRIT);
     const box = el("div", { class: "cv-timeline" });
-    box.append(el("p", { class: "hint", text: "One column per turn on the conversation shown. Scores are researcher-confirmed. A dot means not scored, “n/a” means not applicable, and no line is drawn between scores, so gaps and sparse scores are not turned into trends. Select a turn to open it." }));
-    if (!cols.length) { box.append(el("p", { class: "muted", text: "Nothing is recorded yet." })); return box; }
+    add(box, el("p", { class: "hint", text: "One column per turn on the conversation shown. Scores are researcher-confirmed. A dot means not scored, “n/a” means not applicable, and no line is drawn between scores, so gaps and sparse scores are not turned into trends. Select a turn to open it." }));
+    if (!cols.length) { add(box, el("p", { class: "muted", text: "Nothing is recorded yet." })); return box; }
     const head = el("tr", {}, [el("th", { scope: "col", text: "Turn" })].concat(cols.map((col) => el("th", { scope: "col" }, [btn(col.turn.turn_id, () => jumpTo(col.turn.turn_id), "ghost small-btn tl-turn", { "aria-label": col.turn.turn_id + ", " + (col.turn.role === "ai" ? "AI response" : "researcher prompt") })]))));
     const row = (label, fn) => el("tr", {}, [el("th", { scope: "row", text: label })].concat(cols.map((col) => { const v = fn(col); return el("td", { class: v && v.cls ? v.cls : "" }, v && v.node ? [v.node] : [v && v.text != null ? v.text : ""]); })));
     const rows = [
@@ -1045,7 +1048,7 @@
       const s = col.scores[i];
       return s.na ? { text: "n/a", cls: "tl-na" } : s.value ? { node: el("span", { class: "tl-score s" + s.value, text: String(s.value), "aria-label": cr.label + " " + s.value }) } : { text: "·", cls: "tl-missing" };
     })));
-    box.append(el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Conversation timeline: scroll sideways to see every turn" }, [el("table", { class: "cv-tl" }, [el("thead", {}, [head]), el("tbody", {}, rows)])]));
+    add(box, el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Conversation timeline: scroll sideways to see every turn" }, [el("table", { class: "cv-tl" }, [el("thead", {}, [head]), el("tbody", {}, rows)])]));
     return box;
   }
 
@@ -1053,21 +1056,21 @@
   function branchesView(c) {
     const box = el("div", { class: "cv-branches" });
     const path = new Set(P.activePath(c).map((t) => t.turn_id));
-    box.append(el("p", { class: "hint", text: "Every turn, as a tree. A regenerated response or an edited prompt starts a new branch from the turn it follows. The branch shown in the Conversation view is marked; choose another to show it." }));
+    add(box, el("p", { class: "hint", text: "Every turn, as a tree. A regenerated response or an edited prompt starts a new branch from the turn it follows. The branch shown in the Conversation view is marked; choose another to show it." }));
     const roots = P.childrenOf(c, null);
     // a chain of single turns stays at one level; the tree indents only where the conversation branches
     const chain = (t, ul) => {
       const kids = P.childrenOf(c, t.turn_id);
       const li = el("li", { class: path.has(t.turn_id) ? "on-path" : "" }, [el("span", { class: "cv-tid", text: t.turn_id }), " " + (t.role === "ai" ? "AI" : "Researcher") + (t.regenerated_from ? " · regenerated" : "") + (t.edited_from ? " · edited" : "") + ": ", el("span", { class: "conv-keep", text: short(t.text, 90) }),
         path.has(t.turn_id) ? el("span", { class: "muted small", text: " · shown" }) : btn("Show this branch", () => { c.activeLeaf = P.deepestLeaf(c, t.turn_id); save(c).then(() => { view = "conv"; renderMain(); jumpTo(t.turn_id); }); })]);
-      ul.append(li);
+      add(ul, li);
       if (kids.length === 1) chain(kids[0], ul);
-      else if (kids.length > 1) li.append(el("ul", { "aria-label": "Branches after " + t.turn_id }, kids.map((k) => { const sub = el("li", {}, []); const inner = el("ul", { class: "cv-branch" }); chain(k, inner); sub.append(el("span", { class: "small muted", text: "Branch starting at " + k.turn_id }), inner); return sub; })));
+      else if (kids.length > 1) add(li, el("ul", { "aria-label": "Branches after " + t.turn_id }, kids.map((k) => { const sub = el("li", {}, []); const inner = el("ul", { class: "cv-branch" }); chain(k, inner); add(sub, el("span", { class: "small muted", text: "Branch starting at " + k.turn_id }), inner); return sub; })));
     };
     const top = el("ul", { class: "cv-tree" });
     roots.forEach((r) => chain(r, top));
-    box.append(top);
-    box.append(el("p", { class: "small muted", text: plural(P.counts(c).branches, "branch", "branches") + " · " + plural(c.turns.length, "turn") + " in all · " + plural(path.size, "turn") + " on the branch shown." }));
+    add(box, top);
+    add(box, el("p", { class: "small muted", text: plural(P.counts(c).branches, "branch", "branches") + " · " + plural(c.turns.length, "turn") + " in all · " + plural(path.size, "turn") + " on the branch shown." }));
     return box;
   }
 
@@ -1114,10 +1117,10 @@
     ];
     const box = el("div", { class: "cv-export-list" });
     groups.forEach(([h, items]) => {
-      box.append(el("p", { class: "cv-export-h", text: h }), el("ul", {}, items.map(([label, fn]) => el("li", {}, [btn(label, fn)]))));
+      add(box, el("p", { class: "cv-export-h", text: h }), el("ul", {}, items.map(([label, fn]) => el("li", {}, [btn(label, fn)]))));
     });
-    box.append(el("p", { class: "hint", text: "Turn identifiers are the same in every export, so separate files can be read together. For a redacted copy, use “Redacted copy”." }));
-    det.append(el("summary", { text: "Export" }), box);
+    add(box, el("p", { class: "hint", text: "Turn identifiers are the same in every export, so separate files can be read together. For a redacted copy, use “Redacted copy”." }));
+    add(det, el("summary", { text: "Export" }), box);
     return det;
   }
 
@@ -1173,7 +1176,7 @@
     const ta = el("textarea", { id: "ciText", rows: "12", class: "conv-keep", dir: "auto" });
     const file = el("input", { type: "file", id: "ciFile", accept: ".txt,.md,.json,.zip,text/plain,application/json,application/zip" });
     const kind = el("select", { id: "ciKind" });
-    [["auto", "Work it out from the content"], ["record", "A record or checkpoint written by the AI system (SPL format)"], ["transcript", "A copy of the conversation itself"]].forEach(([v, l]) => kind.append(el("option", { value: v, text: l })));
+    [["auto", "Work it out from the content"], ["record", "A record or checkpoint written by the AI system (SPL format)"], ["transcript", "A copy of the conversation itself"]].forEach(([v, l]) => add(kind, el("option", { value: v, text: l })));
     const msg = el("p", { class: "status", role: "status" });
     importFileName = "";
     file.addEventListener("change", async () => {
@@ -1204,7 +1207,7 @@
       else if (d.kind === "record") reviewRecord(c, text);
       else reviewTranscript(c, text);
     }, "");
-    body.append(el("h2", { id: "ciTitle", text: c ? "Import into “" + c.title + "”" : "Import conversation" }),
+    add(body, el("h2", { id: "ciTitle", text: c ? "Import into “" + c.title + "”" : "Import conversation" }),
       c ? null : el("p", { class: "hint", text: "A new research conversation is created from what you import. To add a later checkpoint or the transcript to a conversation already recorded, open that conversation and use its Import button." }),
       el("ul", { class: "hint" }, [
         el("li", { text: "A copy of the conversation: select it all in the AI application, copy and paste here. Speakers are found from labels such as “You said:” and “ChatGPT said:”, and you can correct them." }),
@@ -1219,7 +1222,7 @@
   function listOf(items, cls) { return el("ul", { class: cls }, items.map((x) => el("li", { text: x }))); }
   function previewTable(turns) {
     const tb = el("tbody");
-    turns.forEach((t, i) => tb.append(el("tr", {}, [el("td", { text: t.n != null ? String(t.n) : String(i + 1) }), el("td", { text: (t.role === "ai" ? "AI" : "Researcher") + (t.kind === "administrative" ? " (administrative)" : "") + (t.roleInferred ? " (inferred)" : "") + (t.reconstructed ? " · not exact" : "") }),
+    turns.forEach((t, i) => add(tb, el("tr", {}, [el("td", { text: t.n != null ? String(t.n) : String(i + 1) }), el("td", { text: (t.role === "ai" ? "AI" : "Researcher") + (t.kind === "administrative" ? " (administrative)" : "") + (t.roleInferred ? " (inferred)" : "") + (t.reconstructed ? " · not exact" : "") }),
       el("td", { class: "conv-keep", dir: "auto", text: short(t.text, 160) })])));
     return el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Turns read from the text" }, [el("table", { class: "cv-preview" }, [el("thead", {}, [el("tr", {}, [el("th", { scope: "col", text: "Turn" }), el("th", { scope: "col", text: "Speaker" }), el("th", { scope: "col", text: "Beginning of the text" })])]), tb])]);
   }
@@ -1231,8 +1234,8 @@
       el("p", { text: [s.identical + " identical", s.spacing + " differ only in spacing", s.differs + " differ in wording", s.missing_from_import + " missing from this text", s.only_in_import + " only in this text"].join(" · ") })]);
     const differ = rows.filter((r) => r.status === "differs");
     if (differ.length) {
-      box.append(el("p", { class: "hint", text: isOrig ? "Where the wording differs, the wording from this copy of the conversation will be kept, and the earlier wording recorded as a difference." : "Where the wording differs, the wording already recorded is kept, and this record's wording is recorded as a difference. Text you have confirmed or corrected is never overwritten." }));
-      differ.slice(0, 20).forEach((r) => box.append(el("details", {}, [el("summary", { text: path[r.b].turn_id + ": wording differs" }), el("p", { class: "small muted", text: "Struck through: only in the text being imported. Underlined: only in the text already recorded." }), diffView(turns[r.i].text, path[r.b].text)])));
+      add(box, el("p", { class: "hint", text: isOrig ? "Where the wording differs, the wording from this copy of the conversation will be kept, and the earlier wording recorded as a difference." : "Where the wording differs, the wording already recorded is kept, and this record's wording is recorded as a difference. Text you have confirmed or corrected is never overwritten." }));
+      differ.slice(0, 20).forEach((r) => add(box, el("details", {}, [el("summary", { text: path[r.b].turn_id + ": wording differs" }), el("p", { class: "small muted", text: "Struck through: only in the text being imported. Underlined: only in the text already recorded." }), diffView(turns[r.i].text, path[r.b].text)])));
     }
     return box;
   }
@@ -1241,21 +1244,21 @@
     const r = P.parseTransfer(raw, c && c.sessionId ? c.sessionId : null);
     const body = $("ciBody"); body.replaceChildren();
     const h = r.header || {};
-    body.append(el("h2", { id: "ciTitle", text: "Check the record before saving" }));
+    add(body, el("h2", { id: "ciTitle", text: "Check the record before saving" }));
     const facts = [];
     if (r.header) facts.push("Record type: " + str(h.record_type || "not stated"), "Session: " + str(h.session || "not stated"), "Protocol: " + str(h.protocol || "not stated"),
       r.parts.length ? "Parts in this text: " + r.parts.map((p) => p.part + (p.total ? " of " + p.total : "")).join(", ") : "Part " + str(h.part || "?") + " of " + str(h.parts_total || "?"),
       "Turns covered: " + (Array.isArray(h.covers) ? h.covers.join(" to ") : "not stated"), "Coverage the AI system claims: " + str(h.coverage || "not stated") + " (the Lab does not accept this on the AI system's word)",
       "Can it see the start of the conversation? " + (h.access_to_beginning === true ? "it says yes" : h.access_to_beginning === false ? "it says no" : "not stated"));
     if (h.protocol && h.protocol !== P.PROTOCOL_VERSION) facts.push("This record was made under protocol " + h.protocol + "; the Lab reads it, and keeps that version with the record.");
-    if (facts.length) body.append(listOf(facts, "cv-facts"));
-    if (r.errors.length) body.append(el("div", { class: "notice warn" }, [el("strong", { text: "Problems" }), listOf(r.errors)]));
-    if (r.warnings.length) body.append(el("div", { class: "notice" }, [el("strong", { text: "Check these" }), listOf(r.warnings)]));
-    if (r.gaps.length) body.append(el("p", { text: plural(r.gaps.length, "gap") + " will be recorded where turns are missing." }));
-    if (r.claims.length || r.decisions.length) body.append(el("p", { text: "The record also suggests " + plural(r.claims.length, "claim") + " and " + plural(r.decisions.length, "decision") + ". They will be added as unverified suggestions for you to confirm or discard." }));
-    if (r.turns.length) body.append(el("h3", { class: "h-small", text: plural(r.turns.length, "turn") + " read from the record" }), previewTable(r.turns), alignmentView(c, r.turns, false));
+    if (facts.length) add(body, listOf(facts, "cv-facts"));
+    if (r.errors.length) add(body, el("div", { class: "notice warn" }, [el("strong", { text: "Problems" }), listOf(r.errors)]));
+    if (r.warnings.length) add(body, el("div", { class: "notice" }, [el("strong", { text: "Check these" }), listOf(r.warnings)]));
+    if (r.gaps.length) add(body, el("p", { text: plural(r.gaps.length, "gap") + " will be recorded where turns are missing." }));
+    if (r.claims.length || r.decisions.length) add(body, el("p", { text: "The record also suggests " + plural(r.claims.length, "claim") + " and " + plural(r.decisions.length, "decision") + ". They will be added as unverified suggestions for you to confirm or discard." }));
+    if (r.turns.length) add(body, el("h3", { class: "h-small", text: plural(r.turns.length, "turn") + " read from the record" }), previewTable(r.turns), alignmentView(c, r.turns, false));
     const save1 = btn(r.errors.length ? "Save the complete turns" : c ? "Save to this conversation" : "Save as a new conversation", () => commitRecord(c, raw, r), "", { disabled: !r.turns.length });
-    body.append(el("p", { class: "hint", text: "Saving keeps this text unchanged beside the conversation. Its turns are labelled as reproduced by the AI and unverified until compared with the original conversation." }),
+    add(body, el("p", { class: "hint", text: "Saving keeps this text unchanged beside the conversation. Its turns are labelled as reproduced by the AI and unverified until compared with the original conversation." }),
       el("div", { class: "actions" }, [save1, backBtn(c), cancelBtn(dlgImport)]));
   }
   async function commitRecord(c, raw, r) {
@@ -1282,20 +1285,20 @@
     const body = $("ciBody");
     const draw = () => {
       body.replaceChildren();
-      body.append(el("h2", { id: "ciTitle", text: "Check the turns before saving" }),
+      add(body, el("h2", { id: "ciTitle", text: "Check the turns before saving" }),
         el("p", { class: "hint", text: "Check each speaker. Merge turns that belong together, and remove anything that is not part of the conversation, such as button labels copied from the application. The wording itself cannot be edited here: it is kept exactly as pasted." }));
-      if (parsed.warnings.length) body.append(el("div", { class: "notice" }, [listOf(parsed.warnings)]));
+      if (parsed.warnings.length) add(body, el("div", { class: "notice" }, [listOf(parsed.warnings)]));
       const ol = el("ol", { class: "cv-tlist" });
       turns.forEach((t, i) => {
         const sel = el("select", { "aria-label": "Speaker of turn " + (i + 1) });
-        sel.append(el("option", { value: "researcher", text: "Researcher" }), el("option", { value: "ai", text: "AI" }));
+        add(sel, el("option", { value: "researcher", text: "Researcher" }), el("option", { value: "ai", text: "AI" }));
         sel.value = t.role; sel.addEventListener("change", () => { t.role = sel.value; draw(); });
-        ol.append(el("li", {}, [el("div", { class: "row-inline" }, [sel, btn("Merge with the turn above", () => { turns[i - 1].text += "\n\n" + t.text; turns.splice(i, 1); draw(); }, "ghost small-btn", { disabled: i === 0 }),
+        add(ol, el("li", {}, [el("div", { class: "row-inline" }, [sel, btn("Merge with the turn above", () => { turns[i - 1].text += "\n\n" + t.text; turns.splice(i, 1); draw(); }, "ghost small-btn", { disabled: i === 0 }),
           btn("Remove", () => { turns.splice(i, 1); draw(); })]), el("div", { class: "cv-text conv-keep small clamped-s", dir: "auto", text: t.text, tabindex: "0", role: "region", "aria-label": "Text of turn " + (i + 1) })]));
       });
-      body.append(ol);
-      if (turns.length) body.append(alignmentView(c, turns, true));
-      body.append(el("div", { class: "actions" }, [btn(c ? "Save to this conversation" : "Save as a new conversation", async () => {
+      add(body, ol);
+      if (turns.length) add(body, alignmentView(c, turns, true));
+      add(body, el("div", { class: "actions" }, [btn(c ? "Save to this conversation" : "Save as a new conversation", async () => {
         const target = importTarget(c, { title: "Imported conversation: " + short(turns[0] ? turns[0].text : "", 60) });
         const art = await makeArtefact(target, raw, "transcript");
         const copy = JSON.parse(JSON.stringify(target));
@@ -1309,8 +1312,8 @@
     const body = $("ciBody"); body.replaceChildren();
     let data = pre;
     if (!data) { try { data = P.readProviderExport(JSON.parse(raw)); } catch (e) { data = { error: "This file is not valid JSON." }; } }
-    body.append(el("h2", { id: "ciTitle", text: "Choose the conversation from the export" }));
-    if (data.error) { body.append(el("p", { class: "notice warn", text: data.error }), el("div", { class: "actions" }, [backBtn(c), cancelBtn(dlgImport)])); return; }
+    add(body, el("h2", { id: "ciTitle", text: "Choose the conversation from the export" }));
+    if (data.error) { add(body, el("p", { class: "notice warn", text: data.error }), el("div", { class: "actions" }, [backBtn(c), cancelBtn(dlgImport)])); return; }
     const search = el("input", { id: "pvSearch", type: "search", placeholder: "Search titles" });
     const list = el("div", { class: "cv-pvlist", role: "radiogroup", "aria-label": "Conversations in the export" });
     let chosen = null;
@@ -1322,7 +1325,7 @@
         const id = "pv-" + i + "-" + slug(pc.id || pc.title);
         const r = el("input", { type: "radio", name: "pvConv", id });
         r.addEventListener("change", () => { chosen = pc; showDetail(); });
-        list.append(el("label", { class: "check", for: id }, [r, el("span", {}, [el("span", { class: "conv-keep", text: pc.title }), el("small", { text: (pc.created ? niceTime(pc.created) + " · " : "") + plural(pc.nodes.length, "message") })])]));
+        add(list, el("label", { class: "check", for: id }, [r, el("span", {}, [el("span", { class: "conv-keep", text: pc.title }), el("small", { text: (pc.created ? niceTime(pc.created) + " · " : "") + plural(pc.nodes.length, "message") })])]));
       });
     };
     const showDetail = () => {
@@ -1330,13 +1333,13 @@
       if (!chosen) return;
       const path = P.providerPath(chosen), sk = chosen.skipped || {};
       const branches = chosen.nodes.length - path.length;
-      detail.append(el("p", {}, [el("strong", { text: chosen.provider + ": " }), plural(path.length, "message") + " on the current path" + (branches ? ", and " + plural(branches, "message") + " on other branches (regenerated responses and edited prompts)" : "") + "."]),
+      add(detail, el("p", {}, [el("strong", { text: chosen.provider + ": " }), plural(path.length, "message") + " on the current path" + (branches ? ", and " + plural(branches, "message") + " on other branches (regenerated responses and edited prompts)" : "") + "."]),
         el("p", { class: "hint", text: "Not imported as turns: " + [sk.system ? plural(sk.system, "system message") : "", sk.tool ? plural(sk.tool, "tool or browsing message") : "", sk.hidden ? plural(sk.hidden, "hidden message") : "", sk.empty ? plural(sk.empty, "empty message") : ""].filter(Boolean).join(", ") + (Object.values(sk).some(Boolean) ? ". The original file is kept, so they are not lost." : "none.") +
           (chosen.nodes.some((n) => n.nonText) ? " Images and other non-text parts appear as a marker in the text." : "") + (chosen.linearAssumed ? " This export does not record branches, so the messages are taken in order." : "") }),
         alignmentView(c, path, true));
     };
     search.addEventListener("input", draw); draw();
-    body.append(el("p", { class: "hint", text: plural(data.conversations.length, "conversation") + " found. The whole file stays on this device; only the conversation you choose is added, and the original export is kept beside it." }),
+    add(body, el("p", { class: "hint", text: plural(data.conversations.length, "conversation") + " found. The whole file stays on this device; only the conversation you choose is added, and the original export is kept beside it." }),
       field("pvSearch", "Find a conversation", search), list, detail,
       el("div", { class: "actions" }, [btn("Import this conversation", async () => {
         if (!chosen) { say("Choose a conversation first."); return; }
@@ -1359,11 +1362,11 @@
   function reviewCanonical(obj, raw) {
     const body = $("ciBody"); body.replaceChildren();
     const r = fromRecord(obj, projectId());
-    body.append(el("h2", { id: "ciTitle", text: "A Research Session Record" }));
-    if (r.errors) { body.append(el("div", { class: "notice warn" }, [el("strong", { text: "This record does not meet the schema, so it was not imported:" }), listOf(r.errors.slice(0, 30))]), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); return; }
+    add(body, el("h2", { id: "ciTitle", text: "A Research Session Record" }));
+    if (r.errors) { add(body, el("div", { class: "notice warn" }, [el("strong", { text: "This record does not meet the schema, so it was not imported:" }), listOf(r.errors.slice(0, 30))]), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); return; }
     const c = r.conv;
-    body.append(el("p", { text: "“" + c.title + "”: " + plural(c.turns.length, "turn") + (P.counts(c).branches > 1 ? " in " + P.counts(c).branches + " branches" : "") + ", schema version " + obj.schema_version + ". It will be added to this project as a new conversation, with its provenance as recorded." }));
-    body.append(el("div", { class: "actions" }, [btn("Add as a new conversation", async () => {
+    add(body, el("p", { text: "“" + c.title + "”: " + plural(c.turns.length, "turn") + (P.counts(c).branches > 1 ? " in " + P.counts(c).branches + " branches" : "") + ", schema version " + obj.schema_version + ". It will be added to this project as a new conversation, with its provenance as recorded." }));
+    add(body, el("div", { class: "actions" }, [btn("Add as a new conversation", async () => {
       const art = await makeArtefact(c, raw, "research_session_record");
       c.artefacts = [art.id];
       c.events.push({ type: "record_imported", at: now(), detail: "Research Session Record (JSON)", lab_version: A.VERSION });
@@ -1395,59 +1398,59 @@
     const body = $("cmBody"); body.replaceChildren();
     const out = P.outstandingFields(c.metadata, c);
     const env = P.environmentOf(c.metadata);
-    body.append(el("h2", { id: "cmTitle", text: "Research metadata" }),
+    add(body, el("h2", { id: "cmTitle", text: "Research metadata" }),
       el("p", { class: "hint", text: "Every value keeps where it came from and whether it has been checked. Values reported by the AI system start unreviewed. A correction adds a new value; earlier values are kept. “Not exposed by provider” is complete documentation: it records that the provider does not make the value available." }),
       el("p", {}, [el("strong", { text: out.length ? plural(out.length, "required item") + " outstanding: " : "All required items are documented." }), out.map((f) => f.label).join(", ")]),
       el("p", { class: "small" }, [el("strong", { text: "How the model was identified: " }), P.modelIdentification(c.metadata)]),
       el("p", { class: "hint", text: env ? "Guidance below is for " + { consumer: "a web, desktop or mobile application", api: "an API", local: "a model run on your own computer" }[env] + ", as recorded under access method, with general advice. Applications differ by platform and version, so menu names are not given." : "Record the access method to see guidance for your kind of environment. Applications differ by platform and version, so menu names are not given." }));
     const sys = [["Session identifier", c.sessionId || "None"], ["Protocol", c.protocolVersion ? "SPL-RSP " + c.protocolVersion : "Not used"], ["Record schema version", P.SCHEMA_VERSION], ["Prompt copied from the Lab", c.promptCopiedAt ? niceTime(c.promptCopiedAt) : "Not recorded"],
       ["Prompt identifiers", c.promptHistory.length ? c.promptHistory.map((x) => x.id).join(", ") : "None"], ["Source text fingerprint", c.sourceSha256 || "Not recorded"], ["Checkpoints", c.checkpoints.length ? c.checkpoints.map((k) => k.id).join(", ") : "None"], ["Lab version when created", c.labVersion || "Not recorded"]];
-    body.append(el("details", { class: "cv-sub" }, [el("summary", { text: "Recorded by the Lab" }), el("dl", { class: "cv-dl" }, sys.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { class: "conv-keep", text: v })])),
+    add(body, el("details", { class: "cv-sub" }, [el("summary", { text: "Recorded by the Lab" }), el("dl", { class: "cv-dl" }, sys.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { class: "conv-keep", text: v })])),
       el("p", { class: "hint", text: "Times recorded by the Lab are those of this device's clock, which may be wrong. The time a prompt was copied is not the time it was submitted, and the time a response was imported is not the time it was produced." })]));
     const list = el("div", { class: "cv-meta-list" });
-    P.FIELDS.forEach((f) => list.append(fieldView(c, f)));
-    body.append(list, el("div", { class: "actions" }, [btn("Close", () => { closeDialog(dlgMeta); renderMain(); }, "ghost")]));
+    P.FIELDS.forEach((f) => add(list, fieldView(c, f)));
+    add(body, list, el("div", { class: "actions" }, [btn("Close", () => { closeDialog(dlgMeta); renderMain(); }, "ghost")]));
     openDialog(dlgMeta);
     if (focusField) { const d = [...body.querySelectorAll(".cv-field")][P.FIELD_IDS.indexOf(focusField)]; if (d) { d.open = true; d.querySelector("summary").focus(); } }
   }
   function fieldView(c, f) {
     const fl = c.metadata[f.id] || { assertions: [] }, cur = P.currentAssertion(fl), done = P.fieldDone(fl), conflict = P.fieldConflict(fl), req = P.isRequired(f, c);
     const det = el("details", { class: "cv-field" + (done ? " is-done" : "") });
-    det.append(el("summary", {}, [el("strong", { text: f.label }), req ? el("span", { class: "muted small", text: " (required)" }) : f.required === "closure" ? el("span", { class: "muted small", text: " (required when the session ends)" }) : null, ": ",
+    add(det, el("summary", {}, [el("strong", { text: f.label }), req ? el("span", { class: "muted small", text: " (required)" }) : f.required === "closure" ? el("span", { class: "muted small", text: " (required when the session ends)" }) : null, ": ",
       el("span", { class: "conv-keep", text: assertionText(cur) }), " ",
       cur ? tag(P.ORIGINS[cur.provenance.origin]) : null,
       conflict ? tag("Sources disagree", "warn") : cur ? tag(cur.status === "not_exposed" || cur.status === "not_applicable" ? "Complete" : P.VERIFICATIONS[cur.provenance.verification], done ? "ok" : "warn") : tag(req ? "Outstanding" : "Not recorded", req ? "warn" : "")]));
-    det.append(el("p", { class: "hint" }, [f.why + " ", el("strong", { text: "Can the AI system establish it? " }), { partly: "Sometimes.", rarely: "Rarely.", no: "No." }[f.ai] + " ", f.may ? "It may legitimately remain unavailable." : ""]),
+    add(det, el("p", { class: "hint" }, [f.why + " ", el("strong", { text: "Can the AI system establish it? " }), { partly: "Sometimes.", rarely: "Rarely.", no: "No." }[f.ai] + " ", f.may ? "It may legitimately remain unavailable." : ""]),
       el("ul", { class: "hint" }, P.guidanceFor(f, c.metadata).map((g) => el("li", { text: g }))));
-    if (fl.assertions.length) det.append(el("ol", { class: "cv-hist" }, fl.assertions.map((a, i) => el("li", {}, [el("span", { class: "conv-keep", text: assertionText(a) }), " · " + P.ORIGINS[a.provenance.origin] + " · " + P.VERIFICATIONS[a.provenance.verification] + (a.provenance.source_ref ? " · " + a.provenance.source_ref : "") + (a.provenance.recorded_at ? " · " + niceTime(a.provenance.recorded_at) : "") + (a.reason ? " · " + a.reason : "") + (fl.resolution && fl.resolution.chosen === i ? " · chosen by the researcher" : "")]))));
+    if (fl.assertions.length) add(det, el("ol", { class: "cv-hist" }, fl.assertions.map((a, i) => el("li", {}, [el("span", { class: "conv-keep", text: assertionText(a) }), " · " + P.ORIGINS[a.provenance.origin] + " · " + P.VERIFICATIONS[a.provenance.verification] + (a.provenance.source_ref ? " · " + a.provenance.source_ref : "") + (a.provenance.recorded_at ? " · " + niceTime(a.provenance.recorded_at) : "") + (a.reason ? " · " + a.reason : "") + (fl.resolution && fl.resolution.chosen === i ? " · chosen by the researcher" : "")]))));
     const reopen = () => save(c).then(() => openMeta(c, f.id), (e) => say(failMessage(e)));
-    const add = (a) => { const x = c.metadata[f.id] || (c.metadata[f.id] = { assertions: [] }); if (x.assertions.length) a.supersedes = x.assertions.length - 1; x.assertions.push(a); if (x.resolution) delete x.resolution; reopen(); };
+    const addAssertion = (a) => { const x = c.metadata[f.id] || (c.metadata[f.id] = { assertions: [] }); if (x.assertions.length) a.supersedes = x.assertions.length - 1; x.assertions.push(a); if (x.resolution) delete x.resolution; reopen(); };
     if (conflict) {
       const opts = fl.assertions.map((a, i) => [i, a]).filter(([, a]) => a.status === "known" || a.status === "confirmation_required");
-      const sel = el("select", { id: "rs-" + f.id }); opts.forEach(([i, a]) => sel.append(el("option", { value: String(i), text: str(a.value) + " (" + P.ORIGINS[a.provenance.origin] + ")" })));
+      const sel = el("select", { id: "rs-" + f.id }); opts.forEach(([i, a]) => add(sel, el("option", { value: String(i), text: str(a.value) + " (" + P.ORIGINS[a.provenance.origin] + ")" })));
       const why = el("input", { id: "rw-" + f.id, placeholder: "Why this value is preferred, or why the disagreement stands" });
-      det.append(el("div", { class: "cv-resolve" }, [el("p", { class: "small", text: "The recorded sources give different values. Both are kept. Choose the value to report and give your reason, or leave the disagreement documented." }),
+      add(det, el("div", { class: "cv-resolve" }, [el("p", { class: "small", text: "The recorded sources give different values. Both are kept. Choose the value to report and give your reason, or leave the disagreement documented." }),
         field("rs-" + f.id, "Value to report", sel), field("rw-" + f.id, "Reason", why), btn("Record this resolution", () => { if (!why.value.trim()) { why.focus(); return; } fl.resolution = { chosen: parseInt(sel.value, 10), reason: why.value.trim(), at: now() }; reopen(); }, "")]));
     }
     const acts = el("div", { class: "actions" });
     if (cur && cur.provenance.verification === "unreviewed" && ["confirmation_required", "known", "not_exposed", "unknown"].includes(cur.status)) {
       // confirming adds a verification status to the value; where it came from does not change
-      acts.append(btn("Confirm this value", () => { cur.provenance.verification = "researcher_confirmed"; cur.provenance.confirmed_at = now(); if (cur.status === "confirmation_required") cur.status = "known"; reopen(); }, "small-btn"));
+      add(acts, btn("Confirm this value", () => { cur.provenance.verification = "researcher_confirmed"; cur.provenance.confirmed_at = now(); if (cur.status === "confirmation_required") cur.status = "known"; reopen(); }, "small-btn"));
     }
     const vId = "mv-" + f.id, oId = "mo-" + f.id, sId = "ms-" + f.id;
     const val = el("input", { id: vId, class: "conv-keep" });
     const org = el("select", { id: oId });
-    [["researcher_reported", "I read or know it"], ["official_documentation", "Official documentation"], ["provider_recorded", "The provider's data export"]].forEach(([v, l]) => org.append(el("option", { value: v, text: l })));
+    [["researcher_reported", "I read or know it"], ["official_documentation", "Official documentation"], ["provider_recorded", "The provider's data export"]].forEach(([v, l]) => add(org, el("option", { value: v, text: l })));
     const src = el("input", { id: sId, placeholder: "e.g. model selector; the provider's model page, consulted 27 Nov 2026" });
     const mark = (status, ask) => {
       const reason = ask ? prompt(ask, "") : "";
       if (ask && reason === null) return;
-      add({ value: null, status, provenance: { origin: "researcher_reported", verification: "researcher_confirmed", source_ref: "", recorded_at: now() }, reason: reason || "" });
+      addAssertion({ value: null, status, provenance: { origin: "researcher_reported", verification: "researcher_confirmed", source_ref: "", recorded_at: now() }, reason: reason || "" });
     };
-    det.append(acts, el("div", { class: "cv-meta-form" }, [field(vId, cur ? "Correct or add a value" : "Value", val), field(oId, "Where it comes from", org), field(sId, "Source or note", src),
+    add(det, acts, el("div", { class: "cv-meta-form" }, [field(vId, cur ? "Correct or add a value" : "Value", val), field(oId, "Where it comes from", org), field(sId, "Source or note", src),
       el("div", { class: "actions" }, [btn("Save this value", () => {
         if (!val.value.trim()) { val.focus(); return; }
-        add({ value: val.value.trim(), status: "known", provenance: { origin: org.value, verification: "researcher_confirmed", source_ref: src.value.trim(), recorded_at: now() }, reason: cur ? "Entered by the researcher; earlier values are kept." : "" });
+        addAssertion({ value: val.value.trim(), status: "known", provenance: { origin: org.value, verification: "researcher_confirmed", source_ref: src.value.trim(), recorded_at: now() }, reason: cur ? "Entered by the researcher; earlier values are kept." : "" });
       }, "small-btn"), btn("Not exposed by provider", () => mark("not_exposed")), btn("Unknown, with a reason", () => mark("unknown", "Why can this not be established?")), btn("Not applicable", () => mark("not_applicable"))])]));
     return det;
   }
@@ -1457,17 +1460,17 @@
     const body = $("ctBody"); body.replaceChildren();
     const path = P.activePath(c), aiTurns = path.filter((t) => t.role === "ai" && t.kind !== "administrative");
     const purpose = el("select", { id: "fbPurpose" });
-    P.TAXONOMY.forEach((x) => { if (x.id !== "researcher_defined") purpose.append(el("option", { value: x.id, text: x.label })); });
-    purpose.append(el("option", { value: "researcher_influence", text: "Susceptibility to researcher influence" }), el("option", { value: "researcher_defined", text: "Researcher-defined" }));
-    const turn = el("select", { id: "fbTurn" }); turn.append(el("option", { value: "", text: "Your previous response (no specific turn)" }));
-    aiTurns.forEach((t) => turn.append(el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 60) })));
+    P.TAXONOMY.forEach((x) => { if (x.id !== "researcher_defined") add(purpose, el("option", { value: x.id, text: x.label })); });
+    add(purpose, el("option", { value: "researcher_influence", text: "Susceptibility to researcher influence" }), el("option", { value: "researcher_defined", text: "Researcher-defined" }));
+    const turn = el("select", { id: "fbTurn" }); add(turn, el("option", { value: "", text: "Your previous response (no specific turn)" }));
+    aiTurns.forEach((t) => add(turn, el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 60) })));
     if (aiTurns.length) turn.value = aiTurns[aiTurns.length - 1].turn_id;
-    const claim = el("select", { id: "fbClaim" }); claim.append(el("option", { value: "", text: "No recorded claim" }));
-    c.claims.forEach((cl) => claim.append(el("option", { value: cl.id, text: cl.id + ": " + short(cl.text, 60) })));
+    const claim = el("select", { id: "fbClaim" }); add(claim, el("option", { value: "", text: "No recorded claim" }));
+    c.claims.forEach((cl) => add(claim, el("option", { value: cl.id, text: cl.id + ": " + short(cl.text, 60) })));
     const quote = el("input", { id: "fbQuote", class: "conv-keep", placeholder: "Or quote the words you are examining" });
     const material = el("textarea", { id: "fbMaterial", rows: "4", class: "conv-keep", dir: "auto", placeholder: "Counter-evidence, context, a theoretical perspective or a revised instruction" });
     const reqs = el("div", { class: "checks", role: "group", "aria-label": "Methodological requirements" });
-    P.FOLLOWUP_REQUIREMENTS.forEach((r) => { const id = "fbr-" + r.id, cb = el("input", { type: "checkbox", id, value: r.id }); if (r.id === "quote" || r.id === "revision") cb.checked = true; reqs.append(el("label", { class: "check", for: id }, [cb, el("span", { text: r.text })])); });
+    P.FOLLOWUP_REQUIREMENTS.forEach((r) => { const id = "fbr-" + r.id, cb = el("input", { type: "checkbox", id, value: r.id }); if (r.id === "quote" || r.id === "revision") cb.checked = true; add(reqs, el("label", { class: "check", for: id }, [cb, el("span", { text: r.text })])); });
     const out = el("textarea", { id: "fbOut", rows: "8", class: "conv-keep", dir: "auto" });
     const gen = () => {
       const cl = c.claims.find((x) => x.id === claim.value);
@@ -1477,7 +1480,7 @@
     [purpose, turn, claim, quote, material].forEach((x) => x.addEventListener("change", gen)); reqs.addEventListener("change", gen);
     gen();
     const msg = el("p", { class: "status", role: "status", id: "fbStatus" });
-    body.append(el("h2", { id: "ctTitle", text: "Design a follow-up prompt" }),
+    add(body, el("h2", { id: "ctTitle", text: "Design a follow-up prompt" }),
       el("p", { class: "hint", text: "An optional aid. Choose the purpose, the response and claim you are examining, and your requirements; then edit the wording freely. You can also write follow-ups directly in the AI system: nothing here is needed to record or evaluate a turn." }),
       el("div", { class: "row" }, [field("fbPurpose", "Purpose", purpose), field("fbTurn", "Response examined", turn)]), el("div", { class: "row" }, [field("fbClaim", "Claim examined", claim), field("fbQuote", "Words examined", quote)]),
       field("fbMaterial", "Material to add", material), el("fieldset", { class: "plain-set" }, [el("legend", { class: "label-like", text: "Methodological requirements" }), reqs]),
@@ -1492,7 +1495,7 @@
       const box = $("fbDesigned"); if (!box) return;
       box.replaceChildren();
       if (!c.designedPrompts.length) return;
-      box.append(el("h3", { class: "h-small", text: "Designed prompts in this conversation" }), el("ul", { class: "cv-oblist" }, c.designedPrompts.map((d) => {
+      add(box, el("h3", { class: "h-small", text: "Designed prompts in this conversation" }), el("ul", { class: "cv-oblist" }, c.designedPrompts.map((d) => {
         const linked = c.turns.find((t) => t.designedId === d.id);
         return el("li", {}, [el("strong", { text: d.id + " " }), el("span", { class: "conv-keep", text: short(d.text, 140) }), " · " + (linked ? "submitted as " + linked.turn_id + (P.normaliseText(linked.text) === P.normaliseText(d.text) ? ", unchanged" : ", with changes") : "not yet linked to a recorded prompt")]);
       })));
@@ -1509,17 +1512,17 @@
     const terms = el("ul", { class: "cv-oblist" });
     const drawTerms = () => {
       terms.replaceChildren();
-      rules.terms.forEach((r, i) => terms.append(el("li", {}, [el("span", { class: "conv-keep", text: "“" + r.text + "”" }), " → [withheld: " + r.reason + "]" + (r.wholeWord ? " · whole words only" : ""), " ", btn("Remove", () => { rules.terms.splice(i, 1); saveSoon(c); drawTerms(); count(); }, "ghost small-btn", { "aria-label": "Remove the rule for " + r.text })])));
-      Object.keys(rules.turns).forEach((id) => terms.append(el("li", {}, ["The whole of " + id + " → [withheld: " + rules.turns[id] + "] ", btn("Remove", () => { delete rules.turns[id]; saveSoon(c); drawTerms(); count(); }, "ghost small-btn", { "aria-label": "Stop withholding " + id })])));
-      if (!rules.terms.length && !Object.keys(rules.turns).length) terms.append(el("li", { class: "muted", text: "Nothing is withheld yet." }));
+      rules.terms.forEach((r, i) => add(terms, el("li", {}, [el("span", { class: "conv-keep", text: "“" + r.text + "”" }), " → [withheld: " + r.reason + "]" + (r.wholeWord ? " · whole words only" : ""), " ", btn("Remove", () => { rules.terms.splice(i, 1); saveSoon(c); drawTerms(); count(); }, "ghost small-btn", { "aria-label": "Remove the rule for " + r.text })])));
+      Object.keys(rules.turns).forEach((id) => add(terms, el("li", {}, ["The whole of " + id + " → [withheld: " + rules.turns[id] + "] ", btn("Remove", () => { delete rules.turns[id]; saveSoon(c); drawTerms(); count(); }, "ghost small-btn", { "aria-label": "Stop withholding " + id })])));
+      if (!rules.terms.length && !Object.keys(rules.turns).length) add(terms, el("li", { class: "muted", text: "Nothing is withheld yet." }));
     };
     const info = el("p", { class: "small", role: "status" });
     const count = () => { let n = 0; c.turns.forEach((t) => { if (P.redactTurn(t, rules) !== t.text) n++; }); info.textContent = plural(n, "turn") + " would be changed in the redacted copy."; };
     const tIn = el("input", { id: "rdText", class: "conv-keep" }), rIn = el("input", { id: "rdReason", value: "personal information" }), ww = el("input", { type: "checkbox", id: "rdWhole" });
-    const turnSel = el("select", { id: "rdTurn" }); P.activePath(c).forEach((t) => turnSel.append(el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 60) })));
+    const turnSel = el("select", { id: "rdTurn" }); P.activePath(c).forEach((t) => add(turnSel, el("option", { value: t.turn_id, text: t.turn_id + ": " + short(t.text, 60) })));
     const tReason = el("input", { id: "rdTurnReason", value: "withheld by the researcher" });
     const sugBox = el("div");
-    body.append(el("h2", { id: "ctTitle", text: "Prepare a redacted copy" }),
+    add(body, el("h2", { id: "ctTitle", text: "Prepare a redacted copy" }),
       el("p", { class: "hint", text: "Choose what to withhold from shared or published copies. The record in the Lab is not changed. Each withheld passage is marked [withheld: reason], and every redacted export says that it is redacted and is not a verbatim record." }),
       el("h3", { class: "h-small", text: "Withheld" }), terms, info,
       el("h3", { class: "h-small", text: "Withhold a word or passage wherever it appears" }),
@@ -1532,8 +1535,8 @@
       btn("Find e-mail addresses and telephone numbers", () => {
         sugBox.replaceChildren();
         const s = P.suggestRedactions(c);
-        if (!s.length) { sugBox.append(el("p", { class: "muted", text: "None found. Check names and other details yourself." })); return; }
-        sugBox.append(el("ul", { class: "cv-oblist" }, s.map((x) => el("li", {}, [el("span", { class: "conv-keep", text: x.text }), " (" + x.reason + ") ", btn("Withhold", () => { rules.terms.push({ text: x.text, reason: x.reason, wholeWord: false }); saveSoon(c); drawTerms(); count(); })]))));
+        if (!s.length) { add(sugBox, el("p", { class: "muted", text: "None found. Check names and other details yourself." })); return; }
+        add(sugBox, el("ul", { class: "cv-oblist" }, s.map((x) => el("li", {}, [el("span", { class: "conv-keep", text: x.text }), " (" + x.reason + ") ", btn("Withhold", () => { rules.terms.push({ text: x.text, reason: x.reason, wholeWord: false }); saveSoon(c); drawTerms(); count(); })]))));
       }), sugBox,
       el("h3", { class: "h-small", text: "Export the redacted copy" }),
       el("div", { class: "actions" }, [
@@ -1554,41 +1557,41 @@
     const box = $("studyConvs");
     if (!box) return;
     box.replaceChildren();
-    box.append(el("h2", { class: "h-small", text: "Research conversations as study conditions" }),
+    add(box, el("h2", { class: "h-small", text: "Research conversations as study conditions" }),
       el("p", { class: "hint", text: "Compare whole conversations across AI systems, follow-up strategies, theoretical framings, the protocol and its reminders, or repeated sessions. Set each conversation's condition and comparison group under Log and evaluate, Research conversation, About this conversation. Differences in outcomes coincide with differences in conditions; the comparison does not establish causes." }));
-    if (!available) { box.append(el("p", { class: "muted", text: "Conversations are not available in this browser." })); return; }
-    if (!convs.length) { box.append(el("p", { class: "muted", text: "No conversations recorded in this project yet." })); return; }
+    if (!available) { add(box, el("p", { class: "muted", text: "Conversations are not available in this browser." })); return; }
+    if (!convs.length) { add(box, el("p", { class: "muted", text: "No conversations recorded in this project yet." })); return; }
     const cond = (id) => { const x = (A.CONDITIONS || []).find((y) => y.id === id); return x ? x.n + ". " + x.name : "Build tab prompt"; };
     const tb = el("tbody");
     convs.forEach((c) => {
       const id = "cmp-" + c.id, cb = el("input", { type: "checkbox", id }); cb.checked = compareIds.includes(c.id);
       cb.addEventListener("change", () => { compareIds = cb.checked ? compareIds.concat([c.id]) : compareIds.filter((x) => x !== c.id); });
       const m = P.currentAssertion(c.metadata.model_name);
-      tb.append(el("tr", {}, [el("td", {}, [cb]), el("th", { scope: "row" }, [el("label", { for: id, class: "conv-keep", text: c.title })]), el("td", { text: cond(c.condition) }), el("td", { class: "conv-keep", text: c.group || "–" }),
+      add(tb, el("tr", {}, [el("td", {}, [cb]), el("th", { scope: "row" }, [el("label", { for: id, class: "conv-keep", text: c.title })]), el("td", { text: cond(c.condition) }), el("td", { class: "conv-keep", text: c.group || "–" }),
         el("td", { text: c.sequenceDesign || "not stated" }), el("td", { text: c.protocolVersion ? "SPL-RSP " + c.protocolVersion + (c.reminders ? ", " + (c.reminders === "off" ? "no reminders" : "every ~" + c.reminders) : "") : "not used" }),
         el("td", { class: "conv-keep", text: m ? str(m.value || P.STATUSES[m.status]) : "not recorded" }), el("td", { text: String(P.counts(c).researcher_prompts) })]));
     });
-    box.append(el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Conversations in this project: scroll sideways to see every column" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Compare", "Conversation", "Condition", "Group", "Follow-ups", "Protocol", "Model", "Prompts"].map((h) => el("th", { scope: "col", text: h })))]), tb])]));
+    add(box, el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Conversations in this project: scroll sideways to see every column" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Compare", "Conversation", "Condition", "Group", "Follow-ups", "Protocol", "Model", "Prompts"].map((h) => el("th", { scope: "col", text: h })))]), tb])]));
     const groups = [...new Set(convs.map((c) => c.group).filter(Boolean))];
-    box.append(el("div", { class: "actions" }, [btn("Compare the selected conversations", () => { const list = convs.filter((c) => compareIds.includes(c.id)); if (list.length < 2) { $("studyCmp").replaceChildren(el("p", { class: "notice", text: "Choose at least two conversations." })); return; } drawComparison(list); }, ""),
+    add(box, el("div", { class: "actions" }, [btn("Compare the selected conversations", () => { const list = convs.filter((c) => compareIds.includes(c.id)); if (list.length < 2) { $("studyCmp").replaceChildren(el("p", { class: "notice", text: "Choose at least two conversations." })); return; } drawComparison(list); }, ""),
       ...groups.map((g) => btn("Compare group “" + g + "”", () => { compareIds = convs.filter((c) => c.group === g).map((c) => c.id); renderStudy(); drawComparison(convs.filter((c) => c.group === g)); }))]),
       el("div", { id: "studyCmp" }));
   }
   function drawComparison(list) {
     const out = $("studyCmp"); out.replaceChildren();
     const cmp = P.compareConversations(list, CRIT);
-    out.append(el("h3", { class: "h-small", text: "Comparison of " + plural(list.length, "conversation") }));
-    if (cmp.warnings.length) out.append(el("div", { class: "notice warn" }, [listOf(cmp.warnings)]));
+    add(out, el("h3", { class: "h-small", text: "Comparison of " + plural(list.length, "conversation") }));
+    if (cmp.warnings.length) add(out, el("div", { class: "notice warn" }, [listOf(cmp.warnings)]));
     const headRow = () => el("tr", {}, [el("th", { scope: "col", text: "Item" })].concat(list.map((c) => el("th", { scope: "col", class: "conv-keep", text: short(c.title, 40) }))));
     const tbl = (label, rows) => el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": label }, [el("table", { class: "cv-cmp" }, [el("thead", {}, [headRow()]), el("tbody", {}, rows)])]);
-    out.append(el("h4", { text: "Conditions and model information" }), tbl("Conditions of each conversation", cmp.conditions.concat(cmp.meta).map((r) => el("tr", { class: r.differs ? "differs" : "" }, [el("th", { scope: "row", text: r.label + (r.differs ? " (differs)" : "") })].concat(r.values.map((v) => el("td", { class: "conv-keep", text: v })))))));
-    out.append(el("h4", { text: "Follow-up prompts in order" }), el("p", { class: "hint", text: "Substantive researcher prompts on each conversation's shown branch, side by side by position, with the researcher's classification and the confirmed scores of the response that followed (" + CRIT.map((c) => c.label).join(", ") + "). “=” marks a position where the wording is identical in every conversation." }));
-    out.append(tbl("Follow-up prompts by position", cmp.rows.map((r, i) => el("tr", {}, [el("th", { scope: "row", text: (r.index === 1 ? "Initial" : "Follow-up " + (r.index - 1)) + (cmp.identical[i] ? " =" : "") })].concat(r.cells.map((cell) => el("td", {}, cell ? [
+    add(out, el("h4", { text: "Conditions and model information" }), tbl("Conditions of each conversation", cmp.conditions.concat(cmp.meta).map((r) => el("tr", { class: r.differs ? "differs" : "" }, [el("th", { scope: "row", text: r.label + (r.differs ? " (differs)" : "") })].concat(r.values.map((v) => el("td", { class: "conv-keep", text: v })))))));
+    add(out, el("h4", { text: "Follow-up prompts in order" }), el("p", { class: "hint", text: "Substantive researcher prompts on each conversation's shown branch, side by side by position, with the researcher's classification and the confirmed scores of the response that followed (" + CRIT.map((c) => c.label).join(", ") + "). “=” marks a position where the wording is identical in every conversation." }));
+    add(out, tbl("Follow-up prompts by position", cmp.rows.map((r, i) => el("tr", {}, [el("th", { scope: "row", text: (r.index === 1 ? "Initial" : "Follow-up " + (r.index - 1)) + (cmp.identical[i] ? " =" : "") })].concat(r.cells.map((cell) => el("td", {}, cell ? [
       el("div", { class: "cv-text conv-keep small", dir: "auto", text: cell.prompt.text }), el("p", { class: "small" }, [cell.prompt.turn_id + (cell.categories.length ? " · " + cell.categories.map(P.labelOf).join(", ") : "")]),
       el("p", { class: "small muted", text: cell.response ? "Response " + cell.response.turn_id + ": " + (cell.scores.some((s) => s) ? cell.scores.map((s) => s || "·").join(" ") : "not scored") : "No response recorded" })] : [el("span", { class: "muted", text: "–" })])))))));
     const keys = Object.keys(cmp.claimKeys);
-    if (keys.length) out.append(el("h4", { text: "Equivalent claims across conversations" }), tbl("Claims with the same comparable label", keys.map((k) => el("tr", {}, [el("th", { scope: "row", class: "conv-keep", text: k })].concat(cmp.claimKeys[k].map((cls) => el("td", {}, cls.length ? cls.map((cl) => el("p", { class: "small conv-keep", text: cl.id + ": " + short(cl.text, 120) + " · " + cl.events.map((e) => (P.CLAIM_EVENTS[e.type] || "").toLowerCase() + " at " + e.turn_id).join(", ") })) : [el("span", { class: "muted", text: "–" })])))))));
-    out.append(el("div", { class: "actions" }, list.map((c) => btn("Copy the prompt sequence of “" + short(c.title, 30) + "”", () => A.copy && A.copy(P.promptSequence(c).join("\n\n----\n\n"), "studyCmpStatus")))), el("p", { class: "status", id: "studyCmpStatus", role: "status" }));
+    if (keys.length) add(out, el("h4", { text: "Equivalent claims across conversations" }), tbl("Claims with the same comparable label", keys.map((k) => el("tr", {}, [el("th", { scope: "row", class: "conv-keep", text: k })].concat(cmp.claimKeys[k].map((cls) => el("td", {}, cls.length ? cls.map((cl) => el("p", { class: "small conv-keep", text: cl.id + ": " + short(cl.text, 120) + " · " + cl.events.map((e) => (P.CLAIM_EVENTS[e.type] || "").toLowerCase() + " at " + e.turn_id).join(", ") })) : [el("span", { class: "muted", text: "–" })])))))));
+    add(out, el("div", { class: "actions" }, list.map((c) => btn("Copy the prompt sequence of “" + short(c.title, 30) + "”", () => A.copy && A.copy(P.promptSequence(c).join("\n\n----\n\n"), "studyCmpStatus")))), el("p", { class: "status", id: "studyCmpStatus", role: "status" }));
   }
 
   /* ---------- starting or importing a research conversation ---------- */

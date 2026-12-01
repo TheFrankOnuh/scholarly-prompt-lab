@@ -511,3 +511,16 @@ test("the empty state gives way to the workspace once a conversation exists, and
   assert.match(conv, /function importTarget\(c, o\)/);
   assert.match(fs.readFileSync(path.join(root, "projects.js"), "utf8"), /root\.LAB_PROJECTS\.backupCurrent = /);
 });
+
+test("1.10.1: the conversation screens never write an empty value as the word null", () => {
+  const conv = fs.readFileSync(path.join(root, "conversations.js"), "utf8");
+  assert.match(conv, /function add\(n, \.\.\.kids\) \{ kids\.forEach\(\(c\) => \{ if \(c !== null && c !== undefined && c !== false\) n\.append\(c\); \}\); return n; \}/);
+  // every other call adds children through add(); only add(), el() and the hidden download link use the browser's append()
+  const native = conv.split("\n").filter((l) => /\.append\(/.test(l));
+  assert.deepEqual(native.map((l) => l.trim().slice(0, 40)), [
+    "function add(n, ...kids) { kids.forEach(",
+    "(kids || []).forEach((c) => { if (c !== ",
+    "document.body.append(f);",
+  ]);
+  assert.doesNotMatch(conv, /const add = /);
+});

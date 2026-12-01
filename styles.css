@@ -1070,7 +1070,7 @@ button.step-mode:hover { color: var(--ink); }
   #panel-build aside.sheet { padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   #panel-build aside.sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--field); opacity: 0.6; margin: 0 auto 8px; }
   #panel-build aside.sheet.open .prompt { max-height: none; overflow: visible; }
-  .report { max-height: none; overflow: visible; }
+  .report { max-height: none; overflow: visible; overflow-x: auto; } /* wide tables scroll inside the report, on its white page */
 }
 
 /* tablets: the step names wrap under the numbers rather than being cut */

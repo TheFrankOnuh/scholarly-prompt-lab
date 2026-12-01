@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Onuh
     given-names: Frank
-version: 1.10.0
+version: 1.10.1
 date-released: 2026-12-01
 license: MIT
 doi: 10.5281/zenodo.24521711

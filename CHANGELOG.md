@@ -8,6 +8,11 @@ This page lists every version of the Scholarly Prompt Lab, newest first.
 
 To cite the Lab, use the DOI that always opens the latest version: [10.5281/zenodo.24521711](https://doi.org/10.5281/zenodo.24521711).
 
+## 1.10.1, December 2026
+
+- Research conversations: the word "null" no longer appears inside each turn. It came from empty parts of a turn (for example the version controls of a turn with only one version) being written out as text. Every part of the conversation screens now leaves empty values out, and an automated test guards this.
+- Methods report on phones and tablets: wide tables scroll sideways inside the report page instead of running past its edge onto the page background. In dark mode their headings were hard to read there; they now always sit on the report's white page.
+
 ## 1.10.0, December 2026
 
 A new layout for the Lab, the Research Workspace, explored with Google Stitch and chosen by the author from two proposals. The fonts, colours, wordmark, wording, research workflows, records, exports and methods report are unchanged.
