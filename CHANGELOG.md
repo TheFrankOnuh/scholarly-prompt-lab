@@ -8,6 +8,18 @@ This page lists every version of the Scholarly Prompt Lab, newest first.
 
 To cite the Lab, use the DOI that always opens the latest version: [10.5281/zenodo.24521711](https://doi.org/10.5281/zenodo.24521711).
 
+## 1.10.0, December 2026
+
+A new layout for the Lab, the Research Workspace, explored with Google Stitch and chosen by the author from two proposals. The fonts, colours, wordmark, wording, research workflows, records, exports and methods report are unchanged.
+
+- **Project bar.** One slim band across the top: the wordmark and "The prompt as method." on the left; the project menu, New project, Manage projects and Language on the right. It stays in view while scrolling. Tools now start about 80 pixels from the top of the page on desktop, instead of about 275.
+- **Navigation rail.** On desktop and large tablets the five areas (Build, Sensitivity study, Log & evaluate, Methods report, CONTEXT framework) are listed down the left under "This project", numbered in order and always in view.
+- **Phones and tablets.** The five areas sit in a bar at the bottom of the screen, all visible at once (only three fitted before).
+- **Working document and inspector.** The work sits on a white page beside the rail. In Build, the prompt is shown as the inspector, a full-height column on the right ("Inspector · Your scholarly prompt"). In Log & evaluate, the summary and exports form the inspector.
+- **CONTEXT framework.** The seven dimensions are set as a reference list with large rubric letters and italic guiding questions; the four roles of AI are set in four ruled columns.
+- The description line and the free-software line no longer appear in the header. They remain in the page description, the README and the citation.
+- Checked with axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) on all five tabs in light and dark mode at phone, tablet and desktop widths: no violations, no sideways scrolling.
+
 ## 1.9.1, November 2026
 
 - The Build tab no longer opens with the heading "Design the research prompt" and its introductory sentence. The start controls (Start my own research, Load your own files, Take the guided demo and the worked examples) now sit directly under the tabs.

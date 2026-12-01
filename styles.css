@@ -1327,3 +1327,118 @@ button.cs-backup { text-decoration: none; padding: 4px 0; white-space: nowrap; }
 button.cs-backup:hover { text-decoration: underline; }
 .conv-storage .status { grid-column: 1 / -1; margin: 0; }
 .conv-start-hint { margin: 4px 0 8px 26px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--ink); border-radius: 0 8px 8px 0; }
+
+/* ===== 1.10.0 Research workspace layout (Proposal B, explored with Google Stitch, approved by Frank Onuh on 1 December 2026).
+   Same fonts, colours, wordmark and controls: a project bar, a navigation rail, a working document and an inspector.
+   Rules are prefixed with :root so they keep the specificity they had in the approved preview. ===== */
+:root { --radius: 4px; --rail: 232px; --bar: 60px; }
+
+/* The frame: paper around a white working document */
+:root body { background: var(--bg); }
+
+/* 1. Project bar: one slim band across the top */
+:root .site-header { position: sticky; top: 0; z-index: 30; padding: 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+:root .site-header .wrap { max-width: none; padding: 0 20px; }
+:root .header-inner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "brand . projects lang";
+  align-items: center; gap: 0 20px; min-height: var(--bar);
+}
+:root .brand-block { grid-area: brand; display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; min-width: 0; }
+:root h1.brand img { height: 26px; }
+:root .brand-block .tagline { margin: 0; padding-left: 14px; border-left: 1px solid var(--line); font-size: var(--fs-hint); color: var(--muted); white-space: nowrap; }
+:root .brand-block .tagline-desc, :root .brand-block .tagline-2 { display: none; }
+:root .site-header .projects { grid-area: projects; }
+:root .proj-bar { flex-wrap: nowrap; gap: 8px; }
+:root .proj-bar select { min-width: 220px; min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+:root #projNew { min-height: 36px; white-space: nowrap; }
+:root .site-header .projects { display: flex; align-items: center; gap: 12px; }
+:root #projManage { position: relative; margin: 0; }
+:root #projManage[open] .proj-panel { position: absolute; right: 0; top: 100%; z-index: 40; }
+:root #projManage > summary { min-height: 22px; font-size: var(--fs-caption); }
+:root #projManage[open] .proj-panel { background: var(--surface); border: 1px solid var(--line); padding: 12px; width: min(720px, 90vw); }
+:root .site-header .lang-switch { grid-area: lang; }
+:root .site-header .lang-switch label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+:root #projMsg:empty { display: none; }
+
+/* 2. Navigation rail: the five areas of a project, always in view */
+@media (min-width: 960px) {
+  :root .tabs {
+    position: fixed; left: 0; top: calc(var(--bar) + 1px); bottom: 0; width: var(--rail); z-index: 20;
+    flex-direction: column; gap: 2px; padding: 18px 12px; margin: 0; overflow: auto;
+    background: var(--bg); border: 0; border-right: 1px solid var(--line); counter-reset: tab;
+  }
+  :root .tabs::before { content: "This project"; display: block; padding: 0 10px 8px; font: 600 var(--fs-caption)/1.2 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  :root .tabs button {
+    counter-increment: tab; width: 100%; justify-content: flex-start; text-align: left; margin: 0; padding: 10px 10px 10px 12px;
+    min-height: 42px; border: 0; border-left: 3px solid transparent; border-radius: 0 4px 4px 0; font-weight: 500; color: var(--muted);
+  }
+  :root .tabs button::before { content: counter(tab); width: 18px; margin-right: 8px; font: 600 var(--fs-caption)/1 var(--serif); color: var(--rubric); }
+  :root .tabs button:hover { background: var(--accent-soft); color: var(--ink); }
+  :root .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+
+  :root main, :root .footer { margin-left: var(--rail); max-width: none; }
+  :root main { padding: 0 28px 56px; background: var(--surface); min-height: calc(100vh - var(--bar)); border-right: 0; }
+  :root .footer { padding: 20px 28px 32px; }
+
+  /* 3. Build: working document and an inspector column */
+  :root #panel-build .grid { grid-template-columns: minmax(0, 1fr) 400px; gap: 0; margin-right: -28px; }
+  :root #panel-build #builder { padding-right: 32px; max-width: 820px; }
+  :root .prompt-sheet {
+    position: sticky; top: calc(var(--bar) + 1px); max-height: calc(100vh - var(--bar) - 1px); overflow: auto;
+    border-radius: 0; box-shadow: none; background: var(--bg); border-left: 1px solid var(--line); padding: 18px 20px;
+  }
+  :root .prompt-sheet .panel-head { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+  :root .prompt-sheet .panel-head h2::before { content: "Inspector · "; color: var(--muted); font-weight: 400; }
+  :root .prompt-sheet .prompt { background: var(--surface); border: 1px solid var(--line); }
+
+  /* Log & evaluate: the summary becomes the inspector */
+  :root #panel-log .grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 0; margin-right: -28px; }
+  :root #panel-log .grid > form, :root #panel-log .grid > :first-child { padding-right: 32px; }
+  :root #panel-log .grid > aside { position: sticky; top: calc(var(--bar) + 1px); background: var(--bg); border-left: 1px solid var(--line); border-radius: 0; padding: 18px 20px; min-height: 320px; }
+}
+
+/* 4. Openings: compact headings, a quiet start strip */
+:root .build-head { padding: 18px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+:root .start-bar button { min-height: 36px; }
+:root main h2 { font-size: 1.375rem; }
+:root .proj-bar h2 { font: 500 var(--fs-caption)/1.2 var(--sans); color: var(--muted); }
+:root legend { font-size: 1.25rem; }
+:root .tab-intro { padding-top: 18px; }
+:root #panel-log > .tab-intro, :root #panel-study > .card:first-child, :root #panel-framework > .card:first-child { padding-top: 18px; }
+:root .card { border-radius: 4px; }
+
+/* 5. CONTEXT framework as a reference matrix */
+:root #panel-framework .prose { max-width: 900px; }
+:root #panel-framework .prose > p:first-of-type { font-family: var(--serif); font-size: var(--fs-read); line-height: 1.6; max-width: 70ch; }
+:root .framework { gap: 0; border-bottom: 1px solid var(--line); }
+:root .framework > div { grid-template-columns: 64px 1fr; padding: 14px 0; }
+:root .framework .letter { width: auto; height: auto; background: none; color: var(--rubric); font: 600 2rem/1 var(--serif); }
+:root .framework .q { font-family: var(--serif); font-style: italic; }
+:root .roles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+:root .roles > div { background: none; border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 4px 16px; }
+:root .roles > div:first-child { border-left: 0; padding-left: 0; }
+@media (max-width: 959px) { :root .roles { grid-template-columns: 1fr; } :root .roles > div { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0; } }
+
+/* 6. Phones and tablets: a bottom navigation bar with the five areas */
+@media (max-width: 959px) {
+  :root .header-inner { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand lang" "projects projects"; gap: 6px 12px; padding: 8px 0; }
+  :root .brand-block .tagline { display: none; }
+  :root .site-header .projects { flex-wrap: wrap; min-width: 0; gap: 4px 12px; }
+  :root .proj-bar { justify-content: flex-start; flex: 1 1 100%; min-width: 0; }
+  :root .proj-bar select { min-width: 0; flex: 1 1 auto; width: auto; }
+  :root #projNew { flex: 0 0 auto; }
+  :root #projManage { position: static; }
+  :root #projManage[open] .proj-panel { position: static; width: auto; }
+  :root .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; margin: 0; -webkit-mask-image: none; mask-image: none; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; background: var(--surface); border-top: 1px solid var(--line); overflow: visible;
+  }
+  :root .tabs button {
+    margin: 0; padding: 6px 1px; min-height: 56px; font-size: var(--fs-caption); line-height: 1.15; letter-spacing: -0.01em; font-weight: 500; text-align: center;
+    white-space: normal; border: 0; border-top: 3px solid transparent; border-radius: 0; justify-content: center;
+  }
+  :root .tabs button[aria-selected="true"] { border-top-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  :root main { padding-bottom: 150px; }
+  :root .footer { padding-bottom: 90px; }
+  :root #panel-build aside.sheet { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
+}
