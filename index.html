@@ -20,6 +20,7 @@
   <link rel="preload" href="assets/fonts/source-serif-4-normal-400-700-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=1.10.1">
   <link rel="stylesheet" href="styles.css?v=1.10.1">
+  <link rel="stylesheet" href="teaching.css?v=1.10.1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the main content</a>
@@ -30,6 +31,10 @@
         <p class="tagline">The prompt as method.</p>
         <p class="tagline-desc">Design, document and examine how scholarly knowledge develops through human–AI interaction.</p>
         <p class="tagline-2">Free and open-source research software for the humanities and social sciences.</p>
+      </div>
+      <div class="mode-switch" role="group" aria-label="Mode">
+        <button type="button" id="modeResearch" aria-pressed="true">Research Mode</button>
+        <button type="button" id="modeTeaching" aria-pressed="false">Teaching Mode</button>
       </div>
       <div class="lang-switch">
         <label for="langSel">Language</label>
@@ -601,6 +606,9 @@
         <p class="muted">The full methodological guide is available in <code>docs/CONTEXT-framework.md</code> in the repository.</p>
       </div>
     </section>
+
+    <!-- TEACHING MODE: filled by teaching.js, which teaching-mode.js loads only when Teaching Mode is opened -->
+    <section id="teachingRoot" aria-label="Teaching Mode" hidden></section>
   </main>
 
   <dialog id="proposeDlg" aria-labelledby="proposeTitle">
@@ -687,6 +695,7 @@
   <script src="tour.js?v=1.10.1"></script>
   <script src="projects.js?v=1.10.1"></script>
   <script src="conversations.js?v=1.10.1"></script>
+  <script src="teaching-mode.js?v=1.10.1"></script>
   <script src="offline.js?v=1.10.1"></script>
   <script src="counter.js?v=1.10.1"></script>
 </body>

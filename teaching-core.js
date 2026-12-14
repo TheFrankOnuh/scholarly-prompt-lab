@@ -160,7 +160,7 @@
     var t = at || new Date().toISOString();
     return { format: FORMATS.workspace, schemaVersion: SCHEMA_VERSION, kind: kind === "demo" ? "demo" : "genuine", createdAt: t, updatedAt: t, rev: 0,
       settings: { perspective: "instructor", linguisticSuggestions: true, showNames: false, numericScores: false, retentionMonths: 24, aiQuestionHelp: false },
-      courses: [], activities: [], students: [], workbooks: [], inbox: [], copies: [], log: [], research: emptyResearch() };
+      courses: [], activities: [], students: [], workbooks: [], inbox: [], copies: [], log: [], drafts: {}, research: emptyResearch() };
   }
 
   // Reads a workspace from storage or a backup file. Older or partial files are completed; unknown fields are dropped;
@@ -190,6 +190,8 @@
     });
     w.log = arr(o.log).filter(function (x) { return x && typeof x === "object"; }).slice(-500).map(function (x) { return { at: str(x.at), type: txt(x.type, 60), detail: txt(x.detail, 300) }; });
     w.research = normaliseResearch(o.research);
+    // unsaved edits to an activity, kept so that a reload or a change of mode loses nothing
+    Object.keys(obj(o.drafts)).forEach(function (k) { if (findActivity(w, k) && o.drafts[k] && typeof o.drafts[k] === "object") w.drafts[k] = normaliseActivity(o.drafts[k]); });
     return { ok: true, workspace: w };
   }
 

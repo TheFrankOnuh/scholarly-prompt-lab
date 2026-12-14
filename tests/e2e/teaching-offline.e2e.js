@@ -1,0 +1,30 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(process.env.SPL_URL || 'http://localhost:8765/index.html');
+  await p.evaluate(() => navigator.serviceWorker.ready);
+  await p.reload(); await p.waitForTimeout(800);
+  console.log('controlled:', await p.evaluate(() => !!navigator.serviceWorker.controller));
+  await ctx.setOffline(true);
+  await p.reload(); await p.waitForTimeout(500);
+  await p.click('#modeTeaching'); await p.waitForSelector('#tmPanel h2', { timeout: 8000 });
+  await p.selectOption('#tmKind', 'demo'); await p.waitForTimeout(400);
+  await p.evaluate(() => { location.hash = '#teach-assess-feedback'; }); await p.waitForTimeout(300);
+  console.log('offline demo h2:', await p.textContent('#tmPanel h2'), 'rows:', await p.locator('.tm-dash tbody tr').count());
+  await p.evaluate(() => { location.hash = '#teach-overview-resources'; }); await p.waitForTimeout(200);
+  await p.locator('.tm-resource summary').nth(2).click();
+  await p.locator('#teachingRoot').getByRole('button', { name: /Show the Claim History of teaching specimen/ }).first().click();
+  await p.waitForTimeout(500);
+  console.log('UC-003 offline:', await p.locator('.tm-case table').count(), 'tables');
+  await p.click('#modeResearch');
+  console.log('research visible:', await p.isVisible('#panel-build'));
+  // research-mode keyboard: tab arrows still work
+  await p.focus('#tab-build'); await p.keyboard.press('ArrowRight');
+  console.log('research arrow ->', await p.evaluate(() => document.activeElement.id));
+  await p.screenshot({ path: require('path').join(__dirname, '..', '..', 'docs', 'teaching', 'screenshots', 'desktop-light-research-mode-unchanged.png') });
+  console.log('errors', errs);
+  await b.close();
+})();
