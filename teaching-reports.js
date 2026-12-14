@@ -184,8 +184,10 @@
       activitySection(c.a), conditionsSection(wb), baselineSection(wb, c.a), promptsSection(wb, false),
       section("Unresolved questions", [list(claims.map(function (cl) { var ov = wb.claims[cl.id]; return ov && ov.unresolved ? cl.id + ": " + ov.unresolved : ""; }).concat(claims.map(function (cl) { return cl.outstanding ? cl.id + ": " + cl.outstanding : ""; })))]),
       claimsSection(wb, c, false), defenceSection(wb, c, false), transferSection(wb, c, false),
-      judgementsSection(wb, c, false),
-      section("Feedback", [wb.feedback.text ? p(wb.feedback.text) : p("No written feedback has been recorded."), wb.transfer.assessment.feedback ? kv([["Feedback on the transfer exercise", wb.transfer.assessment.feedback]]) : null]),
+      // judgements and feedback reach the student only once the instructor has released the feedback
+      wb.feedback.released ? judgementsSection(wb, c, false) : null,
+      wb.feedback.released ? section("Feedback", [wb.feedback.text ? p(wb.feedback.text) : p("No written feedback has been recorded."), wb.transfer.assessment.feedback ? kv([["Feedback on the transfer exercise", wb.transfer.assessment.feedback]]) : null])
+        : section("Feedback", [p("Your instructor has not released feedback yet.")]),
       rubricSection(c.rubric, false), limitsSection()
     ] };
   }

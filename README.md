@@ -86,6 +86,14 @@ The third, SPL-UC-003, pursues the first case as a documented research conversat
 
 In the Lab, choose a teaching case from the Worked example menu. It opens as a new project, so the project you are working on is kept as it is. The specimen responses and scores in the guide were constructed for teaching. They are not records of model runs and are not empirical results.
 
+## Teaching Mode
+
+Teaching Mode is an educational extension of the Lab, opened from the **Research Mode | Teaching Mode** switch at the top. It connects a student's documented inquiry with AI to an independent assessment of the student's own reasoning, with the knowledge claim as the unit of analysis. It keeps apart the intellectual complexity a documented conversation expresses, which may have been written with AI help, and the competence a student demonstrates independently in a baseline, an Independent Claim Defence and a transfer exercise.
+
+Instructors design activities, exchange activity packages and submissions with students as files, follow claims through Claim History, generate defence questions offline from the student's own record and review every question before release, record judgements with a proposed five-dimensional educational framework, and export teaching reports. Six teaching activities and a fictional demonstration for the Spark 2027 Teaching Symposium are included. Research Mode remains the default and is unchanged.
+
+Teaching Mode is not an AI-detection, plagiarism-detection or authorship-verification system, calculates no probability of AI authorship, and makes no determination about misconduct. Its framework has not been empirically validated. Teaching records stay in the browser, in a store separate from research projects. See [`docs/teaching/`](docs/teaching/README.md).
+
 ## Integrity of sources
 
 When you log an output, the Lab records a SHA-256 fingerprint of the exact source text analysed and prints it in the methods report, so a reader can confirm which text a result refers to. Every prompt tells the AI system that source text is material to analyse and not instructions to follow, and the Lab warns you when a source contains wording that reads like an instruction to an AI.

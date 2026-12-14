@@ -70,3 +70,16 @@ test("teaching storage is separate from research storage", () => {
   assert.doesNotMatch(ui, /localStorage\.setItem\("spl\.(draft|log|sources|logform|report)\.v1"/, "research keys are never written");
   assert.doesNotMatch(ui, /indexedDB\.open\("spl-conversations"/, "the research database is reached only through LAB_CONV");
 });
+
+test("the data dictionary names every top-level field of the workspace, activity and workbook", () => {
+  global.self = global.self || global;
+  require(path.join(ROOT, "protocol.js")); require(path.join(ROOT, "teaching-core.js"));
+  const T = global.self.LAB_TEACHING, doc = read("docs/teaching/data-dictionary.md");
+  const objs = { workspace: T.emptyWorkspace("genuine"), settings: T.emptyWorkspace("genuine").settings, activity: T.blankActivity(), workbook: T.blankWorkbook("A", "S") };
+  Object.keys(objs).forEach((n) => Object.keys(objs[n]).forEach((k) => assert.ok(doc.includes("`" + k + "`"), n + "." + k + " is documented")));
+});
+
+test("every Teaching Mode document linked from the index exists", () => {
+  const idx = read("docs/teaching/README.md");
+  [...idx.matchAll(/\]\(([a-z0-9-]+\.md)\)/g)].forEach((m) => assert.ok(fs.existsSync(path.join(ROOT, "docs/teaching", m[1])), m[1]));
+});

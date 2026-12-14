@@ -244,6 +244,7 @@ test("redacted exports remove names and listed terms; HTML escapes imported text
   const ws = LIB.buildSpark(T, A, P, "test");
   const wb = ws.workbooks[0];
   wb.feedback.text = "Well done, Chiamaka Example. <script>alert(1)</script>";
+  wb.feedback.released = true;
   const rep = R.studentLearning(ws, wb);
   const md = R.toMarkdown(rep, { names: [{ name: "Chiamaka Example" }], terms: ["DOC-03"] });
   assert.ok(!md.includes("Chiamaka") && !md.includes("DOC-03"));
@@ -341,4 +342,20 @@ test("the workshop guide in the repository is the guide the Lab downloads", () =
   assert.equal(read("docs/teaching/spark-2027-workshop-guide.md"), LIB.WORKSHOP_GUIDE);
   assert.match(LIB.WORKSHOP_GUIDE, /45/);
   assert.match(LIB.WORKSHOP_GUIDE, /fictional/);
+});
+
+test("the student learning report shows judgements and feedback only once feedback is released", () => {
+  const ws = LIB.buildSpark(T, A, P, "test");
+  const wb = ws.workbooks[0];
+  wb.feedback.text = "Your defence of CL-001 named the passage precisely.";
+  T.setJudgement(wb, "defence", "critical_engagement", 3, "Named the counter-evidence and its limits.", "");
+  wb.feedback.released = false;
+  let md = R.toMarkdown(R.studentLearning(ws, wb));
+  assert.ok(!md.includes("Instructor judgements"), "no judgements before release");
+  assert.ok(!md.includes(wb.feedback.text), "no feedback before release");
+  assert.ok(md.includes("has not released feedback yet"));
+  wb.feedback.released = true;
+  md = R.toMarkdown(R.studentLearning(ws, wb));
+  assert.ok(md.includes("Instructor judgements") && md.includes(wb.feedback.text));
+  assert.deepEqual(R.checkStudentReport(ws, wb, R.studentLearning(ws, wb)), []);
 });

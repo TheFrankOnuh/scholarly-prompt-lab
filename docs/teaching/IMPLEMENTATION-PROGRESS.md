@@ -48,17 +48,70 @@ No failures existed before implementation.
 
 | Phase | Status | Commit |
 |---|---|---|
-| 1. Repository audit and regression baseline | Done | (this document) |
-| 2. Additive architecture and teaching data schemas | In progress | |
-| 3. Teaching navigation and activity designer | | |
-| 4. Independent baseline and prompt provenance | | |
-| 5. Integration with existing SPL research functionality | | |
-| 6. Educational Claim History overlay | | |
-| 7. Educational rubric and linguistic annotation | | |
-| 8. Independent Claim Defence and transfer assessment | | |
-| 9. Comparative assessment dashboard | | |
-| 10. Classroom management and reports | | |
-| 11. Research configuration and dataset export | | |
-| 12. Teaching activities and Spark demonstration | | |
-| 13. Accessibility, responsive design and offline verification | | |
-| 14. Complete regression testing and documentation | | |
+| 1. Repository audit and regression baseline | Done | `115a71a` |
+| 2. Additive architecture and teaching data schemas | Done | `1cd41bc` |
+| 3. Teaching navigation and activity designer | Done | `2d3bc8e` |
+| 4. Independent baseline and prompt provenance | Done | `1cd41bc` (logic), `2d3bc8e` (interface) |
+| 5. Integration with existing SPL research functionality | Done | `2d3bc8e` |
+| 6. Educational Claim History overlay | Done | `aa43895`, `2d3bc8e` |
+| 7. Educational rubric and linguistic annotation | Done | `aa43895`, `2d3bc8e` |
+| 8. Independent Claim Defence and transfer assessment | Done | `aa43895`, `2d3bc8e` |
+| 9. Comparative assessment dashboard | Done | `aa43895`, `2d3bc8e` |
+| 10. Classroom management and reports | Done | `aa43895`, `2d3bc8e` |
+| 11. Research configuration and dataset export | Done | `aa43895`, `2d3bc8e` |
+| 12. Teaching activities and Spark demonstration | Done | `aa43895` |
+| 13. Accessibility, responsive design and offline verification | Done | `2d3bc8e` |
+| 14. Complete regression testing and documentation | Done | the documentation commit that follows `2d3bc8e` |
+
+## New files
+
+| File | Purpose |
+|---|---|
+| `teaching-mode.js` | The mode switch; loads the teaching modules on first use |
+| `teaching-core.js` | Data model, schemas, normalisation, imports and exports (`LAB_TEACHING`) |
+| `teaching-analysis.js` | Framework, annotation rules, differences, claim timelines, evidence map, defence questions, comparison (`LAB_TEACHING_ANALYSIS`) |
+| `teaching-reports.js` | Teaching reports, CSV, gradebook, research dataset (`LAB_TEACHING_REPORTS`) |
+| `teaching-library.js` | Six teaching activities and the Spark 2027 demonstration (`LAB_TEACHING_LIBRARY`) |
+| `teaching.js` | The Teaching Mode interface and its storage (`LAB_TEACHING_UI`) |
+| `teaching.css` | Teaching Mode styles, all scoped |
+| `tests/teaching-core.test.js`, `tests/teaching-analysis.test.js`, `tests/teaching-integration.test.js` | Automated tests (run in CI) |
+| `tests/e2e/*` | Playwright browser checks (run by hand; see its README) |
+| `docs/teaching/*` | Documentation and screenshots |
+
+## Changes to existing files
+
+Kept to the minimum needed to make Teaching Mode reachable, offline and tested.
+
+| File | Change | Why |
+|---|---|---|
+| `index.html` | Added the `teaching.css` link; a mode-switch group with two buttons; an empty `<section id="teachingRoot" hidden>` at the end of `main`; the `teaching-mode.js` script after `conversations.js` | The only way to reach Teaching Mode; nothing existing was moved, renamed or removed |
+| `sw.js` | Added the seven teaching files to `CORE` | Teaching Mode must work offline, and `tests/data.test.js` requires page scripts to be in the offline copy |
+| `.github/workflows/test.yml` | Added the teaching files to the syntax check and the teaching tests to the test run | So CI covers the new code |
+| `README.md` | A "Teaching Mode" section | Required documentation; the citation line and version are unchanged |
+| `CHANGELOG.md` | An "Unreleased" entry | Records the proposed change without changing the version |
+
+No existing JavaScript module, stylesheet rule, test, schema, research record or teaching case was modified. Fingerprint tests confirm that `LAB.criteria`, the teaching cases in `data.js` and `teaching-uc003.js` are unchanged.
+
+## Problems found and fixed during the work
+
+- Student-facing safety checks first flagged legitimate student fields named "reason" and "observations"; instructor fields were renamed (`proposalReason`, `instructorRecords`).
+- A defence package's "format" field collided with the file-format marker; renamed `defenceFormat`.
+- The evidence map credited counter-evidence wherever a document was mentioned; it now credits it where the document first appears.
+- The inbox de-duplicated by work alone, hiding a second file with another identifier.
+- Redrawing an area collapsed open sections; their open state is now kept.
+- axe-core found four issues (a contrast, the dark-mode report preview, button names, a keyboard-unreachable scroll area); all fixed.
+- The student learning report showed judgements and unreleased feedback; they now appear only once feedback is released.
+
+## Final results
+
+| Check | Result |
+|---|---|
+| Syntax check of the 31 files listed in the workflow | All pass |
+| `node tools/protocol-docs.mjs --check` | Pass |
+| `node --test` over the twelve test files | 225 tests, 225 pass, 0 fail (176 original, unchanged; 49 new) |
+| Playwright workflow, accessibility and offline checks | Pass (see [testing](testing.md)) |
+
+## Delivery
+
+- Not merged into `main`, not deployed, no release made, Zenodo record untouched.
+- Proposed version: 1.11.0 (`node tools/set-version.mjs 1.11.0` at release time).

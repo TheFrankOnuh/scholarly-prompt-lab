@@ -8,6 +8,25 @@ This page lists every version of the Scholarly Prompt Lab, newest first.
 
 To cite the Lab, use the DOI that always opens the latest version: [10.5281/zenodo.24521711](https://doi.org/10.5281/zenodo.24521711).
 
+## Unreleased: Teaching Mode (proposed as 1.11.0)
+
+On the branch `feature/teaching-mode`, for review. Not yet released; the version number is unchanged.
+
+- **Teaching Mode**, an educational extension opened from a new **Research Mode | Teaching Mode** switch in the project bar. Research Mode stays the default, and its workflows, criteria, records, exports and reports are unchanged. Switching saves typed research work first and only hides the research sections.
+- **Activity designer** with versions, duplication, archiving, student packages (checked to contain no instructor material) and instructor files; a per-activity educational rubric.
+- **Independent baseline** with preserved original submissions, documented revisions, reopening with a reason, recorded conditions and accommodations.
+- **Prompt authorship and provenance**: ten declared categories, five provenance labels kept apart, stages and a lineage view with differences. No authorship is inferred.
+- **Research interaction** using the Lab's existing functions: copy a research conversation, import a Research Session Record or a transcript, or use teaching specimen SPL-UC-003; teaching copies of research projects; quotation checks.
+- **Claim analysis**: Claim History with each development attributed to the student or the AI system, AI-initiated revisions marked, an evidence map and an educational overlay.
+- **Linguistic annotation** (optional): fourteen categories, transparent local rules whose candidates count only once a person accepts them.
+- **Independent Claim Defence**: questions in ten categories generated offline from the student's record, reviewed, approved and released by the instructor; written, oral, in-class or alternative formats. **Transfer assessment** with criteria.
+- **Assessment and feedback**: instructor judgements by source of evidence (baseline, expressed complexity, defence, transfer) on a proposed, unvalidated five-dimensional framework; a descriptive comparison with alternative explanations always shown and no composite score.
+- **Class management**: courses, pseudonymous rosters (CSV import that never stores other columns), submission import with duplicate detection, revisions and an inbox; cohort summaries and gradebook export.
+- **Seven teaching reports** in Word, PDF, Markdown and JSON, with redaction; an optional, off-by-default **research configuration** with an ethics reminder, independent coding, adjudication and a pseudonymised dataset export.
+- **Six teaching activities** and the **Spark 2027 demonstration** ("The Prompt as Method: Assessing Student Thinking When AI Can Ask the Questions Too") with four fictional students, a presentation view, a reset that touches only the demonstration, and a workshop guide.
+- Teaching records are kept in a separate browser database with conflict detection, recovery, backup, restore and retention controls. Teaching Mode works offline and sends nothing anywhere.
+- Checked with axe-core (WCAG 2.0, 2.1 and 2.2, A and AA) on all sixteen areas at phone, tablet and desktop sizes in light and dark themes: no violations. 49 new automated tests; all existing tests pass unchanged.
+
 ## 1.10.1, December 2026
 
 - Research conversations: the word "null" no longer appears inside each turn. It came from empty parts of a turn (for example the version controls of a turn with only one version) being written out as text. Every part of the conversation screens now leaves empty values out, and an automated test guards this.
