@@ -88,7 +88,8 @@ Kept to the minimum needed to make Teaching Mode reachable, offline and tested.
 | `sw.js` | Added the seven teaching files to `CORE` | Teaching Mode must work offline, and `tests/data.test.js` requires page scripts to be in the offline copy |
 | `.github/workflows/test.yml` | Added the teaching files to the syntax check and the teaching tests to the test run | So CI covers the new code |
 | `README.md` | A "Teaching Mode" section | Required documentation; the citation line and version are unchanged |
-| `CHANGELOG.md` | An "Unreleased" entry | Records the proposed change without changing the version |
+| `CHANGELOG.md` | A 1.11.0 entry | Records the change |
+| `release.js`, `index.html`, `codemeta.json`, `CITATION.cff`, `README.md` | Version 1.11.0, set with `tools/set-version.mjs` | So that browsers holding the 1.10.1 offline copy fetch the new files |
 
 No existing JavaScript module, stylesheet rule, test, schema, research record or teaching case was modified. Fingerprint tests confirm that `LAB.criteria`, the teaching cases in `data.js` and `teaching-uc003.js` are unchanged.
 
@@ -113,5 +114,5 @@ No existing JavaScript module, stylesheet rule, test, schema, research record or
 
 ## Delivery
 
-- Not merged into `main`, not deployed, no release made, Zenodo record untouched.
-- Proposed version: 1.11.0 (`node tools/set-version.mjs 1.11.0` at release time).
+- Version set to 1.11.0 and merged into `main` at the author's request on 15 December 2026, so that GitHub Pages publishes it.
+- No GitHub release was created and the Zenodo record was not changed.

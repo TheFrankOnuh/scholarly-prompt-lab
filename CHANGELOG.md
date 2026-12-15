@@ -8,9 +8,7 @@ This page lists every version of the Scholarly Prompt Lab, newest first.
 
 To cite the Lab, use the DOI that always opens the latest version: [10.5281/zenodo.24521711](https://doi.org/10.5281/zenodo.24521711).
 
-## Unreleased: Teaching Mode (proposed as 1.11.0)
-
-On the branch `feature/teaching-mode`, for review. Not yet released; the version number is unchanged.
+## 1.11.0, December 2026: Teaching Mode
 
 - **Teaching Mode**, an educational extension opened from a new **Research Mode | Teaching Mode** switch in the project bar. Research Mode stays the default, and its workflows, criteria, records, exports and reports are unchanged. Switching saves typed research work first and only hides the research sections.
 - **Activity designer** with versions, duplication, archiving, student packages (checked to contain no instructor material) and instructor files; a per-activity educational rubric.
