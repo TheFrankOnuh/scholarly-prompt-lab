@@ -81,6 +81,7 @@ const ready = (p) => p.waitForFunction(() => window.LAB_APP && window.LAB_STORE 
 
     /* 4. backup of all projects, then restore beside them */
     await p.click('#projManage summary');
+    await p.waitForFunction(() => !/Checking/.test(document.getElementById('projStorage').textContent));
     check('storage status names IndexedDB', /IndexedDB/.test(await p.textContent('#projStorage')));
     check('freeing the old storage is offered', await p.locator('#projStorageOld').isVisible());
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#projBackupAll')]);
