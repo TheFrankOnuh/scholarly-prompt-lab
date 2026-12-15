@@ -1,0 +1,62 @@
+// Makes the Chrome Web Store images for the SPL Research Companion from the real extension, with synthetic content:
+// three 1280x800 screenshots, the 440x280 small promotional tile and the 1400x560 marquee (sizes from
+// https://developer.chrome.com/docs/webstore/images). No AI provider's interface is shown or imitated.
+// Run (needs Playwright and a local server at the repository root on port 8765):
+//   node tools/companion-store-assets.mjs
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const { chromium } = createRequire(import.meta.url)("playwright");   // NODE_PATH is honoured this way
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const EXT = path.join(ROOT, "extension"), OUT = path.join(ROOT, "docs", "extension", "store");
+fs.mkdirSync(OUT, { recursive: true });
+// the Lab's own typefaces, embedded so that the composed pages use them (Latin only is needed here)
+const face = (fam, file, weight, style) => '@font-face{font-family:"' + fam + '";font-style:' + (style || "normal") + ';font-weight:' + weight + ';src:url(data:font/woff2;base64,' + fs.readFileSync(path.join(EXT, "fonts", file)).toString("base64") + ') format("woff2")}';
+const fontCss = [face("Source Serif 4", "source-serif-4-normal-400-700-latin.woff2", "400 700"), face("IBM Plex Sans", "ibm-plex-sans-normal-400-latin.woff2", 400), face("IBM Plex Sans", "ibm-plex-sans-normal-500-latin.woff2", 500), face("IBM Plex Sans", "ibm-plex-sans-normal-600-latin.woff2", 600)].join("\n");
+
+const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), "splc-store-")), { channel: "chromium", headless: true, args: ["--disable-extensions-except=" + EXT, "--load-extension=" + EXT] });
+let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent("serviceworker");
+const id = sw.url().split("/")[2];
+const p = await ctx.newPage(); p.on("dialog", (d) => d.accept());
+await p.setViewportSize({ width: 420, height: 760 });
+await p.goto("chrome-extension://" + id + "/sidepanel.html");
+await p.check("#consentBox"); await p.click("text=Continue");
+await p.fill("#stTitle", "Equality clauses: conversation 1");
+await p.click("text=Start recording"); await p.waitForSelector("#indicator.rec");
+const add = async (t, role) => { if (!(await p.isVisible("#addText"))) await p.click('summary:has-text("Add by pasting")'); await p.fill("#addText", t); await p.click(role === "ai" ? "text=Add as the AI's response" : "text=Add as my prompt"); await p.waitForTimeout(200); };
+await add("Compare the equality clause of DOC-01 with DOC-02. Quote each passage you rely on.", "researcher");
+await add("DOC-02 repeats the clause of DOC-01 and extends it: “all men and women are created equal” (DOC-02 P1), against “all men are created equal” (DOC-01 P1). [Synthetic example response]", "ai");
+await add("What does DOC-01 P1 itself say about women? Quote it.", "researcher");
+await add("DOC-01 P1 does not mention women. Its wording is “all men are created equal”. [Synthetic example response]", "ai");
+const shotPanel = async (name) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: path.join(os.tmpdir(), name) }); return path.join(os.tmpdir(), name); };
+const s1 = await shotPanel("splc-1.png");
+await p.locator("ol.turns > li").nth(1).locator('summary:has-text("Mark a claim")').click();
+await p.locator("ol.turns > li").nth(1).locator('button:has-text("Mark")').click(); await p.waitForTimeout(200);
+await p.click('summary:has-text("Record how it developed")');
+const dev = p.locator('details:has(summary:has-text("Record how it developed"))').last();
+await dev.locator("select").first().selectOption("challenged"); await dev.locator("select").nth(1).selectOption("T003");
+await dev.locator('button:has-text("Record")').click(); await p.waitForTimeout(200);
+await p.evaluate(() => { const d = [...document.querySelectorAll("details")].find((x) => /Claims marked/.test(x.textContent)); if (d) { d.open = true; d.scrollIntoView(); } });
+await p.screenshot({ path: path.join(os.tmpdir(), "splc-2.png") });
+await p.check("#rvOk"); await p.waitForTimeout(200);
+await p.evaluate(() => document.querySelector("#rvOk").scrollIntoView({ block: "center" }));
+const s3 = path.join(os.tmpdir(), "splc-3.png"); await p.screenshot({ path: s3 });
+
+const b64 = (f) => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
+const frame = (w, h, title, lines, img, note) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontCss}
+body{margin:0;width:${w}px;height:${h}px;display:flex;align-items:center;gap:56px;padding:0 72px;box-sizing:border-box;background:#f8f6f0;color:#1f2a30;font-family:"IBM Plex Sans",system-ui,sans-serif}
+.t{flex:1}.k{font:600 18px "IBM Plex Sans";color:#17434d;margin:0 0 14px}h1{font:600 46px/1.12 "Source Serif 4",Georgia,serif;margin:0 0 22px}
+p{font-size:21px;line-height:1.5;margin:0 0 12px;color:#33424a}.n{font-size:15px;color:#56626a;margin-top:26px}
+img{height:${h - 80}px;border:1px solid #dcd6c8;box-shadow:0 8px 30px rgba(0,0,0,.08);background:#fff}</style></head><body>
+<div class="t"><p class="k">Scholarly Prompt Lab · Research Companion</p><h1>${title}</h1>${lines.map((l) => "<p>" + l + "</p>").join("")}${note ? '<p class="n">' + note + "</p>" : ""}</div>${img ? '<img src="' + b64(img) + '" alt="">' : ""}</body></html>`;
+const render = async (html, w, h, file) => { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: h }); await q.setContent(html); await q.waitForTimeout(300); await q.screenshot({ path: path.join(OUT, file) }); await q.close(); };
+await render(frame(1280, 800, "Document the AI conversations you choose to record.", ["Start a session, then add each prompt and complete response: select it and use the right-click menu, or paste it.", "A red bar and REC on the toolbar show when a session is recording."], s1, "Synthetic example. The Companion reads no web page by itself."), 1280, 800, "screenshot-1-record.png");
+await render(frame(1280, 800, "Mark knowledge claims for Claim History.", ["Mark a passage in a response and record, in your own words, how it was challenged, revised or supported.", "The Companion never classes a claim as accepted, rejected or verified."], path.join(os.tmpdir(), "splc-2.png"), "Synthetic example."), 1280, 800, "screenshot-2-claims.png");
+await render(frame(1280, 800, "Review, redact, then export or transfer.", ["Nothing leaves your browser until you approve a session and export it, or transfer it to Scholarly Prompt Lab.", "The record is an SPL Research Session Record, ready for examination in Research Mode or Teaching Mode."], s3, "Synthetic example."), 1280, 800, "screenshot-3-review.png");
+await render(frame(440, 280, "Research Companion", ["The prompt as method."], null).replace("font:600 46px", "font:600 34px").replace("gap:56px;padding:0 72px", "gap:0;padding:0 32px"), 440, 280, "promo-small-440x280.png");
+await render(frame(1400, 560, "Scholarly Prompt Lab — Research Companion", ["Document authorised conversations with generative AI as research records, and examine them in Scholarly Prompt Lab.", "Free and open-source. Local-first. The prompt as method."], null), 1400, 560, "promo-marquee-1400x560.png");
+fs.copyFileSync(path.join(EXT, "icons", "icon-128.png"), path.join(OUT, "store-icon-128.png"));
+await ctx.close();
+console.log("Store images written to " + OUT);

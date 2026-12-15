@@ -304,6 +304,7 @@
     // a new project starts with an empty form, not with the worked example shown to first-time visitors
     var r = P.create(n, A.BLANK ? { "spl.draft.v1": JSON.stringify(A.BLANK) } : {});
     if (!r.ok) { failed(r); return; }
+    window.LAB_USAGE && window.LAB_USAGE("research-project-created"); 
     var s = P.switchTo(r.id);
     if (s.ok) reload(); else { failed(s); render(); }
   });

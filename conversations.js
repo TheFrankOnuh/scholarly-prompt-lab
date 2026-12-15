@@ -1487,7 +1487,7 @@
       const art = await makeArtefact(c, raw, companion ? "companion_record" : "research_session_record");
       c.artefacts = [art.id];
       c.events.push({ type: "record_imported", at: now(), detail: companion ? "Record from the SPL Research Companion " + (companion.companionVersion || "") : "Research Session Record (JSON)", lab_version: A.VERSION });
-      save(c, art).then(() => { closeDialog(dlgImport); select(c.id); renderStudy(); say("Conversation added from the record."); finish("added as a new conversation"); }, (e) => { say(failMessage(e)); finish("failed: " + failMessage(e)); });
+      save(c, art).then(() => { closeDialog(dlgImport); select(c.id); renderStudy(); say("Conversation added from the record."); finish("added as a new conversation"); window.LAB_USAGE && window.LAB_USAGE("research-conversation-imported"); if (companion) window.LAB_USAGE && window.LAB_USAGE("companion-record-imported"); }, (e) => { say(failMessage(e)); finish("failed: " + failMessage(e)); });
     }, ""), cancelBtn(dlgImport)]));
   }
   async function makeArtefact(c, raw, kind, name) {
@@ -1744,6 +1744,7 @@
     if (name === null) return;
     const s = A.readState ? A.readState() : {};
     const c = P.newConversation({ projectId: projectId(), title: name.trim() || titleFrom(s.question), question: s.question || "", labVersion: A.VERSION });
+    window.LAB_USAGE && window.LAB_USAGE("research-conversation-recorded");
     save(c).then(() => { select(c.id); renderStudy(); say("Conversation created. Import its transcript or the provider's export, or add turns by hand."); }, (e) => say(failMessage(e)));
   });
 })();

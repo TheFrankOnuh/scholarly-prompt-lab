@@ -32,7 +32,10 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   const slug = (t) => (t || "session").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "session";
-  async function currentTab() { try { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); return t || {}; } catch (e) { return {}; } }
+  // the page the researcher is on, when the browser lets the Companion know it; only web pages count
+  async function currentTab() {
+    try { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); return t && /^https?:/i.test(t.url || "") ? t : {}; } catch (e) { return {}; }
+  }
 
   async function load() {
     state = await call("state");
@@ -50,7 +53,7 @@
     ind.className = "indicator " + (cur.status === "recording" ? "rec" : "paused");
     ind.append(h("span", { class: "dot", "aria-hidden": "true" }), cur.status === "recording" ? "Recording: " + (cur.conversation.title || "untitled session") : "Paused: nothing is being added");
     const svc = R.serviceOf(cur.conversation.url);
-    sc.append((svc && svc.product ? svc.product + " · " : svc && svc.host ? svc.host + " · " : "") + "Scope: only the text you select and add, or paste here. The Companion does not read pages.");
+    sc.append((svc && svc.product ? svc.product + " · " : svc && svc.host && /^https?:/i.test(cur.conversation.url) ? svc.host + " · " : "") + "Scope: only the text you select and add, or paste here. The Companion does not read pages.");
   }
 
   function render() {
@@ -60,8 +63,8 @@
     if (!state.consent) { main.append(...consentView()); return; }
     if (state.pending) main.append(pendingView());
     if (!cur || cur.status === "stopped") main.append(...startView());
-    if (cur) main.append(...sessionView(cur));
-    main.append(...sessionsView(), footer());
+    if (cur) main.append(...sessionView(cur).filter(Boolean));
+    main.append(...sessionsView().filter(Boolean), footer());
   }
 
   function consentView() {

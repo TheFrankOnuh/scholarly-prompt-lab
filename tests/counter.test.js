@@ -66,3 +66,18 @@ test("no visit is counted from a file, from development copies or over plain htt
     { protocol: "http:", hostname: "example.org", pathname: "/" }
   ]) assert.equal(C.visitUrl(live({ location: loc })), null, loc.protocol + loc.hostname);
 });
+
+test("feature counts: off by default, only listed names, nothing but the name, and never when tracking is refused", () => {
+  const C = load("scholarly-prompt-lab");
+  const u = new URL(C.eventUrl("claim-history-used", live()));
+  assert.equal(u.searchParams.get("p"), "feature/claim-history-used");
+  assert.equal(u.searchParams.get("e"), "true");
+  assert.deepEqual([...u.searchParams.keys()].sort(), ["e", "p", "rnd"], "nothing else is sent");
+  assert.equal(C.eventUrl("my research question", live()), null, "only the listed names can be sent");
+  assert.equal(C.eventUrl("claim-history-used", live({ navigator: { doNotTrack: "1" } })), null);
+  assert.equal(C.eventUrl("claim-history-used", live({ location: { protocol: "file:", hostname: "", pathname: "/" } })), null);
+  const usage = fs.readFileSync(path.join(__dirname, "..", "usage.js"), "utf8");
+  assert.match(usage, /localStorage\.getItem\(KEY\) === "yes"/, "counts need the researcher's consent");
+  assert.ok(!/value|textContent|LAB_APP|LAB_CONV|indexedDB|LAB_STORE/.test(usage.replace(/\/\*[\s\S]*?\*\//, "")), "usage.js reads nothing the researcher types or stores");
+  assert.ok(C.EVENTS.every((n) => /^[a-z-]+$/.test(n)));
+});

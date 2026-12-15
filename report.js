@@ -928,6 +928,7 @@
     var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>' +
       esc($("rpTitle").value.trim() || "AI methods report") + "</title><style>" + css + "</style></head><body>" + $("reportPreview").innerHTML + "</body></html>";
     A.download(fileName("doc"), "﻿" + html, "application/msword");
+    window.LAB_USAGE && window.LAB_USAGE("methods-report-exported");
     if (window.LAB_CONV && window.LAB_CONV.noteEvent) window.LAB_CONV.noteEvent("report_generated", "Word");
     var gaps = $("reportPreview").querySelectorAll(".gap").length;
     A.flash("rpStatus", "Downloaded. It opens in Word, Google Docs and LibreOffice." + (gaps ? " " + gaps + " part" + (gaps === 1 ? " is" : "s are") + " still marked [To complete]." : ""));

@@ -34,7 +34,23 @@
       "&rnd=" + Math.random().toString(36).slice(2, 8);
   }
 
-  root.LAB_COUNTER = { visitUrl: visitUrl, enabled: function () { return !!CODE; } };
+  /* ---------- feature counts, only with the researcher's consent ----------
+     Off unless the researcher turns on "Share anonymous counts of the features I use" in the footer (usage.js keeps
+     that choice; this file reads nothing the researcher types, loads or stores). Each count is
+     one of the names below, sent at most once per feature per visit, as a GoatCounter event with nothing else: no
+     text, no question, no source, no project, no identifier, no cookie. A count is a visit that used a feature; it is
+     not a number of people. Not sent when the browser asks sites not to track it. */
+  var EVENTS = ["research-project-created", "research-conversation-recorded", "research-conversation-imported", "claim-history-used",
+    "sensitivity-study-prepared", "methods-report-exported", "teaching-activity-created", "claim-defence-released", "teaching-report-exported",
+    "companion-record-imported"];
+  function eventUrl(name, env) {
+    if (EVENTS.indexOf(name) === -1) return null;
+    var base = visitUrl(env);
+    if (!base) return null;
+    return "https://" + CODE + ".goatcounter.com/count?p=" + encodeURIComponent("feature/" + name) + "&e=true&rnd=" + Math.random().toString(36).slice(2, 8);
+  }
+
+  root.LAB_COUNTER = { visitUrl: visitUrl, eventUrl: eventUrl, EVENTS: EVENTS, enabled: function () { return !!CODE; } };
 
   if (typeof document === "undefined" || typeof window === "undefined") return;
   var url = visitUrl({ location: window.location, navigator: window.navigator, referrer: document.referrer, screen: window.screen, dpr: window.devicePixelRatio });

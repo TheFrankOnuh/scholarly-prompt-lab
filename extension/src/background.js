@@ -55,7 +55,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   // opening the side panel must happen in the same user gesture
   if (tab && tab.windowId !== undefined) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
   const role = info.menuItemId === "splc-ai" ? "ai" : "researcher";
-  const item = { role, text: info.selectionText || "", url: (tab && tab.url) || info.pageUrl || "", pageTitle: (tab && tab.title) || "", via: "selection" };
+  const web = (u) => (/^https?:/i.test(u || "") ? u : "");
+  const item = { role, text: info.selectionText || "", url: web(tab && tab.url) || web(info.pageUrl), pageTitle: (tab && tab.title) || "", via: "selection" };
   const { consent } = await local.get("consent");
   const s = await active();
   if (!consent || !s || s.status !== "recording") { await local.set({ pending: Object.assign(item, { at: now() }) }); notify(); return; }

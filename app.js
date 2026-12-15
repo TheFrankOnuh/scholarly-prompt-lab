@@ -1180,7 +1180,7 @@
       const text = buildPrompt(s, c.n);
       const status = el("p", { class: "status", id: "st_" + c.id, role: "status" });
       const btn = el("button", { type: "button", text: "Copy condition " + c.n });
-      btn.addEventListener("click", () => { rememberCopied(c.id, text); copy(text, "st_" + c.id); });
+      btn.addEventListener("click", () => { rememberCopied(c.id, text); copy(text, "st_" + c.id); window.LAB_USAGE && window.LAB_USAGE("sensitivity-study-prepared"); });
       // with the conversation option on in Build, a condition can begin a documented conversation of its own
       let convBtn = null;
       if (s.planConv && PROTO && window.LAB_CONV) {
@@ -1991,6 +1991,7 @@
     });
     try { history.replaceState(null, "", "#" + id.replace("tab-", "")); } catch (e) { /* ignore */ }
     if (id === "tab-study") renderStudy();
+    if (id === "tab-claims") window.LAB_USAGE && window.LAB_USAGE("claim-history-used");
     if (id === "tab-claims" && window.LAB_CONV && window.LAB_CONV.renderProjectClaims) window.LAB_CONV.renderProjectClaims($("projectClaims"));
     if (id === "tab-report" && window.LAB_REPORT) window.LAB_REPORT.show();
     if (id === "tab-log" && $("lgOutput").value.trim() && $("lgOutput").value !== lastChecked) runChecks();

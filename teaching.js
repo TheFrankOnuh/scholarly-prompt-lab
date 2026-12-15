@@ -652,6 +652,7 @@
     S.activityId = a.id; S.editing = a.id; touch(); refresh();
     const t = document.querySelector('#tmPanel [data-f="act-title"]'); if (t) { t.focus(); t.select(); }
     announce("New activity created.");
+    window.LAB_USAGE && window.LAB_USAGE("teaching-activity-created");
   }
   // A file made from the demonstration of version 1.11.0 is read under the demonstration's present names.
   function parseFile(t) {
@@ -1238,7 +1239,7 @@
       choose("Format", Object.keys(T.DEFENCE_FORMATS).filter((k) => a.defence.formats.indexOf(k) !== -1 || k === wb.defence.format).map((k) => [k, T.DEFENCE_FORMATS[k]]), () => wb.defence.format, (v) => { wb.defence.format = v; }, { rerender: true }),
       wb.defence.format === "alternative" ? field("Alternative arrangement", () => wb.defence.alternativeNote, (v) => { wb.defence.alternativeNote = v; }, { multiline: true, rows: 2 }) : null,
       h("div", { class: "actions" },
-        !wb.defence.released ? btn("Release the approved questions", () => { if (!approved.length) { announce("Approve at least one question first."); return; } if (!confirm("Release " + plural(approved.length, "approved question") + " to the student? Proposed and rejected questions are not released, and no guidance is included.")) return; wb.defence.released = true; wb.defence.releasedAt = now(); wb.defence.history.push({ at: now(), event: "released", detail: approved.map((q) => q.id).join(", ") }); touch(); refresh(); announce("Released."); }, "")
+        !wb.defence.released ? btn("Release the approved questions", () => { if (!approved.length) { announce("Approve at least one question first."); return; } if (!confirm("Release " + plural(approved.length, "approved question") + " to the student? Proposed and rejected questions are not released, and no guidance is included.")) return; wb.defence.released = true; wb.defence.releasedAt = now(); wb.defence.history.push({ at: now(), event: "released", detail: approved.map((q) => q.id).join(", ") }); touch(); refresh(); announce("Released."); window.LAB_USAGE && window.LAB_USAGE("claim-defence-released"); }, "")
           : btn("Withdraw the release", () => { wb.defence.released = false; wb.defence.history.push({ at: now(), event: "withdrawn", detail: "" }); touch(); refresh(); }),
         wb.defence.released ? btn("Download the student's defence package", () => { const r = T.defencePackage(S.ws, wb, VERSION); if (!r.ok) { announce(r.reason === "none_approved" ? "Approve at least one question first." : "Release the questions first."); return; } const st = studentOf(wb.studentId); download(slug(a.title) + "-" + slug(st ? st.pseudonym : "student") + ".spl-defence.json", JSON.stringify(r.file, null, 2), "application/json"); announce("Defence package downloaded. It contains only the approved questions and the claims they refer to."); }) : null),
       wb.defence.released ? hint("Released " + when(wb.defence.releasedAt) + ". For an oral or in-class defence, record the responses below.") : hint("Not released. The student sees nothing until you release."));
@@ -1511,7 +1512,7 @@
     out.push(disclosure("Redaction before export", [h("div", { class: "tm-check" }, names, h("label", { for: tid + "-n", text: "Remove students' names wherever they appear" })),
       h("div", { class: "tm-field" }, h("label", { for: tid, text: "Other identifiable or sensitive terms to redact" }), terms), btn("Apply to the preview", () => refresh())], false));
     const base = slug(rep.title + " " + rep.subtitle);
-    out.push(h("div", { class: "actions" },
+    out.push(h("div", { class: "actions", on: { click: (e) => { if (e.target.closest("button")) window.LAB_USAGE && window.LAB_USAGE("teaching-report-exported"); } } },
       btn("Download for Word", () => download(base + ".doc", R.wordDoc(rep, opts()), "application/msword"), ""),
       btn("Print or save as PDF", () => printHtml(R.printDoc(rep, opts()))),
       btn("Download Markdown", () => download(base + ".md", R.toMarkdown(rep, opts()), "text/markdown;charset=utf-8")),
