@@ -659,7 +659,9 @@
     const p = T.parseJsonFile(t);
     if (p.ok && window.LAB_TEACHING_LEGACY) { const u = window.LAB_TEACHING_LEGACY.upgradeFile(p.value); if (u.upgraded) p.value = u.file; }
     // a record from the SPL Research Companion is read as the Research Session Record it carries
-    if (p.ok && P && P.unwrapCompanion) { const cw = P.unwrapCompanion(p.value); if (cw && cw.error) return { ok: false, reason: "companion", message: cw.error }; if (cw) p.value = cw.record; }
+    if (p.ok && P && P.unwrapCompanion) { const cw = P.unwrapCompanion(p.value); if (cw && cw.error) return { ok: false, reason: "companion", message: cw.error };
+      if (cw && cw.records.length > 1) return { ok: false, reason: "companion", message: "This file holds " + cw.records.length + " conversations. For a teaching activity, export one session from the Research Companion." };
+      if (cw) p.value = cw.record; }
     return p;
   }
   VIEWS.designer = function () {
@@ -687,7 +689,7 @@
   }
   function importActivityFile() {
     pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      const p = parseFile(t); if (!p.ok) { announce(p.message || FAIL[p.reason]); return; }
       const r = T.importActivity(S.ws, p.value);
       if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
       touch(); S.activityId = r.activity.id; refresh();
@@ -785,7 +787,7 @@
     const w = S.ws;
     return [panelHead("My activities", "Open the activity package your instructor gave you. It is kept in this browser, with your work."),
       h("div", { class: "actions" }, btn("Open an activity package", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-        const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+        const p = parseFile(t); if (!p.ok) { announce(p.message || FAIL[p.reason]); return; }
         if (T.kindOf(p.value) === "activity") { if (!confirm("This is an instructor file, which may contain assessment guidance. Open it anyway? Ask your instructor for the student package if you are a student.")) return; }
         const r = T.openPackageAsStudent(w, p.value);
         if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
@@ -1030,7 +1032,7 @@
   }
   function importRecordFile(wb) {
     pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      const p = parseFile(t); if (!p.ok) { announce(p.message || FAIL[p.reason]); return; }
       if (T.kindOf(p.value) !== "researchRecord") { announce("This is not a Research Session Record. Export one from Research Interaction → Research conversation → Export."); return; }
       attachRecord(wb, p.value, { kind: "record_file", fileName: fs[0].name });
     }); }).catch(() => announce(FAIL.unreadable));
@@ -1286,7 +1288,7 @@
   }
   function defenceStudent(wb, a) {
     const out = [h("div", { class: "actions" }, btn("Open a defence package", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      const p = parseFile(t); if (!p.ok) { announce(p.message || FAIL[p.reason]); return; }
       const r = T.openDefencePackage(S.ws, p.value);
       if (!r.ok) { announce(r.reason === "unknown_activity" ? "Open the activity package for this activity first." : FAIL[r.reason] || FAIL.format); return; }
       S.activityId = r.activity.id; touch(); refresh(); announce("Defence questions opened.");
@@ -1601,7 +1603,7 @@
     out.push(h("h3", { text: "Backup and restoration" }), h("div", { class: "actions" },
       btn("Download a backup of this workspace", () => { save().then(() => { download("teaching-workspace-" + (S.kind === "demo" ? "demo-" : "") + now().slice(0, 10) + ".spl-teaching.json", JSON.stringify(T.backupFile(w, VERSION), null, 2), "application/json"); announce("Backup downloaded. It may contain student information: store it securely."); }); }, ""),
       S.kind === "genuine" ? btn("Restore from a backup file", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-        const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+        const p = parseFile(t); if (!p.ok) { announce(p.message || FAIL[p.reason]); return; }
         const r = T.restoreWorkspace(p.value);
         if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
         const n = r.workspace;

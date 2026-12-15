@@ -1,5 +1,6 @@
 /* Scholarly Prompt Lab — Research Companion: the service worker.
-   It keeps the sessions, adds what the researcher deliberately selects or pastes, shows when a session is recording,
+   It keeps the sessions, adds what the researcher deliberately selects or pastes, imports the conversations they choose
+   from an AI service's official data export, shows when a session is open for additions,
    and hands an approved record to Scholarly Prompt Lab when the researcher asks it to. It never reads a web page on its
    own, never sends anything to a server, and keeps no record of browsing. */
 importScripts("shared/session.js", "shared/redact.js", "shared/record.js", "shared/db.js");
@@ -16,38 +17,41 @@ async function active() { const { activeId } = await local.get("activeId"); retu
 async function save(s) { s.updatedAt = now(); await DB.put(s); await badge(); notify(); return s; }
 function notify() { chrome.runtime.sendMessage({ type: "changed" }).catch(() => { /* the side panel is closed */ }); }
 
-// the indicator: REC while a session accepts additions, a pause sign while paused
+// The indicator: OPEN while a session accepts what the researcher adds, a pause sign while paused. (Internally an open
+// session has the status "recording"; the Companion never records anything by itself.)
 async function badge() {
   const s = await active();
-  const text = s && s.status === "recording" ? "REC" : s && s.status === "paused" ? "II" : "";
+  const text = s && s.status === "recording" ? "OPEN" : s && s.status === "paused" ? "II" : "";
   await chrome.action.setBadgeText({ text });
-  await chrome.action.setBadgeBackgroundColor({ color: s && s.status === "recording" ? "#b3261e" : "#56626a" });
-  await chrome.action.setTitle({ title: text === "REC" ? "SPL Research Companion: recording “" + (s.conversation.title || "untitled session") + "”" : text ? "SPL Research Companion: paused" : "Open the SPL Research Companion" });
+  await chrome.action.setBadgeBackgroundColor({ color: s && s.status === "recording" ? "#17434d" : "#56626a" });
+  await chrome.action.setTitle({ title: text === "OPEN" ? "SPL Research Companion: session open, “" + (s.conversation.title || "untitled session") + "”. You add each turn." : text ? "SPL Research Companion: session paused" : "Open the SPL Research Companion" });
 }
 
 chrome.runtime.onInstalled.addListener(async (d) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: "splc", title: "SPL Research Companion", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: "splc-prompt", parentId: "splc", title: "Add selection as my prompt", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: "splc-ai", parentId: "splc", title: "Add selection as the AI's response", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "splc-prompt", parentId: "splc", title: "Add selection to my session as my prompt", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "splc-ai", parentId: "splc", title: "Add selection to my session as the AI's response", contexts: ["selection"] });
   });
   await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
   if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
   await badge();
 });
 
-// After a browser restart, a session that was recording is paused and the interruption recorded: recording never
-// resumes without the researcher choosing to. chrome.storage.session is emptied when the browser closes, so a missing
+// After a browser restart, an open session is paused and the interruption noted: a session never reopens
+// without the researcher choosing to. chrome.storage.session is emptied when the browser closes, so a missing
 // marker means a restart (the service worker itself may stop and start many times within one browser session).
 async function checkRestart() {
   const { alive } = await chrome.storage.session.get("alive");
   if (alive) return;
   await chrome.storage.session.set({ alive: true });
   const s = await active();
-  if (s && s.status === "recording") { S.interruption(s, "The browser was closed or restarted while recording."); S.pause(s); await save(s); }
+  if (s && s.status === "recording") { S.interruption(s, "The browser was closed or restarted while the session was open."); S.pause(s); await save(s); }
   await badge();
 }
 chrome.runtime.onStartup.addListener(checkRestart);
+// the panel can show another session; the toolbar follows it
+chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.activeId) badge(); });
 checkRestart();
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -69,7 +73,7 @@ const handlers = {
   async state() {
     const [sessions, st] = await Promise.all([DB.all(), local.get(["activeId", "consent", "pending", "lastNotice"])]);
     return { version: VERSION, consent: !!st.consent, activeId: st.activeId || "", pending: st.pending || null, notice: st.lastNotice || "",
-      sessions: sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((s) => ({ id: s.id, sessionId: s.sessionId, title: s.conversation.title, status: s.status, updatedAt: s.updatedAt, counts: S.counts(s), purpose: s.purpose })) };
+      sessions: sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((s) => ({ id: s.id, sessionId: s.sessionId, title: s.conversation.title, status: s.status, updatedAt: s.updatedAt, counts: S.counts(s), purpose: s.purpose, source: s.source && s.source.kind === "provider_export" ? "export" : "", reviewed: !!s.reviewed })) };
   },
   async consent({ value }) { await local.set({ consent: !!value }); return true; },
   async get({ id }) { return DB.get(id); },
@@ -105,16 +109,28 @@ const handlers = {
     await save(s);
     return r;
   },
-  // a conversation from the service's own data export becomes a closed session; nothing is recorded from any page
-  async startFromExport({ conversation, purpose, projectLabel, activityId, studentIdentifier }) {
+  // Conversations the researcher selected from the service's official data export: each becomes a closed session of its
+  // own. Only the selected conversations are kept; the rest of the export is not stored. The same conversation is not
+  // imported twice.
+  async importConversations({ conversations, purpose, projectLabel, splProjectId, activityId, studentIdentifier }) {
     const { consent } = await local.get("consent");
     if (!consent) throw new Error("Read and accept how the Companion works first.");
-    const pc = conversation;
-    if (!pc || !Array.isArray(pc.nodes) || !pc.nodes.length) throw new Error("That conversation has no turns.");
-    const s = S.create({ companionVersion: VERSION, title: String(pc.title || "").slice(0, 300), purpose, projectLabel, activityId, studentIdentifier });
-    S.fromExport(s, { nodes: pc.nodes.filter((n) => n && (n.role === "researcher" || n.role === "ai") && typeof n.text === "string").slice(0, 20000), activeKey: pc.activeKey, title: pc.title, id: pc.id, provider: pc.provider, created: pc.created, updated: pc.updated });
-    await DB.put(s); await local.set({ activeId: s.id }); await badge(); notify();
-    return s;
+    const list = (Array.isArray(conversations) ? conversations : []).filter((pc) => pc && Array.isArray(pc.nodes) && pc.nodes.length).slice(0, 500);
+    if (!list.length) throw new Error("Select at least one conversation.");
+    const existing = await DB.all();
+    const have = new Set(existing.filter((x) => x.source && x.source.kind === "provider_export").map((x) => x.conversation.id + "|" + x.turns.length));
+    const ids = []; let skipped = 0;
+    for (const pc of list) {
+      const nodes = pc.nodes.filter((n) => n && (n.role === "researcher" || n.role === "ai") && typeof n.text === "string").slice(0, 20000);
+      if (pc.id && have.has(String(pc.id) + "|" + nodes.length)) { skipped++; continue; }
+      const s = S.create({ companionVersion: VERSION, title: String(pc.title || "").slice(0, 300), purpose, projectLabel, splProjectId, activityId, studentIdentifier });
+      S.fromExport(s, { nodes, activeKey: pc.activeKey, title: pc.title, id: pc.id, provider: pc.provider, created: pc.created, updated: pc.updated });
+      if (pc.linearAssumed) s.events.push({ type: "order_assumed", at: now(), detail: "The export gives no links between messages, so they were taken in the order listed; branches, if any, could not be identified." });
+      await DB.put(s); ids.push(s.id);
+    }
+    if (ids.length) await local.set({ activeId: ids[0] });
+    await badge(); notify();
+    return { imported: ids.length, skipped };
   },
   async update({ id, fields }) {
     const s = await DB.get(id);
@@ -136,7 +152,15 @@ const handlers = {
     else if (term && !s.redaction.terms.some((t) => t.text === term)) s.redaction.terms.push({ text: String(term), reason: String(reason || "redacted").slice(0, 60) });
     s.reviewed = false; return save(s);
   },
-  async exportFile({ id }) { const s = await DB.get(id); return R.transferFile(s, { companionVersion: VERSION }); },
+  async exportFile({ id, ids }) {
+    const list = await Promise.all((ids && ids.length ? ids : [id]).map((x) => DB.get(x)));
+    if (list.some((s) => !s)) throw new Error("A selected session no longer exists.");
+    const notOk = list.filter((s) => !s.reviewed);
+    if (notOk.length) throw new Error("Review and approve " + (notOk.length === 1 ? "“" + (notOk[0].conversation.title || "the session") + "”" : notOk.length + " of the selected sessions") + " first.");
+    return R.transferFiles(list, { companionVersion: VERSION });
+  },
+  // the record alone, readable by every version of Scholarly Prompt Lab from 1.8.0 (no Companion wrapper)
+  async exportRecord({ id }) { const s = await DB.get(id); if (!s.reviewed) throw new Error("Approve the session first."); return R.build(s, { companionVersion: VERSION }); },
   async backup() { return { format: "spl-companion-backup", format_version: "1.0", companion_version: VERSION, exported_at: now(), sessions: await DB.all() }; },
   async restore({ file }) {
     if (!file || file.format !== "spl-companion-backup" || !Array.isArray(file.sessions)) throw new Error("That is not a backup file of the Research Companion.");
@@ -154,12 +178,14 @@ const handlers = {
   async removeAll() { await DB.clear(); await chrome.storage.local.remove(["activeId", "pending", "transfer"]); await badge(); notify(); return true; },
   // The researcher asks to transfer an approved session: the Lab is opened, and may collect this one record, once,
   // within ten minutes. Any other page, a second request, or a later one gets nothing.
-  async prepareTransfer({ id, splUrl }) {
-    const s = await DB.get(id);
-    if (!s.reviewed) throw new Error("Review the session and approve it for transfer first.");
+  async prepareTransfer({ id, ids, splUrl }) {
+    const list = ids && ids.length ? ids : [id];
+    for (const x of list) { const s = await DB.get(x); if (!s || !s.reviewed) throw new Error("Review and approve every selected session first."); }
     const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    await local.set({ transfer: { id, nonce, expires: Date.now() + TRANSFER_MINUTES * 60000 } });
-    const base = splUrl && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(splUrl) ? splUrl : SPL_URL;
+    await local.set({ transfer: { ids: list, nonce, expires: Date.now() + TRANSFER_MINUTES * 60000 } });
+    const { labAddress } = await local.get("labAddress");
+    const local1 = splUrl || labAddress || "";
+    const base = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(local1) ? local1 : SPL_URL;
     const url = base + "?companion=" + encodeURIComponent(chrome.runtime.id) + "#companion-" + nonce;
     await chrome.tabs.create({ url });
     return { url };
@@ -179,14 +205,14 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
     const { transfer } = await local.get("transfer");
     if (msg && msg.type === "spl-companion-hello") return { ok: true, companion: VERSION, formats: [R.TRANSFER_FORMAT + "/" + R.TRANSFER_VERSION], pending: !!(transfer && transfer.expires > Date.now()) };
     if (!transfer || !msg || typeof msg.nonce !== "string" || msg.nonce !== transfer.nonce || transfer.expires < Date.now()) return { ok: false, error: "No transfer is waiting. Choose Transfer to Scholarly Prompt Lab in the Companion." };
-    const s = await DB.get(transfer.id);
-    if (!s || !s.reviewed) return { ok: false, error: "The session is no longer approved for transfer." };
-    if (msg.type === "spl-companion-pull") return { ok: true, file: R.transferFile(s, { companionVersion: VERSION }) };
+    const list = await Promise.all((transfer.ids || [transfer.id]).map((x) => DB.get(x)));
+    if (list.some((s) => !s || !s.reviewed)) return { ok: false, error: "A session is no longer approved for transfer." };
+    if (msg.type === "spl-companion-pull") return { ok: true, file: R.transferFiles(list, { companionVersion: VERSION }) };
     if (msg.type === "spl-companion-ack") {
       await chrome.storage.local.remove("transfer");
-      s.transfers.push({ at: now(), to: origin, result: String(msg.result || "").slice(0, 200) });
-      s.events.push({ type: "transferred", at: now(), detail: "to " + origin + ": " + String(msg.result || "").slice(0, 200) });
-      await save(s);
+      const result = String(msg.result || "").slice(0, 200);
+      for (const s of list) { s.transfers.push({ at: now(), to: origin, result }); s.events.push({ type: "transferred", at: now(), detail: "to " + origin + ": " + result }); await DB.put(s); }
+      await badge(); notify();
       return { ok: true };
     }
     return { ok: false, error: "unknown request" };

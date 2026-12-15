@@ -14,6 +14,7 @@
 
 - [x] Manifest V3 (`extension/manifest.json`); `minimum_chrome_version` 116. The side panel API needs Chrome 114+, and `sidePanel.open()` was introduced in Chrome 116. Source: https://developer.chrome.com/docs/extensions/reference/api/sidePanel
 - [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.1.0-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
+- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.1.0-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests, documentation or third-party code, no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
 - [x] 128×128 icon in the package, with artwork 96×96 and 16 px transparent padding. Source: https://developer.chrome.com/docs/webstore/images
 - [x] No remote code: no `eval`, no remote scripts, CSP `script-src 'self'`; checked by `tests/companion.test.js`. Policy: https://developer.chrome.com/docs/webstore/program-policies/policies (remote hosted code).
 - [x] Narrowest permissions (PERMISSIONS.md). Same policy page: "Request access to the narrowest permissions necessary…".
@@ -23,7 +24,7 @@
 ## Store images (`docs/extension/store/`)
 
 - [x] Store icon 128×128 (`store-icon-128.png`).
-- [x] Screenshots 1280×800: "at least 1—and preferably the maximum allowed 5". Three provided, all synthetic content (`screenshot-1-record.png`, `-2-claims.png`, `-3-review.png`). Source: images page above.
+- [x] Screenshots 1280×800: "at least 1—and preferably the maximum allowed 5". Four provided, all synthetic content: `screenshot-1-document.png`, `-2-import.png`, `-3-claims.png`, `-4-review.png` (made by `tools/companion-store-assets.mjs` from the real extension). Source: images page above.
 - [x] Small promotional image 440×280 (`promo-small-440x280.png`); marquee 1400×560 (`promo-marquee-1400x560.png`). Only "the store icon and at least one screenshot are mandatory". Source: images page above.
 - No AI provider's interface or logo appears in any image.
 
@@ -31,39 +32,40 @@
 
 **Name:** Scholarly Prompt Lab — Research Companion
 
-**Summary (short description):** Document AI conversations you choose to record, as research records for Scholarly Prompt Lab. Local-first; nothing is sent anywhere.
+**Summary (manifest description, 127 of 132 characters):** Document AI-assisted inquiry for Scholarly Prompt Lab: add turns yourself or import official exports. Local-first; open-source.
 
 **Description:**
 
-> Scholarly Prompt Lab Research Companion documents authorised conversations with generative AI and prepares structured research records for use in Scholarly Prompt Lab. It supports the examination of how knowledge claims develop through human–AI interaction and provides a record for methodological analysis and independent assessment.
+> Scholarly Prompt Lab Research Companion is open-source scholarly software for documenting AI-assisted inquiry and preserving its research provenance. It prepares structured records of your conversations with generative AI for examination in Scholarly Prompt Lab, where you can follow how knowledge claims develop through human–AI interaction and report your methods.
 >
 > It is designed for researchers, educators and students in the humanities and social sciences.
 >
-> How it works
-> • Start a recording session in the side panel. While it records, the toolbar shows REC.
-> • Add each prompt and each complete response deliberately: select it and choose "Add selection" from the right-click menu, or paste it. Or paste a whole conversation you have copied, or choose one from the data export the AI service lets you download. The Companion does not read web pages by itself.
-> • Mark knowledge claims for Claim History and record how they were challenged, revised or supported. The Companion never marks a claim as accepted, rejected or verified.
-> • Add annotations, declare the AI model if you know it (it is never guessed), and redact sensitive terms.
-> • Review and approve a session, then download it as an SPL Research Session Record or transfer it to Scholarly Prompt Lab, where you review it again before it is added.
+> Two ways to document a conversation
+> 1. As you go: open a session and add each prompt and complete response yourself. Select it and choose "Add selection to my session" from the right-click menu, or paste it, or paste a whole conversation you have copied. Nothing is captured automatically, and the Companion does not read web pages.
+> 2. From an official export: choose the data export file that ChatGPT or Claude lets you download, search it on your computer, and select the conversations you need. Only those are kept, with the service's own timestamps, models where the export gives them, and every edited prompt and regenerated response.
+>
+> Then
+> • Mark knowledge claims for Claim History and record, in your own words, how they were challenged, revised or supported. The Companion never marks a claim as accepted, rejected or verified.
+> • Add annotations, and declare the AI model if you know it (it is never guessed).
+> • Review and redact, approve, then export a standard SPL Research Session Record or transfer it to Scholarly Prompt Lab, where you review it again before it is added. Every record states how it was obtained and what it cannot establish.
 >
 > Privacy
-> Your sessions stay in this browser. There is no server, account, analytics or advertising. Nothing leaves your browser unless you export it or transfer an approved session. It does not run in private windows. Browser storage is not encrypted: on shared computers, export and delete your sessions.
+> Your sessions stay in this browser. There is no server, account, analytics or advertising. Nothing leaves your browser unless you export it or transfer sessions you have approved. It does not run in private windows. Browser storage is not encrypted: on shared computers, export and delete your sessions.
 >
-> It is not an AI detector, plagiarism detector, authorship verification system or student surveillance tool. A recorded conversation does not establish who wrote a prompt, or the reasoning competence of its author.
+> It is not an AI detector, plagiarism detector, authorship verification system or student monitoring tool. A documented conversation does not establish who wrote a prompt, or the reasoning competence of its author.
 >
-> Free and open-source (MIT). Not affiliated with or endorsed by Google, OpenAI, Anthropic, Microsoft or any other AI provider, or by any university. Check that recording is allowed by the AI service's terms and your institution.
+> Free and open-source (MIT). Not affiliated with or endorsed by Google, OpenAI, Anthropic, Microsoft or any other AI provider, or by any university. Use it in line with the AI service's terms and your institution's policies.
 
-**Category:** Education (alternative: Productivity).
-**Language:** English.
+**Category:** Education. **Language:** English.
 
 ## Privacy practices tab
 
 Fields from https://developer.chrome.com/docs/webstore/cws-dashboard-privacy:
 
-- **Single purpose:** "Documents AI-assisted scholarly inquiry that the user chooses to record, for use within Scholarly Prompt Lab: the user adds prompts and responses to a local research session, then reviews and exports or transfers it to Scholarly Prompt Lab." Policy: "An extension must have a single purpose that is narrow and easy to understand."
+- **Single purpose:** "Documents AI-assisted scholarly inquiry for use within Scholarly Prompt Lab: the user adds prompts and responses to a local research session, or imports conversations they select from an AI service's official data export, then reviews and exports or transfers the record to Scholarly Prompt Lab. Nothing is captured automatically." Policy: "An extension must have a single purpose that is narrow and easy to understand."
 - **Permission justifications:** PERMISSIONS.md.
 - **Remote code:** "No, I am not using remote code." (The page: "If your extension doesn't need to execute remote code, make sure that it does not and select 'No, I am not using remote code.'")
-- **Data usage disclosure:** the dashboard asks you to tick the kinds of user data handled, and to certify the statements below. The documentation page names the field but does not list the kinds, so match these to the wording the dashboard shows. The extension handles **website content** (the text the user adds and the address and title of its page) and **personally identifiable information only if the user adds it** (for example names in a conversation, a student identifier). It does not collect authentication information, financial or payment information, health information, location, web history, user activity (keystrokes, clicks), or personal communications beyond what the user adds. All of it stays on the device.
+- **Data usage disclosure:** the extension stores only what the user adds or imports. The dashboard asks you to tick the kinds of user data handled, and to certify the statements below. The documentation page names the field but does not list the kinds, so match these to the wording the dashboard shows. The extension handles **website content** (the text the user adds and the address and title of its page) and **personally identifiable information only if the user adds it** (for example names in a conversation, a student identifier). It does not collect authentication information, financial or payment information, health information, location, web history, user activity (keystrokes, clicks), or personal communications beyond what the user adds. All of it stays on the device.
 - **Certifications:** not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used or transferred to determine creditworthiness or for lending.
 - **Privacy policy URL:** https://github.com/TheFrankOnuh/scholarly-prompt-lab/blob/main/docs/extension/PRIVACY.md. Available once merged; until then, the branch URL.
 - **Disclosure requirements** ("prior to installation, it must … Prominently disclose what user data will be collected … Obtain the user's affirmative and informed consent", https://developer.chrome.com/docs/webstore/program-policies/policies, User Data, Disclosure Requirements): met by the listing text, the first-run page (`welcome.html`) and the consent step that must be completed before any recording.

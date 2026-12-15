@@ -24,8 +24,8 @@ await p.setViewportSize({ width: 420, height: 760 });
 await p.goto("chrome-extension://" + id + "/sidepanel.html");
 await p.check("#consentBox"); await p.click("text=Continue");
 await p.fill("#stTitle", "Equality clauses: conversation 1");
-await p.click("text=Start recording"); await p.waitForSelector("#indicator.rec");
-const add = async (t, role) => { if (!(await p.isVisible("#addText"))) await p.click('summary:has-text("Add by pasting")'); await p.fill("#addText", t); await p.click(role === "ai" ? "text=Add as the AI's response" : "text=Add as my prompt"); await p.waitForTimeout(200); };
+await p.click("text=Open a session"); await p.waitForSelector("#indicator.open");
+const add = async (t, role) => { if (!(await p.isVisible("#addText"))) await p.click('summary:has-text("Add a turn by pasting")'); await p.fill("#addText", t); await p.click(role === "ai" ? "text=Add as the AI's response" : "text=Add as my prompt"); await p.waitForTimeout(200); };
 await add("Compare the equality clause of DOC-01 with DOC-02. Quote each passage you rely on.", "researcher");
 await add("DOC-02 repeats the clause of DOC-01 and extends it: “all men and women are created equal” (DOC-02 P1), against “all men are created equal” (DOC-01 P1). [Synthetic example response]", "ai");
 await add("What does DOC-01 P1 itself say about women? Quote it.", "researcher");
@@ -44,6 +44,20 @@ await p.check("#rvOk"); await p.waitForTimeout(200);
 await p.evaluate(() => document.querySelector("#rvOk").scrollIntoView({ block: "center" }));
 const s3 = path.join(os.tmpdir(), "splc-3.png"); await p.screenshot({ path: s3 });
 
+// the import: a synthetic export in the ChatGPT format, two conversations, one selected after a search
+const mk = (id, title, q, ans, t0) => ({ id, title, create_time: t0, update_time: t0 + 60, current_node: id + "a", mapping: {
+  [id + "r"]: { id: id + "r", parent: null, children: [id + "q"], message: null },
+  [id + "q"]: { id: id + "q", parent: id + "r", children: [id + "a"], message: { author: { role: "user" }, create_time: t0 + 1, content: { content_type: "text", parts: [q] }, metadata: {} } },
+  [id + "a"]: { id: id + "a", parent: id + "q", children: [], message: { author: { role: "assistant" }, create_time: t0 + 2, content: { content_type: "text", parts: [ans] }, metadata: {} } } } });
+const expFile = path.join(os.tmpdir(), "conversations.json");
+fs.writeFileSync(expFile, JSON.stringify([mk("c1", "Equality clauses in two declarations", "Compare the equality clauses. [Synthetic example]", "Synthetic example response.", 1765800000),
+  mk("c2", "Colonial records of the 1929 Women's War", "How do the records name the events? [Synthetic example]", "Synthetic example response.", 1765700000),
+  mk("c3", "Travel plans", "Synthetic unrelated conversation.", "Synthetic.", 1765600000)]));
+await p.click('button:has-text("Close session")'); await p.waitForTimeout(300);
+await p.setInputFiles("#exFile", expFile); await p.waitForSelector("#exList");
+await p.fill("#exSearch", "records"); await p.waitForTimeout(150); await p.check("#ex-1");
+await p.evaluate(() => document.getElementById("way2").scrollIntoView());
+const s4 = path.join(os.tmpdir(), "splc-4.png"); await p.screenshot({ path: s4 });
 const b64 = (f) => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
 const frame = (w, h, title, lines, img, note) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontCss}
 body{margin:0;width:${w}px;height:${h}px;display:flex;align-items:center;gap:56px;padding:0 72px;box-sizing:border-box;background:#f8f6f0;color:#1f2a30;font-family:"IBM Plex Sans",system-ui,sans-serif}
@@ -52,11 +66,12 @@ p{font-size:21px;line-height:1.5;margin:0 0 12px;color:#33424a}.n{font-size:15px
 img{height:${h - 80}px;border:1px solid #dcd6c8;box-shadow:0 8px 30px rgba(0,0,0,.08);background:#fff}</style></head><body>
 <div class="t"><p class="k">Scholarly Prompt Lab · Research Companion</p><h1>${title}</h1>${lines.map((l) => "<p>" + l + "</p>").join("")}${note ? '<p class="n">' + note + "</p>" : ""}</div>${img ? '<img src="' + b64(img) + '" alt="">' : ""}</body></html>`;
 const render = async (html, w, h, file) => { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: h }); await q.setContent(html); await q.waitForTimeout(300); await q.screenshot({ path: path.join(OUT, file) }); await q.close(); };
-await render(frame(1280, 800, "Document the AI conversations you choose to record.", ["Start a session, then add each prompt and complete response: select it and use the right-click menu, or paste it.", "A red bar and REC on the toolbar show when a session is recording."], s1, "Synthetic example. The Companion reads no web page by itself."), 1280, 800, "screenshot-1-record.png");
-await render(frame(1280, 800, "Mark knowledge claims for Claim History.", ["Mark a passage in a response and record, in your own words, how it was challenged, revised or supported.", "The Companion never classes a claim as accepted, rejected or verified."], path.join(os.tmpdir(), "splc-2.png"), "Synthetic example."), 1280, 800, "screenshot-2-claims.png");
-await render(frame(1280, 800, "Review, redact, then export or transfer.", ["Nothing leaves your browser until you approve a session and export it, or transfer it to Scholarly Prompt Lab.", "The record is an SPL Research Session Record, ready for examination in Research Mode or Teaching Mode."], s3, "Synthetic example."), 1280, 800, "screenshot-3-review.png");
+await render(frame(1280, 800, "Document AI-assisted inquiry, turn by turn.", ["Open a session, then add each prompt and complete response yourself: select it and use the right-click menu, or paste it. Nothing is captured automatically.", "Edited prompts and regenerated responses are kept as branches."], s1, "Synthetic example."), 1280, 800, "screenshot-1-document.png");
+await render(frame(1280, 800, "Import from an official data export.", ["Choose the file ChatGPT or Claude lets you download, search it on your computer, and select the conversations you need.", "Only those are kept, with the service's own timestamps, models and branches."], s4, "Synthetic example file."), 1280, 800, "screenshot-2-import.png");
+await render(frame(1280, 800, "Mark knowledge claims for Claim History.", ["Mark a passage in a response and record, in your own words, how it was challenged, revised or supported.", "The Companion never classes a claim as accepted, rejected or verified."], path.join(os.tmpdir(), "splc-2.png"), "Synthetic example."), 1280, 800, "screenshot-3-claims.png");
+await render(frame(1280, 800, "Review, redact, then export or transfer.", ["Nothing leaves your browser until you approve a session and export it, or transfer it to Scholarly Prompt Lab.", "Each record keeps its provenance: how it was obtained, when, and what it cannot establish."], s3, "Synthetic example."), 1280, 800, "screenshot-4-review.png");
 await render(frame(440, 280, "Research Companion", ["The prompt as method."], null).replace("font:600 46px", "font:600 34px").replace("gap:56px;padding:0 72px", "gap:0;padding:0 32px"), 440, 280, "promo-small-440x280.png");
-await render(frame(1400, 560, "Scholarly Prompt Lab — Research Companion", ["Document authorised conversations with generative AI as research records, and examine them in Scholarly Prompt Lab.", "Free and open-source. Local-first. The prompt as method."], null), 1400, 560, "promo-marquee-1400x560.png");
+await render(frame(1400, 560, "Scholarly Prompt Lab — Research Companion", ["Open-source scholarly software for documenting AI-assisted inquiry and preserving its provenance, for examination in Scholarly Prompt Lab.", "Free and open-source. Local-first. The prompt as method."], null), 1400, 560, "promo-marquee-1400x560.png");
 fs.copyFileSync(path.join(EXT, "icons", "icon-128.png"), path.join(OUT, "store-icon-128.png"));
 await ctx.close();
 console.log("Store images written to " + OUT);

@@ -10,7 +10,10 @@ The Companion **documents** a human–AI interaction. Scholarly Prompt Lab **exa
 extension/
   manifest.json            Manifest V3; Chrome 116 or later (side panel API, sidePanel.open)
   src/background.js        service worker: the only writer of sessions; context menu; badge; transfer
-  src/shared/session.js    pure: sessions, deliberate capture, branches, claims, annotations, pause/stop, page snapshots (for adapters, if approved)
+  src/shared/session.js    pure: sessions, deliberate capture, pasted conversations, official exports, branches, claims, annotations, pause/close
+  src/shared/protocol.js   Scholarly Prompt Lab's own protocol.js (copied by tools/sync-extension-shared.mjs; a test checks the copy)
+  src/shared/zip.js        opens an export ZIP in the browser
+  src/inactive/            INACTIVE page-snapshot merge, kept for a provider's written permission; never loaded, never packaged
   src/shared/record.js     pure: session → SPL Research Session Record (schema 0.2) and the transfer file
   src/shared/redact.js     pure: redaction suggestions and their application
   src/shared/db.js         IndexedDB "spl-companion" in the extension's own storage
@@ -24,8 +27,8 @@ The pure modules are plain scripts, the same style as the Lab's own. They run in
 ## Data flow
 
 1. **Consent.** Until the researcher accepts the explanation, nothing can be recorded.
-2. **Session.** The researcher starts a session in the side panel. While it is recording, the toolbar shows REC and the panel a red bar.
-3. **Deliberate capture.** The researcher either selects text on a page and chooses *SPL Research Companion → Add selection as my prompt / as the AI's response*, or pastes text into the panel. The context menu passes Chrome's `selectionText`, the page address and its title. Nothing else is read. Text selected while no session is recording waits in the panel until the researcher adds or discards it. The researcher can also paste a whole conversation they have copied: SPL's own `parseTranscript` (in `src/shared/protocol.js`, a copy of the Lab's file) splits it into turns, shown in a preview before anything is added. Or they can choose a conversation from the AI service's data export: SPL's `readProviderExport` reads it, with every branch, the service's timestamps and models (`src/shared/zip.js` opens the ZIP in the browser).
+2. **Session.** The researcher opens a session in the side panel. While it is open, the toolbar shows OPEN and the panel a coloured bar: the session accepts what the researcher adds. The Companion never captures anything automatically. (Internally an open session has the status `recording`; exported records call it `session_opened`.) Alternatively, the researcher imports conversations from an official export (step 3b).
+3. **Deliberate capture.** The researcher either selects text on a page and chooses *SPL Research Companion → Add selection to my session as my prompt / as the AI's response*, or pastes text into the panel. The context menu passes Chrome's `selectionText`, the page address and its title. Nothing else is read. Text selected while no session is recording waits in the panel until the researcher adds or discards it. The researcher can also paste a whole conversation they have copied: SPL's own `parseTranscript` (in `src/shared/protocol.js`, a copy of the Lab's file) splits it into turns, shown in a preview before anything is added. **3b. Import:** or they can choose conversations from the AI service's data export, search them locally and select one or several; each selected conversation becomes a closed session, and nothing else from the file is kept: SPL's `readProviderExport` reads it, with every branch, the service's timestamps and models (`src/shared/zip.js` opens the ZIP in the browser).
 4. **Session logic** (`session.js`) numbers turns, links each to the one before, refuses duplicates, and keeps edited prompts and regenerated responses as branches beside the originals.
 5. **Annotation.** The researcher marks claims (from a selected passage) and records their developments, adds annotations, declares the model if they know it, and redacts terms.
 6. **Approval.** Any change withdraws approval. Export and transfer need approval.
@@ -38,7 +41,7 @@ The pure modules are plain scripts, the same style as the Lab's own. They run in
 |---|---|---|
 | Extension | 0.1.0 (`manifest.json`) | Semantic versioning |
 | Session format inside the extension | 1 (`session.SCHEMA`) | Migrations in the service worker when it changes |
-| Transfer file | `spl-companion-transfer` 1.0 | The Lab reads major version 1 and refuses a newer major version with a clear message |
+| Transfer file | `spl-companion-transfer` 1.0 (one session) and 1.1 (several sessions: `records[]`) | The Lab reads major version 1 and refuses a newer major version with a clear message |
 | Research Session Record | schema 0.2 | Read by the Lab's existing `validateRecord` and `fromRecord` (Lab 1.8.0 and later); 1.12.0 and later also read the transfer wrapper |
 | Backup | `spl-companion-backup` 1.0 | Restore never overwrites a session that already exists |
 

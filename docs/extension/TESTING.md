@@ -1,62 +1,50 @@
 # Testing: SPL Research Companion 0.1.0
 
-Run on 15 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+Run on 15 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
 
 ## Automated, in CI (`node --test`)
 
-`tests/companion.test.js`, 14 tests, all passing:
-- a whole pasted conversation read with SPL's transcript reader; pasting it again adds nothing; valid record;
-- a session from a synthetic data export: the service's timestamps and model (`provider_recorded`), a regenerated branch, the active path, `record_type: provider_export`; valid record;
+`tests/companion.test.js`, **16 tests, all passing**:
+- sessions: identifiers in the Lab's format; turns numbered and linked; duplicates refused; pause and close block additions; edited prompts and regenerated responses kept as branches;
+- a whole pasted conversation read with the Lab's transcript reader; pasting it again adds nothing;
+- an official export (synthetic, ChatGPT format): the service's timestamps and model (`provider_recorded`), a regenerated branch, the active path, `record_type: provider_export`;
+- claims kept with their turn; developments from a fixed list (no "verified"); researcher-reported;
+- redaction applied only when accepted; the session unchanged;
+- **every record passes the Lab's own `validateRecord`**;
+- transfer files: 1.0 for one session, 1.1 with `records[]` for several; read by the extension and by the Lab; newer major versions refused; exported events never speak of "recording";
 - the extension's `protocol.js` is byte-identical to the Lab's;
-- session identifiers in the Lab's format; turns numbered and linked; duplicates refused;
-- pause and stop block additions; the events and the pause gap are recorded;
-- edited prompts and regenerated responses kept as branches beside the originals;
-- page snapshots (for adapters, if approved): no duplicates on reload, streaming not recorded, interrupted responses recovered with the partial text kept, revisions kept, no following into another conversation, turns before the start left out;
-- claims kept with their turn; developments only from a fixed list (no "verified"); recorded as researcher-reported;
-- redaction applied only when accepted; the export redacted, the session unchanged;
-- **every record passes the Lab's own `validateRecord`**, including branches, pauses, claims and annotations, and an empty session; the model is never inferred; a declared model needs confirmation;
-- the transfer file is versioned and read back; newer major versions and foreign formats are refused;
-- the package: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, `externally_connectable` limited to the Lab, no `eval`, no remote scripts, no network requests;
-- the Lab reads Companion files in Research Mode and Teaching Mode, and refuses a newer format.
+- the INACTIVE snapshot-merge logic (kept for a provider's written permission) still works, is loaded by no extension page, and is excluded from the package;
+- the manifest: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, transfers limited to the Lab, no `eval`, remote scripts or network requests;
+- the Lab reads Companion files in Research Mode and Teaching Mode.
 
-Whole suite: **255 tests, 255 passing** (the 240 of the consolidation branch, these 11, and 1 test of the opt-in feature counts).
+Whole suite: **257 tests, 257 passing**.
 
-## Browser integration (`tests/e2e/companion.e2e.js`; needs Playwright and a local server)
+## Package verification (`tools/verify-extension-package.mjs`)
 
-**39 checks, all passing** (including a session from a synthetic data export file, and a pasted whole conversation previewed and then added):
-- the explanation opens on install; nothing can start before consent;
-- the recording indicator in the panel (red bar) and on the toolbar (REC; "II" while paused);
-- capture by pasting; duplicates refused; a regenerated response kept as a branch; counts;
-- pause blocks additions; resume;
+On `dist/spl-research-companion-0.1.0-store.zip`: all checks pass (see PUBLICATION-CHECKLIST.md). 65 files: the extension's own pages, scripts, styles, icons and the Lab's fonts (SIL OFL). No third-party code.
+
+## Browser integration (`tests/e2e/companion.e2e.js`)
+
+**44 checks, all passing:**
+- consent before use; the explanation opens on install;
+- the open-session indicator in the panel and on the toolbar (OPEN; "II" while paused), worded so as not to suggest automatic recording;
+- adding by pasting, refusing duplicates, a regenerated response as a branch, counts; pause blocks additions;
 - a selection waits until the researcher adds it (the context menu's path; the native menu itself cannot be clicked by the test tool);
-- a claim marked from a selected passage, and a development recorded;
-- redaction suggested and accepted; export refused before approval;
-- the exported file is versioned, valid for the Lab's validator, without the redacted term, with the claim and its development, and without an inferred model;
-- **transfer into the Lab**: the one-time code is removed from the address, the record is shown for review, added to the project, and the transfer acknowledged and recorded in the Companion; a replayed or invented code gets nothing; other pages cannot reach the Companion; the same record imported again is recognised and not added twice;
-- **browser restart while recording**: every turn kept, recording paused, interruption recorded;
+- a claim marked from a selected passage, with a development; redaction accepted; export refused before approval;
+- the exported file: versioned, valid for the Lab, without the redacted term, with the claim, with no inferred model;
+- transfer into the Lab, with review first; the one-time code removed and not reusable; other pages cannot reach the Companion; the same record is not added twice;
+- after a browser restart: turns kept, the session paused, the interruption recorded;
+- **import from an official export**: every conversation listed and nothing imported before selection; local search in titles and messages; only the selected conversation imported, with the service's model and a branch, accepted by the Lab;
+- a pasted whole conversation, previewed and added only on confirmation;
+- **several selected sessions** exported as one file (format 1.1), each record accepted by the Lab, and transferred together and added after review;
 - backup, delete all, restore;
-- **axe-core (WCAG 2.0, 2.1, 2.2, A and AA): no violations** on the consent screen and on the session panel; no page errors.
+- axe-core (WCAG 2.0, 2.1, 2.2, A and AA): no violations on the consent screen and the session panel; no page errors.
 
-The Lab's own browser checks on the same branch: `research-navigation` (24 checks), `research-storage` (30), `research-accessibility` (no violations), and the Teaching Mode checks of the consolidation.
+The Lab's own browser checks on the branch: research-storage (30), research-navigation (24), research-accessibility (no violations).
 
 ## Not independently tested
 
-- **Live AI services.** Capture is deliberate (selection or paste), so it does not depend on any service's page. It was not exercised on the live services, because that needs accounts.
-- **The native context menu** (the test tool cannot click it). The code path after the click was tested through the stored selection.
-- **Chrome on Windows and macOS**, a screen reader (NVDA, VoiceOver), and keyboard-only use of the panel by a person.
-- **Very large sessions** (thousands of turns): the storage is IndexedDB, and the panel lists every turn, which may become slow.
-- **The store package** loaded unpacked: the store build differs from the tested build only by removing the localhost addresses (`tools/package-extension.mjs --store`).
-
-## How to run
-
-```bash
-node --test tests/companion.test.js
-```
-
-```bash
-python3 -m http.server 8765
-```
-
-```bash
-node tests/e2e/companion.e2e.js
-```
+- **Real ChatGPT and Claude exports.** The readers are the Lab's, tested with synthetic files in the documented formats; a real export should be tried before publication (GUIDES.md, workflow B).
+- **Live AI services**: deliberate capture does not depend on any service's page, but was not exercised on the live sites.
+- **The native context menu**, Chrome on Windows and macOS, screen readers (NVDA, VoiceOver) and a person using the panel by keyboard alone.
+- **Very large exports** (thousands of conversations): the list shows the first 200 matches; reading a very large export takes memory in the panel.

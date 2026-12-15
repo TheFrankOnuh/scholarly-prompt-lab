@@ -2,7 +2,7 @@
 
 *The prompt as method.*
 
-A Chrome extension (Manifest V3) for documenting the conversations with generative AI that a researcher chooses to record, as research records for Scholarly Prompt Lab. It documents; the Lab examines. Free and open-source; local-first.
+Open-source scholarly software (a Chrome extension, Manifest V3) for documenting AI-assisted inquiry and preserving its research provenance, for examination in Scholarly Prompt Lab. Researchers add each turn themselves, or import conversations they select from an official ChatGPT or Claude export. Nothing is captured automatically. It documents; the Lab examines. Free; local-first.
 
 | Document | Contents |
 |---|---|
@@ -15,7 +15,10 @@ A Chrome extension (Manifest V3) for documenting the conversations with generati
 | [DATA-SCHEMA.md](DATA-SCHEMA.md) | Session, transfer file, record and backup formats |
 | [INTEGRATION.md](INTEGRATION.md) | Into Research Mode and Teaching Mode |
 | [TESTING.md](TESTING.md) | Tests and results, and what was not tested |
-| [GUIDES.md](GUIDES.md) | Installation; guides for researchers, instructors and students; troubleshooting |
+| [GUIDES.md](GUIDES.md) | Installing on Windows; an end-to-end workflow with ChatGPT and Claude; guides for researchers, instructors and students; troubleshooting |
+| [SUBMISSION-GUIDE.md](SUBMISSION-GUIDE.md) | Step-by-step Chrome Web Store submission |
+| [HOSTING.md](HOSTING.md) | Why GitHub Pages is sufficient, and what it costs |
+| [provider-requests/](provider-requests/README.md) | Draft requests to OpenAI and Anthropic (not sent) |
 | [VALIDATION.md](VALIDATION.md) | Limits of capture, reproducibility, pilots and ethics review |
 | [ANALYTICS.md](ANALYTICS.md) | Visit counts, opt-in feature counts, store statistics |
 | [PUBLICATION-CHECKLIST.md](PUBLICATION-CHECKLIST.md) | Chrome Web Store requirements, listing text and privacy answers |

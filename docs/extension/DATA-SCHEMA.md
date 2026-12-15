@@ -11,7 +11,7 @@
 | `purpose` | `research` or `teaching` |
 | `project` | `{ label, splProjectId }` |
 | `teaching` | `{ activityId, studentIdentifier }` (teaching only) |
-| `status` | `recording`, `paused` or `stopped` |
+| `status` | `recording` (shown as "open": the session accepts what the researcher adds), `paused` or `stopped` (shown as "closed", or "imported") |
 | `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste, paste-conversation, export), pageUrl, pageTitle, observedAt, providerTime (export), onActivePath (export), model (export), status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
 | `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }` |
 | `gaps[]` | `{ after_turn, missing, reason, reported_by, resolved }` |
@@ -23,7 +23,10 @@
 | `reviewed`, `approvedAt` | Approval for export and transfer; any change withdraws it |
 | `transfers[]` | `{ at, to (origin), result }` |
 
-## 2. Transfer file (`spl-companion-transfer`, version 1.0)
+## 2. Transfer file (`spl-companion-transfer`, version 1.0 for one session; 1.1 for several)
+
+Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purpose, project label, redacted, reviewed, approved) and `records[]` (one Research Session Record each). The Lab reads both.
+
 
 ```json
 {
@@ -50,7 +53,7 @@
 | `gaps[]` | From pauses during which new turns appeared |
 | `coverage` | `partial` after a pause or interruption, otherwise `unknown`; basis `none`. Never `complete`. |
 | `claims[]` | `status: confirmed` (marked by the researcher); events `introduced` and the researcher's developments, origin `researcher_reported` |
-| `events[]` | The session's events and annotations, prefixed `companion_` |
+| `events[]` | The session's events and annotations, prefixed `companion_`: `session_opened`, `session_paused`, `session_resumed`, `session_closed`, `session_interrupted`, `conversation_pasted`, `imported_from_export`, `order_assumed`, `transferred`, … |
 | `notes` | How the record was made, what it does not establish, redactions, the teaching activity |
 
 `tests/companion.test.js` checks that every record built this way passes the Lab's own `validateRecord`.

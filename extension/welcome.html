@@ -13,12 +13,16 @@
   <p>The Research Companion documents conversations with generative AI that you choose to record, and prepares them as research records for Scholarly Prompt Lab, where they can be examined: Claim History, evidence, observations and decisions, sensitivity studies and the Methods Report. It is free and open-source scholarly software for the humanities and social sciences.</p>
   <p>It is not an AI detector, a plagiarism detector, an authorship verification system or a tool for monitoring students. A recorded conversation does not establish who wrote a prompt, or what reasoning its author possesses.</p>
 
-  <h2>What it records, and what it never records</h2>
+  <h2>Two ways to document a conversation</h2>
   <ul class="plain">
-    <li>Recording is off until you start a session. Open the Companion from the toolbar to start, pause, resume or stop it. While a session is recording, the toolbar shows <strong>REC</strong> and the panel shows a red bar.</li>
-    <li>It adds <strong>only what you deliberately add</strong>: text you select on a page and add from the right-click menu; a turn, or a whole conversation you have copied, pasted into the panel; or a conversation from a data export file you downloaded from the AI service. With each turn it keeps the address and title of the page you were on, and the time you added it (or, for an export, the service's own times).</li>
-    <li>It does <strong>not</strong> read web pages by itself. It never captures keystrokes, unsent or deleted text, passwords, payment details, authentication data or your browsing. It does not run in private (incognito) windows.</li>
-    <li>It never guesses which AI model you used. It records a model only if you declare it.</li>
+    <li><strong>As you go, turn by turn.</strong> Open a session in the panel. After you submit a prompt, select it on the page, right-click and choose <em>SPL Research Companion → Add selection to my session as my prompt</em>; do the same for the complete response. Or paste each turn, or paste a whole conversation you have copied. While a session is open, the toolbar shows <strong>OPEN</strong>: it means the session accepts what <em>you</em> add, not that anything is being recorded.</li>
+    <li><strong>From an official data export.</strong> ChatGPT and Claude let you download your conversations as a file. Choose the file in the panel, search it, and select the conversations you need. Only those are kept, with the service's own timestamps, models where the export gives them, and every branch. The file is read on your computer.</li>
+  </ul>
+
+  <h2>What it never does</h2>
+  <ul class="plain">
+    <li>It never captures anything automatically, and does not read web pages by itself. It never records keystrokes, unsent or deleted text, passwords, payment details, authentication data or your browsing. It does not run in private (incognito) windows.</li>
+    <li>It never guesses which AI model you used: a model is recorded only from an official export or if you declare it.</li>
   </ul>
 
   <h2>Where your records are kept</h2>
@@ -31,13 +35,13 @@
 
   <h2>Your responsibilities</h2>
   <ul class="plain">
-    <li>Record only conversations you are entitled to record. Check the terms of the AI service you use, your institution's policies, and research ethics requirements, including consent from anyone else whose words appear.</li>
+    <li>Document only conversations you are entitled to use. Check the terms of the AI service you use, your institution's policies, and research ethics requirements, including consent from anyone else whose words appear.</li>
     <li>Students: your instructor receives nothing from the Companion. You decide what to export and submit.</li>
   </ul>
 
   <h2>Privacy policy</h2>
   <p>The full privacy policy is published with the source code: <a href="https://github.com/TheFrankOnuh/scholarly-prompt-lab/blob/main/docs/extension/PRIVACY.md" target="_blank" rel="noopener">docs/extension/PRIVACY.md</a>. The Companion is not affiliated with, authorised by or endorsed by Google, OpenAI, Anthropic or any other AI provider, or by any university.</p>
-  <p class="hint">Open the Companion from the extensions menu in Chrome's toolbar. Pin it to keep the recording indicator visible.</p>
+  <p class="hint">Open the Companion from the extensions menu in Chrome's toolbar. Pin it to keep the open-session indicator (OPEN) visible.</p>
 </main>
 </body>
 </html>

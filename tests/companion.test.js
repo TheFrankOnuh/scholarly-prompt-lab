@@ -8,7 +8,7 @@ const fs = require("node:fs");
 global.self = global.self || global;
 global.window = global.window || global;
 const root = path.join(__dirname, "..");
-for (const f of ["extension/src/shared/session.js", "extension/src/shared/redact.js", "extension/src/shared/record.js", "protocol.js"]) require(path.join(root, f));
+for (const f of ["extension/src/shared/session.js", "extension/src/inactive/snapshot-merge.js", "extension/src/shared/redact.js", "extension/src/shared/record.js", "protocol.js"]) require(path.join(root, f));
 const S = global.self.SPLC.session, R = global.self.SPLC.record, X = global.self.SPLC.redact, P = global.self.LAB_PROTOCOL;
 const AT = "2026-12-15T10:00:00.000Z";
 const at = (m) => new Date(Date.parse(AT) + m * 60000).toISOString();
@@ -62,25 +62,25 @@ test("an edited prompt and a regenerated response are kept beside the originals,
   assert.equal(S.counts(s).branches, 2);
 });
 
-test("snapshots from a page (for adapters, if approved): no duplicates on reload, streaming not recorded, interrupted responses recovered, revisions kept", () => {
+test("INACTIVE snapshot merge (kept for a provider's written permission; not in the package): no duplicates on reload, streaming not recorded, interrupted responses recovered, revisions kept", () => {
   const s = fresh({ platform: "synthetic" });
   const snap = (turns) => ({ conversationId: "synthetic-1", title: "Synthetic", turns });
   const t1 = { platformId: "m1", role: "researcher", text: "Synthetic prompt", complete: true };
-  assert.equal(S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial", complete: false }]), at(1)).added.length, 1, "a response still streaming is not recorded");
-  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer", complete: false }]), at(2), "interrupt");
+  assert.equal(global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial", complete: false }]), at(1)).added.length, 1, "a response still streaming is not recorded");
+  global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer", complete: false }]), at(2), "interrupt");
   assert.equal(s.turns[1].status, "interrupted");
-  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(3));
+  global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(3));
   assert.equal(s.turns[1].status, "complete"); assert.equal(s.turns[1].partialTexts.length, 1, "the partial capture is kept");
-  assert.equal(S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(4)).added.length, 0, "a reload adds nothing");
-  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "The page now shows different text.", complete: true }]), at(5));
+  assert.equal(global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(4)).added.length, 0, "a reload adds nothing");
+  global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "The page now shows different text.", complete: true }]), at(5));
   assert.equal(s.turns[1].text, "Partial answer, now complete.", "the original is never overwritten");
   assert.equal(s.turns[2].revisionOf, "T002");
-  S.merge(s, snap([t1, { platformId: "m3", role: "ai", text: "A regenerated answer.", complete: true, versionIndex: 2 }]), at(6));
+  global.self.SPLC.snapshotMerge.merge(s, snap([t1, { platformId: "m3", role: "ai", text: "A regenerated answer.", complete: true, versionIndex: 2 }]), at(6));
   assert.equal(s.turns[3].regeneratedFrom, "T002");
-  assert.equal(S.merge(s, { conversationId: "another", turns: [t1] }, at(7)).otherConversation, true, "a session never follows the tab into another conversation");
+  assert.equal(global.self.SPLC.snapshotMerge.merge(s, { conversationId: "another", turns: [t1] }, at(7)).otherConversation, true, "a session never follows the tab into another conversation");
   const b = fresh({ platform: "synthetic" });
-  S.merge(b, snap([t1]), at(1), "baseline");
-  assert.equal(S.merge(b, snap([t1, { platformId: "m9", role: "ai", text: "New", complete: true }]), at(2)).added.length, 1, "turns before the start stay unrecorded");
+  global.self.SPLC.snapshotMerge.merge(b, snap([t1]), at(1), "baseline");
+  assert.equal(global.self.SPLC.snapshotMerge.merge(b, snap([t1, { platformId: "m9", role: "ai", text: "New", complete: true }]), at(2)).added.length, 1, "turns before the start stay unrecorded");
   assert.equal(b.turns[0].text, "New");
 });
 
@@ -220,4 +220,26 @@ test("compliant capture 2: a conversation from the service's own data export kee
 test("the extension's copy of protocol.js is the Lab's own file", () => {
   assert.equal(fs.readFileSync(path.join(root, "extension", "src", "shared", "protocol.js"), "utf8"), fs.readFileSync(path.join(root, "protocol.js"), "utf8"),
     "run node tools/sync-extension-shared.mjs");
+});
+
+test("several selected sessions travel in one file of records (format 1.1), read by the Lab; exported events never speak of recording", () => {
+  const a = synthetic(), b = synthetic(); b.id = "RC-OTHER"; b.conversation.title = "Second synthetic conversation";
+  const f = JSON.parse(JSON.stringify(R.transferFiles([a, b], { companionVersion: "0.1.0" })));
+  assert.equal(f.format_version, "1.1"); assert.equal(f.records.length, 2);
+  f.records.forEach((r) => assert.deepEqual(P.validateRecord(r), []));
+  const cw = P.unwrapCompanion(f);
+  assert.equal(cw.records.length, 2); assert.equal(cw.record, cw.records[0]);
+  assert.equal(R.readTransfer(f).records.length, 2);
+  assert.equal(R.transferFiles([a]).format_version, "1.0", "one session keeps format 1.0");
+  S.pause(a, at(9)); S.stop(a, at(10));
+  const types = R.build(a).events.map((e) => e.type);
+  assert.ok(types.includes("companion_session_opened") && types.includes("companion_session_closed"));
+  assert.ok(!types.some((t) => /recording/.test(t)), types.join());
+});
+
+test("the package leaves out the inactive capture logic, and no extension page loads it", () => {
+  const html = fs.readFileSync(path.join(root, "extension", "sidepanel.html"), "utf8"), bg = fs.readFileSync(path.join(root, "extension", "src", "background.js"), "utf8");
+  assert.ok(!/inactive/.test(html) && !/inactive/.test(bg));
+  assert.match(fs.readFileSync(path.join(root, "tools", "package-extension.mjs"), "utf8"), /src\/inactive\//);
+  assert.equal(global.self.SPLC.session.merge, undefined, "the session module has no page-snapshot merge");
 });

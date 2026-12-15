@@ -1387,8 +1387,11 @@
     if (!o || o.format !== COMPANION_FORMAT) return null;
     var major = parseInt(str(o.format_version).split(".")[0], 10);
     if (major !== 1) return { error: major > 1 ? "This file was made by a newer version of the Research Companion than this version of the Lab can read." : "This Research Companion file has no readable format version." };
-    if (!o.record || o.record.format !== RECORD_FORMAT) return { error: "This Research Companion file holds no Research Session Record." };
-    return { record: o.record, meta: { companionVersion: str(o.companion_version), purpose: str(o.purpose), teaching: o.teaching || null, redacted: !!o.redacted, reviewed: !!o.reviewed_by_researcher, exportedAt: str(o.exported_at) } };
+    var recs = Array.isArray(o.records) ? o.records : o.record ? [o.record] : [];
+    if (!recs.length || recs.some(function (r) { return !r || r.format !== RECORD_FORMAT; })) return { error: "This Research Companion file holds no Research Session Record." };
+    var each = Array.isArray(o.sessions) ? o.sessions : [];
+    return { record: recs[0], records: recs, meta: { companionVersion: str(o.companion_version), purpose: str(o.purpose || (each[0] && each[0].purpose)), teaching: o.teaching || null,
+      redacted: o.records ? each.some(function (x) { return x && x.redacted; }) : !!o.redacted, reviewed: o.records ? each.length === recs.length && each.every(function (x) { return x && x.reviewed_by_researcher; }) : !!o.reviewed_by_researcher, exportedAt: str(o.exported_at) } };
   }
   function metadataCsv(conv) {
     var rows = [["conversation_id", "field", "label", "assertion", "value", "status", "origin", "verification", "source_ref", "recorded_at", "confirmed_at", "reason", "current"]];

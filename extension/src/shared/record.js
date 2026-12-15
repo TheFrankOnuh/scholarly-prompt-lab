@@ -24,6 +24,9 @@
     { host: /(^|\.)chat\.deepseek\.com$/, provider: "DeepSeek", product: "DeepSeek" },
     { host: /(^|\.)grok\.com$/, provider: "xAI", product: "Grok" }
   ];
+  // the session's internal event names, as they appear in a record: a session is opened, paused and closed; the
+  // Companion never records on its own
+  var EVENT_NAMES = { recording_started: "session_opened", recording_paused: "session_paused", recording_resumed: "session_resumed", recording_stopped: "session_closed", recording_interrupted: "session_interrupted" };
   function str(v) { return typeof v === "string" ? v : v == null ? "" : String(v); }
   function serviceOf(url) {
     var h = ""; try { h = new URL(url).hostname; } catch (e) { return null; }
@@ -107,7 +110,7 @@
       counts: c,
       coverage: { status: interrupted ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none", prompts_missing: null, responses_missing: null },
       notes: notes,
-      events: s.events.map(function (e) { return { type: "companion_" + e.type, at: e.at, detail: red(str(e.detail)) }; })
+      events: s.events.map(function (e) { return { type: "companion_" + (EVENT_NAMES[e.type] || e.type), at: e.at, detail: red(str(e.detail)) }; })
         .concat(s.annotations.map(function (a) { return { type: "companion_annotation", at: a.at, detail: (a.turnId ? a.turnId + ": " : "") + red(a.text) }; })),
       claims: claims,
       provenance: prov("system_recorded", { source_ref: src, recorded_at: s.updatedAt })
@@ -128,6 +131,18 @@
       record: build(s, o)
     };
   }
+  // Several sessions the researcher selected, in one file (format 1.1: a list of records). One session keeps format 1.0.
+  function transferFiles(list, o) {
+    o = o || {};
+    if (list.length === 1) return transferFile(list[0], o);
+    return {
+      format: TRANSFER_FORMAT, format_version: "1.1",
+      companion_version: str(o.companionVersion || list[0].companionVersion), record_schema: RECORD_SCHEMA,
+      exported_at: o.at || new Date().toISOString(),
+      sessions: list.map(function (s) { return { purpose: s.purpose, project_label: s.project.label, spl_project_id: s.project.splProjectId, redacted: !!(s.redaction && s.redaction.terms.length) && o.redact !== false, reviewed_by_researcher: !!s.reviewed, approved_at: s.approvedAt || "" }; }),
+      records: list.map(function (s) { return build(s, o); })
+    };
+  }
   // what Scholarly Prompt Lab checks before it imports a transfer file
   function readTransfer(o) {
     if (!o || typeof o !== "object") return { ok: false, reason: "not a file of the Research Companion" };
@@ -135,11 +150,12 @@
     if (o.format !== TRANSFER_FORMAT) return { ok: false, reason: "not a file of the Research Companion" };
     var major = parseInt(str(o.format_version).split(".")[0], 10);
     if (major !== 1) return { ok: false, reason: major > 1 ? "made by a newer Research Companion than this version of the Lab can read" : "format" };
-    if (!o.record || o.record.format !== RECORD_FORMAT) return { ok: false, reason: "it holds no research session record" };
-    return { ok: true, record: o.record, wrapped: true, meta: o };
+    var recs = Array.isArray(o.records) ? o.records : o.record ? [o.record] : [];
+    if (!recs.length || recs.some(function (r) { return !r || r.format !== RECORD_FORMAT; })) return { ok: false, reason: "it holds no research session record" };
+    return { ok: true, record: recs[0], records: recs, wrapped: true, meta: o };
   }
 
-  SPLC.record = { build: build, transferFile: transferFile, readTransfer: readTransfer, serviceOf: serviceOf, SERVICES: SERVICES,
+  SPLC.record = { build: build, transferFile: transferFile, transferFiles: transferFiles, readTransfer: readTransfer, serviceOf: serviceOf, SERVICES: SERVICES,
     RECORD_FORMAT: RECORD_FORMAT, RECORD_SCHEMA: RECORD_SCHEMA, TRANSFER_FORMAT: TRANSFER_FORMAT, TRANSFER_VERSION: TRANSFER_VERSION };
   root.SPLC = SPLC;
 })(typeof self !== "undefined" ? self : globalThis);

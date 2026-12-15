@@ -9,7 +9,9 @@ The Companion documents; the Lab examines. A Companion record enters the Lab in 
 2. It asks the Companion for the approved session and shows it for review: what the Companion is, how the record was made, and whether it was redacted.
 3. Choose **Add as a new conversation** to add it to the open project, or Cancel. The Companion is told which.
 
-**By file.** In the Companion, download the research record. In the Lab: Research Interaction → Research conversation → Import → choose the `.spl-companion.json` file → Read it.
+**Several at once.** Tick sessions under *Your sessions* and choose **Export the selected sessions** (one file) or **Transfer the selected sessions**. The Lab lists them, marks any already in the project, and adds the others when you choose.
+
+**By file.** In the Companion, download the research record. In the Lab: Research Interaction → Research conversation → Import → choose the `.spl-companion.json` file → Read it. (The Lab reads this wrapper from version 1.12.0 with the extension's integration. *Other ways to export → Download as a Research Session Record* gives the record alone, which every Lab from 1.8.0 opens.)
 
 **Duplicates and overwriting.** The same record again is recognised ("already in this project … Nothing was added"). A different record with the same session identifier is added as a second conversation, after a warning. An existing conversation is never changed.
 

@@ -4,13 +4,13 @@
 
 ## Summary
 
-The Research Companion keeps everything in your browser. It has no server, no account, no analytics, no advertising and no tracking. Information leaves your browser only when you export a file or transfer a session you have approved to Scholarly Prompt Lab.
+The Research Companion is open-source scholarly software for documenting AI-assisted inquiry and preserving its provenance. It never captures anything automatically: you add each turn yourself, or import conversations you select from an official export. It keeps everything in your browser. It has no server, no account, no analytics, no advertising and no tracking. Information leaves your browser only when you export a file or transfer a session you have approved to Scholarly Prompt Lab.
 
 ## What the Companion handles
 
-When you add text to a recording session, the Companion stores:
+Nothing is captured automatically. When you add text to an open session, or import conversations you select from an AI service's official export, the Companion stores:
 - the text you added (your prompt or the AI's response, or a whole conversation you copied and pasted), which may include personal information or the words of others if you add them;
-- when you start a session from an AI service's data export file: the one conversation you choose from it, with the service's timestamps and model names. The file is read on your computer, and the other conversations in it are not kept;
+- when you import from an AI service's data export file: only the conversations you select in it, with the service's timestamps and model names. The file is read on your computer, and the other conversations in it are not kept;
 - the address and title of the page it came from, and the time you added it;
 - what you write in the Companion: session names, a project label, a declared AI model, notes, marked claims and their developments, annotations, redaction terms;
 - for teaching use, the activity identifier and student identifier you enter.
@@ -33,12 +33,12 @@ Only to provide the Companion's single purpose: documenting the AI-assisted inqu
 ## When information leaves your browser
 
 - **Export.** When you download a research record or a backup, the file is saved where you choose. Who can see it then depends on you.
-- **Transfer.** When you approve a session and choose *Transfer to Scholarly Prompt Lab*, that one session is handed to the Scholarly Prompt Lab page you open, at https://thefrankonuh.github.io/scholarly-prompt-lab/. That page also runs in your browser and keeps data in your browser. No other website can request it. A transfer is possible once, within ten minutes of your request.
+- **Transfer.** When you approve a session and choose *Transfer to Scholarly Prompt Lab*, the sessions you selected are handed to the Scholarly Prompt Lab page you open, at https://thefrankonuh.github.io/scholarly-prompt-lab/. That page also runs in your browser and keeps data in your browser. No other website can request it. A transfer is possible once, within ten minutes of your request.
 - **Teaching.** Your instructor receives nothing from the Companion. You decide whether to export a record and submit it.
 
 ## Your choices
 
-You can pause or stop recording at any time, remove any turn, redact terms before export, delete any session or all sessions, and back up or restore your sessions. Uninstalling the extension deletes its storage.
+You can pause or close a session at any time, remove any turn, redact terms before export, delete any session or all sessions, and back up or restore your sessions. Uninstalling the extension deletes its storage.
 
 ## Children
 

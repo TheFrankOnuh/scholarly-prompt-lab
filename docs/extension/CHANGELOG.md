@@ -2,13 +2,11 @@
 
 ## 0.1.0 (prepared for review, not published)
 
-- First version. Manifest V3, Chrome 116 or later; side panel.
-- Deliberate capture: selected text from the right-click menu, or pasted text. No host permissions; no page is read by the extension.
-- A whole conversation copied by the researcher, read with SPL's own transcript reader and confirmed in a preview.
-- A session from an AI service's own data export (ChatGPT and Claude formats, ZIP or JSON), with the service's timestamps, models and branches.
-- SPL's `protocol.js` is shared with the extension (`tools/sync-extension-shared.mjs`; a test checks the copy).
-- Sessions with start, pause, resume and stop; recording indicator; a restart pauses recording and records it; several sessions; backup and restore.
-- Branches for edited prompts and regenerated responses; no duplicates.
+- First version. Manifest V3, Chrome 116 or later; side panel; four permissions; no host permissions; nothing captured automatically.
+- **Document as you go:** open a session and add each turn yourself: selected text from the right-click menu, a pasted turn, or a whole pasted conversation (read with the Lab's transcript reader, confirmed in a preview).
+- **Import from an official export:** ChatGPT and Claude export files (ZIP or JSON), searched locally; only the conversations selected are kept, with the service's timestamps, models and branches.
+- Sessions with open, pause, resume and close; OPEN indicator; a restart pauses an open session and records it; backup and restore.
 - Claim marking with researcher-recorded developments; annotations; declared model; redaction.
-- Review and approval; export as `spl-companion-transfer` 1.0 carrying an SPL Research Session Record (schema 0.2); direct transfer to Scholarly Prompt Lab 1.12.0 or later.
+- Review and approval; export as `spl-companion-transfer` (1.0 for one session, 1.1 for several), or as a Research Session Record alone; direct transfer of one or several sessions to Scholarly Prompt Lab.
 - Research and teaching purposes. Private windows not allowed.
+- The Lab's `protocol.js` is shared (`tools/sync-extension-shared.mjs`). The inactive page-snapshot merge is kept outside the package (`src/inactive/`).

@@ -53,6 +53,12 @@ The line is drawn at **whether software extracts content from the service**, not
 
 Terms change. Check them again before publication and before any decision on adapters.
 
+## Gemini export (investigated, not implemented)
+
+Google's help page "Manage & delete your history in Gemini Apps" (support.google.com/gemini/answer/13278892, read on 15 December 2026) describes Gemini history as activity kept in the user's Google Account, at myactivity.google.com/product/gemini. It describes no conversation-level export like those of ChatGPT and Claude. Such activity can be downloaded through Google Takeout as activity records, but no authentic Gemini export sample was available to build and test a reader against. A reader written from a guessed format could silently produce wrong records. So Gemini import is **not implemented**. For Gemini conversations, use deliberate capture (selection, pasting a turn, or pasting a whole conversation).
+
+Path forward: export your own Gemini activity through Google Takeout (JSON format), share its structure (not its content), and a reader can then be built and tested against it.
+
 ## Verifying a provider before any adapter
 
 Before an adapter for a service is built:
@@ -67,11 +73,11 @@ If automatic recording is approved for a service, its adapter would be independe
 
 - read only the conversation the researcher is viewing, only after they start a session in that tab, never the message box;
 - record submitted prompts as they appear in the conversation, and responses only once the page shows them complete;
-- send snapshots to the session logic that already exists and is tested: `extension/src/shared/session.js`, function `merge`. It avoids duplicates on reload, waits for streaming to finish, recovers interrupted responses, keeps edited prompts and regenerated responses as branches, never overwrites a recorded turn, and records a model only when the page names it;
+- send snapshots to the merge logic that already exists and is tested: `extension/src/inactive/snapshot-merge.js`. It is **inactive**: no extension page loads it, and the package leaves it out (checked by `tools/verify-extension-package.mjs`). It avoids duplicates on reload, waits for streaming to finish, recovers interrupted responses, keeps edited prompts and regenerated responses as branches, never overwrites a recorded turn, and records a model only when the page names it;
 - be requested as an optional host permission for that one service only, granted by the researcher;
 - not be listed as supported until it passes browser integration tests on the live service with an authorised account.
 
-`tests/companion.test.js` already tests the merge logic with synthetic snapshots.
+`tests/companion.test.js` tests this inactive logic with synthetic snapshots, so that it stays usable if written permission is ever given.
 
 ## Decision for the author
 

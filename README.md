@@ -92,7 +92,7 @@ In the Lab, choose a teaching case from the Worked example menu. It opens as a n
 
 ## Research Companion (browser extension)
 
-The SPL Research Companion is a Chrome extension for documenting the conversations with AI systems that you choose to record. You add each prompt and response deliberately; the extension reads no page by itself. Records are then examined in the Lab, by file or by a transfer you approve. It keeps everything in your browser. It is prepared for publication and not yet in the Chrome Web Store. See [`docs/extension/`](docs/extension/README.md).
+The SPL Research Companion is an open-source Chrome extension for documenting AI-assisted inquiry and preserving its provenance. You add each prompt and response yourself (select, paste, or paste a whole copied conversation), or import conversations you select from an official ChatGPT or Claude export. Nothing is captured automatically, and the extension reads no page by itself. Records are then examined in the Lab, by file or by a transfer you approve. It keeps everything in your browser. It is prepared for publication and not yet in the Chrome Web Store. See [`docs/extension/`](docs/extension/README.md).
 
 ## Teaching Mode
 
