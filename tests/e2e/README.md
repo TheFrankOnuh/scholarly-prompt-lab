@@ -17,8 +17,10 @@ node tests/e2e/teaching-offline.e2e.js
 node tests/e2e/research-storage.e2e.js
 node tests/e2e/research-navigation.e2e.js
 node tests/e2e/research-accessibility.e2e.js
+node tests/e2e/companion.e2e.js
 ```
 
+- `companion.e2e.js`: loads the SPL Research Companion unpacked and checks consent, the recording indicator, capture, branches, claims, redaction, approval, export (validated by the Lab), transfer into the Lab, replay refusal, a browser restart, backup and restore, and accessibility. Needs Playwright's Chromium with extension support (`channel: 'chromium'`).
 - `research-storage.e2e.js`: the move of Research Mode projects from localStorage to IndexedDB, reload, 12 MB beyond the old limit, a full database with the warning and Try again, all-projects backup and restore, freeing the originals, two tabs, an interrupted move, and a browser without IndexedDB. Exits non-zero if a check fails.
 - `research-navigation.e2e.js`: the Research Mode areas and their order, links of earlier versions, arrow keys, the Library forms opened from Research Design, project-level Claim History on SPL-UC-003 (filter, CSV, Open), and the Methodology status statements.
 - `research-accessibility.e2e.js`: axe-core on every Research Mode area at desktop and phone sizes, in light and dark themes, and sideways scrolling.

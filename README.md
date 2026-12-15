@@ -90,6 +90,10 @@ The third, SPL-UC-003, pursues the first case as a documented research conversat
 
 In the Lab, choose a teaching case from the Worked example menu. It opens as a new project, so the project you are working on is kept as it is. The specimen responses and scores in the guide were constructed for teaching. They are not records of model runs and are not empirical results.
 
+## Research Companion (browser extension)
+
+The SPL Research Companion is a Chrome extension for documenting the conversations with AI systems that you choose to record. You add each prompt and response deliberately; the extension reads no page by itself. Records are then examined in the Lab, by file or by a transfer you approve. It keeps everything in your browser. It is prepared for publication and not yet in the Chrome Web Store. See [`docs/extension/`](docs/extension/README.md).
+
 ## Teaching Mode
 
 Teaching Mode is an educational extension of the Lab, opened from the **Research Mode | Teaching Mode** switch at the top. It connects a student's documented inquiry with AI to an independent assessment of the student's own reasoning, with the knowledge claim as the unit of analysis. It keeps apart the intellectual complexity a documented conversation expresses, which may have been written with AI help, and the competence a student demonstrates independently in a baseline, an Independent Claim Defence and a transfer exercise.
