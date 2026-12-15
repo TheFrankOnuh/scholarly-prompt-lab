@@ -961,6 +961,36 @@
     add(card, el("div", { class: "actions" }, [btn("Delete this claim", () => { if (confirm("Delete " + cl.id + " and its history?")) { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); } }, "ghost danger small-btn")]));
     return card;
   }
+  /* ---------- a transfer from the SPL Research Companion ---------- */
+  // The Companion opens the Lab with its extension identifier and a one-time code. The Lab asks the Companion for the
+  // approved record, shows it for review, and adds it only when the researcher chooses to; it then tells the Companion
+  // what happened. The request is removed from the address at once, so a reload or a copied link cannot repeat it.
+  function companionTransfer() {
+    let ext = "", nonce = "";
+    try { ext = new URLSearchParams(location.search).get("companion") || ""; } catch (e) { return; }
+    const m = /^#companion-([0-9a-f]{32})$/.exec(location.hash);
+    if (!ext && !m) return;
+    nonce = m ? m[1] : "";
+    try { const u = new URL(location.href); u.searchParams.delete("companion"); history.replaceState(null, "", u.pathname + u.search + "#log"); } catch (e) { /* ignore */ }
+    if (A.showTab) A.showTab("tab-log");
+    setMode("conv");
+    const body = $("ciBody"); body.replaceChildren(); openDialog(dlgImport);
+    const stop = (text) => { body.replaceChildren(el("h2", { id: "ciTitle", text: "Transfer from the SPL Research Companion" }), el("p", { class: "notice warn", text }), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); };
+    if (!/^[a-p]{32}$/.test(ext) || !nonce) return stop("This link does not carry a valid transfer. In the Companion, choose Transfer to Scholarly Prompt Lab again.");
+    const rt = window.chrome && window.chrome.runtime;
+    if (!rt || typeof rt.sendMessage !== "function") return stop("This browser cannot reach the Research Companion from this page. Download the research record in the Companion instead, and import the file here.");
+    add(body, el("h2", { id: "ciTitle", text: "Transfer from the SPL Research Companion" }), el("p", { class: "hint", text: "Asking the Companion for the session you approved…" }));
+    try {
+      rt.sendMessage(ext, { type: "spl-companion-pull", nonce }, (resp) => {
+        if (rt.lastError || !resp || !resp.ok || !resp.file) return stop((resp && resp.error) || "The Research Companion did not answer. Check that it is installed and enabled, then choose Transfer again.");
+        const cw = P.unwrapCompanion(resp.file);
+        if (!cw || cw.error) return stop((cw && cw.error) || "The Companion sent something that is not a research record.");
+        reviewCanonical(cw.record, JSON.stringify(resp.file), cw.meta, (result) => { try { rt.sendMessage(ext, { type: "spl-companion-ack", nonce, result }, () => void rt.lastError); } catch (e) { /* the Companion is gone */ } });
+      });
+    } catch (e) { stop("The Research Companion could not be reached: " + (e && e.message || e)); }
+  }
+  loaded.then(companionTransfer, companionTransfer);
+
   /* ---------- Claim History across the project (its own tab) ---------- */
   // Every claim recorded in every conversation of the project, in one place. The claims stay stored with their
   // conversations; this is a view across them. Opening a claim goes to it in Research Interaction.
@@ -1207,6 +1237,9 @@
       try {
         const o = JSON.parse(t);
         if (o && o.format === P.RECORD_FORMAT) return { kind: "canonical", obj: o };
+        const cw = P.unwrapCompanion(o);
+        if (cw && cw.error) return { kind: "unreadable", error: cw.error };
+        if (cw) return { kind: "canonical", obj: cw.record, companion: cw.meta };
         const pe = P.readProviderExport(o);
         if (!pe.error) return { kind: "provider", data: pe };
       } catch (e) { /* not JSON */ }
@@ -1271,7 +1304,8 @@
       if (!text.trim()) { msg.textContent = "Paste the text, or choose a file, first."; ta.focus(); return; }
       if (text.length > MAX_IMPORT) { msg.textContent = "That text is too long to import by pasting (over 20 MB). Choose the file instead."; return; }
       const d = kind.value === "auto" ? detect(text) : { kind: kind.value };
-      if (d.kind === "canonical") reviewCanonical(d.obj, text);
+      if (d.kind === "unreadable") { msg.textContent = d.error; return; }
+      if (d.kind === "canonical") reviewCanonical(d.obj, text, d.companion);
       else if (d.kind === "provider") reviewProvider(c, text, d.data);
       else if (d.kind === "record") reviewRecord(c, text);
       else reviewTranscript(c, text);
@@ -1428,18 +1462,32 @@
       return list.find((x) => (x.conversation_id || x.id || x.uuid) === pc.id && (x.title || x.name || "Untitled conversation") === pc.title) || null;
     } catch (e) { return null; }
   }
-  function reviewCanonical(obj, raw) {
+  // companion: what the SPL Research Companion says about the record; done(result): told what happened (a transfer acknowledges it)
+  function reviewCanonical(obj, raw, companion, done) {
     const body = $("ciBody"); body.replaceChildren();
     const r = fromRecord(obj, projectId());
-    add(body, el("h2", { id: "ciTitle", text: "A Research Session Record" }));
-    if (r.errors) { add(body, el("div", { class: "notice warn" }, [el("strong", { text: "This record does not meet the schema, so it was not imported:" }), listOf(r.errors.slice(0, 30))]), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); return; }
+    const finish = (result) => { if (done) { try { done(result); } catch (e) { /* ignore */ } done = null; } };
+    dlgImport.addEventListener("close", () => finish("cancelled"), { once: true });
+    add(body, el("h2", { id: "ciTitle", text: companion ? "A record from the SPL Research Companion" : "A Research Session Record" }));
+    if (companion) add(body, el("div", { class: "notice" }, [el("p", { text: "Recorded with the Research Companion " + (companion.companionVersion || "") + (companion.exportedAt ? ", exported " + niceTime(companion.exportedAt) : "") + ". The researcher added each turn by selecting or pasting it; the record documents the interaction and does not establish who wrote a prompt or which model answered." + (companion.redacted ? " Some terms were redacted before export." : "") + (companion.reviewed ? " The researcher reviewed and approved it before export." : " It was not marked as reviewed.") }),
+      companion.purpose === "teaching" && companion.teaching ? el("p", { class: "hint", text: "Made for teaching activity " + (companion.teaching.activity_id || "(not named)") + ". To submit it for that activity, import it in Teaching Mode, under Research interaction." }) : null]));
+    if (r.errors) { add(body, el("div", { class: "notice warn" }, [el("strong", { text: "This record does not meet the schema, so it was not imported:" }), listOf(r.errors.slice(0, 30))]), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); finish("not imported: the record does not meet the schema"); return; }
     const c = r.conv;
     add(body, el("p", { text: "“" + c.title + "”: " + plural(c.turns.length, "turn") + (P.counts(c).branches > 1 ? " in " + P.counts(c).branches + " branches" : "") + ", schema version " + obj.schema_version + ". It will be added to this project as a new conversation, with its provenance as recorded." }));
+    // the same session already in this project: an identical record is not added twice, and nothing is ever overwritten
+    const same = c.sessionId ? convs.filter((x) => x.sessionId === c.sessionId) : [];
+    const identical = same.find((x) => x.turns.length === c.turns.length && x.turns.every((t, i) => t.role === c.turns[i].role && t.text === c.turns[i].text));
+    if (identical) {
+      add(body, el("div", { class: "notice" }, [el("p", { text: "This record is already in this project, as “" + identical.title + "”, with the same turns. Nothing was added." })]), el("div", { class: "actions" }, [btn("Show it", () => { closeDialog(dlgImport); select(identical.id); }, ""), cancelBtn(dlgImport)]));
+      finish("already in the project: nothing added");
+      return;
+    }
+    if (same.length) add(body, el("div", { class: "notice warn" }, [el("p", { text: "This project already has a conversation with the same session identifier (" + c.sessionId + "): “" + same[0].title + "”. Its turns differ. Adding this record creates a second, separate conversation; the existing one is not changed." })]));
     add(body, el("div", { class: "actions" }, [btn("Add as a new conversation", async () => {
-      const art = await makeArtefact(c, raw, "research_session_record");
+      const art = await makeArtefact(c, raw, companion ? "companion_record" : "research_session_record");
       c.artefacts = [art.id];
-      c.events.push({ type: "record_imported", at: now(), detail: "Research Session Record (JSON)", lab_version: A.VERSION });
-      save(c, art).then(() => { closeDialog(dlgImport); select(c.id); renderStudy(); say("Conversation added from the record."); }, (e) => say(failMessage(e)));
+      c.events.push({ type: "record_imported", at: now(), detail: companion ? "Record from the SPL Research Companion " + (companion.companionVersion || "") : "Research Session Record (JSON)", lab_version: A.VERSION });
+      save(c, art).then(() => { closeDialog(dlgImport); select(c.id); renderStudy(); say("Conversation added from the record."); finish("added as a new conversation"); }, (e) => { say(failMessage(e)); finish("failed: " + failMessage(e)); });
     }, ""), cancelBtn(dlgImport)]));
   }
   async function makeArtefact(c, raw, kind, name) {

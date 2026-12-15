@@ -1380,6 +1380,16 @@
     });
     return csv(out);
   }
+  // A file from the SPL Research Companion browser extension wraps a Research Session Record with what the Companion
+  // adds (purpose, teaching activity, review). Format version 1.x is read; a newer major version is refused.
+  var COMPANION_FORMAT = "spl-companion-transfer";
+  function unwrapCompanion(o) {
+    if (!o || o.format !== COMPANION_FORMAT) return null;
+    var major = parseInt(str(o.format_version).split(".")[0], 10);
+    if (major !== 1) return { error: major > 1 ? "This file was made by a newer version of the Research Companion than this version of the Lab can read." : "This Research Companion file has no readable format version." };
+    if (!o.record || o.record.format !== RECORD_FORMAT) return { error: "This Research Companion file holds no Research Session Record." };
+    return { record: o.record, meta: { companionVersion: str(o.companion_version), purpose: str(o.purpose), teaching: o.teaching || null, redacted: !!o.redacted, reviewed: !!o.reviewed_by_researcher, exportedAt: str(o.exported_at) } };
+  }
   function metadataCsv(conv) {
     var rows = [["conversation_id", "field", "label", "assertion", "value", "status", "origin", "verification", "source_ref", "recorded_at", "confirmed_at", "reason", "current"]];
     FIELDS.forEach(function (f) {
@@ -1470,7 +1480,7 @@
     substantivePrompts: substantivePrompts, responseTo: responseTo, compareConversations: compareConversations, promptSequence: promptSequence, timeline: timeline,
     redactText: redactText, redactTurn: redactTurn, suggestRedactions: suggestRedactions, hasRedactions: hasRedactions,
     buildRecord: buildRecord, validateRecord: validateRecord,
-    toMarkdown: toMarkdown, toCsv: toCsv, interventionsCsv: interventionsCsv, evaluationsCsv: evaluationsCsv, claimsCsv: claimsCsv, metadataCsv: metadataCsv, projectClaims: projectClaims, claimGroups: claimGroups, projectClaimsCsv: projectClaimsCsv,
+    toMarkdown: toMarkdown, toCsv: toCsv, interventionsCsv: interventionsCsv, evaluationsCsv: evaluationsCsv, claimsCsv: claimsCsv, metadataCsv: metadataCsv, projectClaims: projectClaims, unwrapCompanion: unwrapCompanion, COMPANION_FORMAT: COMPANION_FORMAT, claimGroups: claimGroups, projectClaimsCsv: projectClaimsCsv,
     observationsCsv: observationsCsv, analysisMarkdown: analysisMarkdown, toHtml: toHtml, checkpointsJson: checkpointsJson, escHtml: escHtml
   };
 })(typeof self !== "undefined" ? self : globalThis);

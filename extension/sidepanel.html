@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPL Research Companion</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="brand">
+    <h1>Scholarly Prompt Lab</h1>
+    <p>Research Companion · <em>The prompt as method.</em></p>
+  </header>
+  <div id="indicator" class="indicator" role="status" aria-live="polite" hidden></div>
+  <div id="scope" class="scope" hidden></div>
+  <main id="main" tabindex="-1"></main>
+  <div id="announce" class="vh" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+  <script src="src/shared/session.js"></script>
+  <script src="src/shared/redact.js"></script>
+  <script src="src/shared/record.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

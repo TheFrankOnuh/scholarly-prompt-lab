@@ -1,0 +1,181 @@
+// The SPL Research Companion's shared logic: sessions, deliberate capture, claim marks, redaction, and records that
+// Scholarly Prompt Lab reads with its own import. All conversations here are synthetic and labelled as such.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+
+global.self = global.self || global;
+global.window = global.window || global;
+const root = path.join(__dirname, "..");
+for (const f of ["extension/src/shared/session.js", "extension/src/shared/redact.js", "extension/src/shared/record.js", "protocol.js"]) require(path.join(root, f));
+const S = global.self.SPLC.session, R = global.self.SPLC.record, X = global.self.SPLC.redact, P = global.self.LAB_PROTOCOL;
+const AT = "2026-12-15T10:00:00.000Z";
+const at = (m) => new Date(Date.parse(AT) + m * 60000).toISOString();
+const fresh = (o) => S.create(Object.assign({ platform: "", companionVersion: "0.1.0", url: "https://chatgpt.com/c/synthetic-1", title: "Synthetic conversation (illustrative)" }, o || {}), AT, () => 0.5);
+
+function synthetic() {
+  const s = fresh();
+  S.addManual(s, { role: "researcher", text: "Synthetic prompt: compare DOC-01 and DOC-02 on equality.", via: "selection", url: "https://chatgpt.com/c/synthetic-1" }, at(1));
+  S.addManual(s, { role: "ai", text: "Synthetic response. DOC-02 extends the clause of DOC-01 (illustrative). Contact: someone@example.org", via: "selection" }, at(2));
+  S.addManual(s, { role: "researcher", text: "Synthetic follow-up: what does DOC-01 actually say?", via: "paste" }, at(3));
+  S.addManual(s, { role: "ai", text: "Synthetic response: DOC-01 P1 says only “all men”.", via: "paste" }, at(4));
+  return s;
+}
+
+test("a session starts with a session identifier in SPL's own format, recording, and nothing captured", () => {
+  const s = fresh();
+  assert.ok(P.isSessionId(s.sessionId), s.sessionId);
+  assert.equal(s.status, "recording");
+  assert.equal(s.turns.length, 0);
+  assert.equal(s.events[0].type, "recording_started");
+});
+
+test("deliberately added turns are numbered in order, linked to the turn before, and never added twice", () => {
+  const s = synthetic();
+  assert.deepEqual(s.turns.map((t) => t.turnId), ["T001", "T002", "T003", "T004"]);
+  assert.equal(s.turns[1].parentKey, s.turns[0].key);
+  const again = S.addManual(s, { role: "ai", text: "Synthetic response: DOC-01 P1 says only “all men”.  " }, at(5));
+  assert.equal(again.ok, false); assert.equal(again.reason, "duplicate"); assert.equal(again.turnId, "T004");
+  assert.deepEqual(S.counts(s), { prompts: 2, responses: 2, interrupted: 0, branches: 0, marks: 0, annotations: 0 });
+});
+
+test("nothing is added while paused or after stopping; pause, resume and stop are recorded", () => {
+  const s = synthetic();
+  assert.ok(S.pause(s, at(6)));
+  assert.equal(S.addManual(s, { role: "researcher", text: "Synthetic text during a pause" }).reason, "paused");
+  assert.ok(S.resume(s, at(7)));
+  S.noteExcludedDuringPause(s, 2, at(7));
+  assert.ok(S.stop(s, at(8)));
+  assert.equal(S.addManual(s, { role: "researcher", text: "Synthetic text after stopping" }).reason, "stopped");
+  assert.deepEqual(s.events.map((e) => e.type), ["recording_started", "recording_paused", "recording_resumed", "recording_stopped"]);
+  assert.equal(s.gaps.length, 1);
+});
+
+test("an edited prompt and a regenerated response are kept beside the originals, as branches", () => {
+  const s = synthetic();
+  const e = S.addManual(s, { role: "researcher", text: "Synthetic edited follow-up: quote DOC-01 P1 exactly.", editedFrom: "T003" }, at(5)).turn;
+  const r = S.addManual(s, { role: "ai", text: "Synthetic regenerated response (illustrative).", regeneratedFrom: "T004" }, at(6)).turn;
+  assert.equal(e.editedFrom, "T003"); assert.equal(e.parentKey, s.turns[2].parentKey);
+  assert.equal(r.regeneratedFrom, "T004");
+  assert.equal(s.turns.filter((t) => t.turnId === "T003").length, 1, "the original prompt is kept");
+  assert.equal(S.counts(s).branches, 2);
+});
+
+test("snapshots from a page (for adapters, if approved): no duplicates on reload, streaming not recorded, interrupted responses recovered, revisions kept", () => {
+  const s = fresh({ platform: "synthetic" });
+  const snap = (turns) => ({ conversationId: "synthetic-1", title: "Synthetic", turns });
+  const t1 = { platformId: "m1", role: "researcher", text: "Synthetic prompt", complete: true };
+  assert.equal(S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial", complete: false }]), at(1)).added.length, 1, "a response still streaming is not recorded");
+  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer", complete: false }]), at(2), "interrupt");
+  assert.equal(s.turns[1].status, "interrupted");
+  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(3));
+  assert.equal(s.turns[1].status, "complete"); assert.equal(s.turns[1].partialTexts.length, 1, "the partial capture is kept");
+  assert.equal(S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "Partial answer, now complete.", complete: true }]), at(4)).added.length, 0, "a reload adds nothing");
+  S.merge(s, snap([t1, { platformId: "m2", role: "ai", text: "The page now shows different text.", complete: true }]), at(5));
+  assert.equal(s.turns[1].text, "Partial answer, now complete.", "the original is never overwritten");
+  assert.equal(s.turns[2].revisionOf, "T002");
+  S.merge(s, snap([t1, { platformId: "m3", role: "ai", text: "A regenerated answer.", complete: true, versionIndex: 2 }]), at(6));
+  assert.equal(s.turns[3].regeneratedFrom, "T002");
+  assert.equal(S.merge(s, { conversationId: "another", turns: [t1] }, at(7)).otherConversation, true, "a session never follows the tab into another conversation");
+  const b = fresh({ platform: "synthetic" });
+  S.merge(b, snap([t1]), at(1), "baseline");
+  assert.equal(S.merge(b, snap([t1, { platformId: "m9", role: "ai", text: "New", complete: true }]), at(2)).added.length, 1, "turns before the start stay unrecorded");
+  assert.equal(b.turns[0].text, "New");
+});
+
+test("a marked claim keeps its turn; developments are the researcher's; no verdict is recorded", () => {
+  const s = synthetic();
+  const m = S.markClaim(s, "T002", "DOC-02 extends the clause of DOC-01", { key: "equality-extended", note: "To examine against DOC-01" }, at(5)).mark;
+  assert.equal(m.id, "CL-001"); assert.equal(m.exact, true);
+  assert.equal(S.addDevelopment(s, "CL-001", "T003", "challenged", "Asked what DOC-01 says"), true);
+  assert.equal(S.addDevelopment(s, "CL-001", "T003", "verified", ""), false, "there is no 'verified' development");
+  assert.equal(S.markClaim(s, "T999", "x").ok, false);
+  const r = R.build(s, { companionVersion: "0.1.0" });
+  assert.equal(r.claims[0].status, "confirmed");
+  assert.deepEqual(r.claims[0].events.map((e) => e.type), ["introduced", "challenged"]);
+  assert.ok(r.claims[0].events.every((e) => e.origin === "researcher_reported"));
+});
+
+test("redaction: suggestions only until accepted; the export is redacted, the session keeps the original", () => {
+  const s = synthetic();
+  const sug = X.suggest(s.turns.map((t) => t.text));
+  assert.ok(sug.some((x) => x.kind === "email" && x.text === "someone@example.org"));
+  assert.equal(R.build(s).turns[1].text.includes("someone@example.org"), true, "nothing is redacted until a term is accepted");
+  s.redaction.terms.push({ text: "someone@example.org", reason: "email address" });
+  const r = R.build(s);
+  assert.ok(!JSON.stringify(r).includes("someone@example.org"));
+  assert.ok(r.turns[1].text.includes("[redacted: email address]"));
+  assert.ok(s.turns[1].text.includes("someone@example.org"), "the original stays in the session");
+  assert.match(r.notes, /Redacted before export: 1 term/);
+});
+
+test("every record the Companion builds is read by Scholarly Prompt Lab's own validator", () => {
+  const s = synthetic();
+  S.addManual(s, { role: "ai", text: "Synthetic regenerated response.", regeneratedFrom: "T004" }, at(5));
+  S.markClaim(s, "T002", "DOC-02 extends the clause of DOC-01", {}, at(6));
+  S.annotate(s, "T002", "Synthetic annotation: check the source.", at(6));
+  S.pause(s, at(7)); S.resume(s, at(8)); S.noteExcludedDuringPause(s, 1, at(8)); S.stop(s, at(9));
+  const r = R.build(s, { companionVersion: "0.1.0" });
+  assert.deepEqual(P.validateRecord(r), []);
+  assert.equal(r.record_type, "transcript");
+  assert.equal(r.coverage.status, "partial", "a paused recording is never complete");
+  assert.equal(r.turns[4].regenerated_from, "T004");
+  assert.equal(r.metadata.ai_provider.assertions[0].value, "OpenAI", "named from the page address");
+  assert.equal(r.metadata.model_name.assertions[0].status, "unknown", "the model is never inferred");
+  s.declared.model = "Researcher-declared model name";
+  const r2 = R.build(s);
+  assert.equal(r2.metadata.model_name.assertions[0].provenance.origin, "researcher_reported");
+  assert.equal(r2.metadata.model_name.assertions[0].status, "confirmation_required");
+  assert.deepEqual(P.validateRecord(r2), []);
+  // an empty session is a valid (empty) record too
+  assert.deepEqual(P.validateRecord(R.build(fresh())), []);
+});
+
+test("the transfer file is versioned, is read back, and refuses files it cannot read", () => {
+  const s = synthetic(); s.purpose = "teaching"; s.teaching.activityId = "TA-DEMO";
+  const f = JSON.parse(JSON.stringify(R.transferFile(s, { companionVersion: "0.1.0", at: at(9) })));
+  assert.equal(f.format, "spl-companion-transfer"); assert.equal(f.format_version, "1.0");
+  assert.equal(f.teaching.activity_id, "TA-DEMO");
+  assert.match(f.record.notes, /Teaching activity: TA-DEMO/);
+  const ok = R.readTransfer(f); assert.equal(ok.ok, true); assert.equal(ok.wrapped, true);
+  assert.equal(R.readTransfer(f.record).ok, true, "a bare record is read too");
+  assert.equal(R.readTransfer(Object.assign({}, f, { format_version: "2.0" })).ok, false);
+  assert.equal(R.readTransfer({ format: "something else" }).ok, false);
+});
+
+test("the extension package: Manifest V3, narrow permissions, no remote code, no private browsing", () => {
+  const m = JSON.parse(fs.readFileSync(path.join(root, "extension", "manifest.json"), "utf8"));
+  assert.equal(m.manifest_version, 3);
+  assert.equal(m.name, "Scholarly Prompt Lab — Research Companion");
+  assert.equal(m.incognito, "not_allowed");
+  assert.ok(!m.host_permissions || !m.host_permissions.length, "no host permissions: no page is read automatically");
+  assert.deepEqual([...m.permissions].sort(), ["activeTab", "contextMenus", "sidePanel", "storage"]);
+  assert.ok(!m.content_scripts, "no content scripts");
+  assert.ok(m.externally_connectable && m.externally_connectable.matches.every((x) => /^https:\/\/thefrankonuh\.github\.io\/scholarly-prompt-lab\/\*$|^http:\/\/localhost\/\*$|^http:\/\/127\.0\.0\.1\/\*$/.test(x)));
+  // no remote scripts and no eval anywhere in the package
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(path.join(root, "extension")).filter((x) => /\.(js|html)$/.test(x))) {
+    const t = fs.readFileSync(f, "utf8");
+    assert.ok(!/\beval\s*\(|new Function\s*\(/.test(t), "no eval in " + f);
+    assert.ok(!/<script[^>]+src=["']https?:/i.test(t), "no remote script in " + f);
+    assert.ok(!/fetch\(\s*["'`]https?:/i.test(t), "no network request in " + f);
+  }
+});
+
+test("Scholarly Prompt Lab reads a Companion file in Research Mode and Teaching Mode, and refuses a newer format", () => {
+  const s = synthetic();
+  const f = JSON.parse(JSON.stringify(R.transferFile(s, { companionVersion: "0.1.0" })));
+  const cw = P.unwrapCompanion(f);
+  assert.ok(cw && !cw.error);
+  assert.equal(cw.record.session_id, s.sessionId);
+  assert.equal(cw.meta.companionVersion, "0.1.0");
+  assert.equal(P.unwrapCompanion({ format: "spl-research-session-record" }), null, "a bare record is not a Companion file");
+  assert.match(P.unwrapCompanion(Object.assign({}, f, { format_version: "2.0" })).error, /newer version of the Research Companion/);
+  assert.match(P.unwrapCompanion(Object.assign({}, f, { record: null })).error, /holds no Research Session Record/);
+  // Teaching Mode reads the record it carries as a Research Session Record
+  for (const x of ["teaching-core.js"]) require(path.join(root, x));
+  assert.equal(global.window.LAB_TEACHING.kindOf(cw.record), "researchRecord");
+  const conv = fs.readFileSync(path.join(root, "conversations.js"), "utf8"), teach = fs.readFileSync(path.join(root, "teaching.js"), "utf8");
+  assert.ok(/P\.unwrapCompanion\(o\)/.test(conv) && /P\.unwrapCompanion\(p\.value\)/.test(teach), "both import paths unwrap Companion files");
+});

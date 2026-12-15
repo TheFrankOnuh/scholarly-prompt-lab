@@ -1,0 +1,174 @@
+/* Scholarly Prompt Lab — Research Companion: the service worker.
+   It keeps the sessions, adds what the researcher deliberately selects or pastes, shows when a session is recording,
+   and hands an approved record to Scholarly Prompt Lab when the researcher asks it to. It never reads a web page on its
+   own, never sends anything to a server, and keeps no record of browsing. */
+importScripts("shared/session.js", "shared/redact.js", "shared/record.js", "shared/db.js");
+const S = self.SPLC.session, R = self.SPLC.record, X = self.SPLC.redact, DB = self.SPLC.db;
+const VERSION = chrome.runtime.getManifest().version;
+const SPL_URL = "https://thefrankonuh.github.io/scholarly-prompt-lab/";
+// pages allowed to ask for an approved transfer: the published Lab, and a copy served on this computer for testing
+const ALLOWED = [/^https:\/\/thefrankonuh\.github\.io$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+const TRANSFER_MINUTES = 10;
+
+const now = () => new Date().toISOString();
+const local = { get: (k) => chrome.storage.local.get(k), set: (o) => chrome.storage.local.set(o) };
+async function active() { const { activeId } = await local.get("activeId"); return activeId ? DB.get(activeId) : null; }
+async function save(s) { s.updatedAt = now(); await DB.put(s); await badge(); notify(); return s; }
+function notify() { chrome.runtime.sendMessage({ type: "changed" }).catch(() => { /* the side panel is closed */ }); }
+
+// the indicator: REC while a session accepts additions, a pause sign while paused
+async function badge() {
+  const s = await active();
+  const text = s && s.status === "recording" ? "REC" : s && s.status === "paused" ? "II" : "";
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color: s && s.status === "recording" ? "#b3261e" : "#56626a" });
+  await chrome.action.setTitle({ title: text === "REC" ? "SPL Research Companion: recording “" + (s.conversation.title || "untitled session") + "”" : text ? "SPL Research Companion: paused" : "Open the SPL Research Companion" });
+}
+
+chrome.runtime.onInstalled.addListener(async (d) => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: "splc", title: "SPL Research Companion", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "splc-prompt", parentId: "splc", title: "Add selection as my prompt", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: "splc-ai", parentId: "splc", title: "Add selection as the AI's response", contexts: ["selection"] });
+  });
+  await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+  if (d.reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+  await badge();
+});
+
+// After a browser restart, a session that was recording is paused and the interruption recorded: recording never
+// resumes without the researcher choosing to. chrome.storage.session is emptied when the browser closes, so a missing
+// marker means a restart (the service worker itself may stop and start many times within one browser session).
+async function checkRestart() {
+  const { alive } = await chrome.storage.session.get("alive");
+  if (alive) return;
+  await chrome.storage.session.set({ alive: true });
+  const s = await active();
+  if (s && s.status === "recording") { S.interruption(s, "The browser was closed or restarted while recording."); S.pause(s); await save(s); }
+  await badge();
+}
+chrome.runtime.onStartup.addListener(checkRestart);
+checkRestart();
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== "splc-prompt" && info.menuItemId !== "splc-ai") return;
+  // opening the side panel must happen in the same user gesture
+  if (tab && tab.windowId !== undefined) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  const role = info.menuItemId === "splc-ai" ? "ai" : "researcher";
+  const item = { role, text: info.selectionText || "", url: (tab && tab.url) || info.pageUrl || "", pageTitle: (tab && tab.title) || "", via: "selection" };
+  const { consent } = await local.get("consent");
+  const s = await active();
+  if (!consent || !s || s.status !== "recording") { await local.set({ pending: Object.assign(item, { at: now() }) }); notify(); return; }
+  const r = S.addManual(s, item);
+  if (r.ok) await save(s); else { await local.set({ lastNotice: r.reason === "duplicate" ? "Already recorded as " + r.turnId + "." : "Not added." }); notify(); }
+});
+
+/* ---------- the side panel's requests ---------- */
+const handlers = {
+  async state() {
+    const [sessions, st] = await Promise.all([DB.all(), local.get(["activeId", "consent", "pending", "lastNotice"])]);
+    return { version: VERSION, consent: !!st.consent, activeId: st.activeId || "", pending: st.pending || null, notice: st.lastNotice || "",
+      sessions: sessions.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((s) => ({ id: s.id, sessionId: s.sessionId, title: s.conversation.title, status: s.status, updatedAt: s.updatedAt, counts: S.counts(s), purpose: s.purpose })) };
+  },
+  async consent({ value }) { await local.set({ consent: !!value }); return true; },
+  async get({ id }) { return DB.get(id); },
+  async start(o) {
+    const { consent } = await local.get("consent");
+    if (!consent) throw new Error("Read and accept how the Companion works first.");
+    const cur = await active();
+    if (cur && cur.status !== "stopped") { S.stop(cur); await DB.put(cur); }
+    const s = S.create(Object.assign({ companionVersion: VERSION }, o));
+    await DB.put(s); await local.set({ activeId: s.id, lastNotice: "" }); await badge(); notify();
+    return s;
+  },
+  async control({ id, action }) {
+    const s = await DB.get(id); if (!s) throw new Error("No such session.");
+    if (action === "pause") S.pause(s); else if (action === "resume") { S.resume(s); await local.set({ activeId: s.id }); } else if (action === "stop") S.stop(s);
+    return save(s);
+  },
+  async addPending({ id, accept }) {
+    const { pending } = await local.get("pending");
+    await chrome.storage.local.remove("pending");
+    if (!accept || !pending) { notify(); return null; }
+    const s = await DB.get(id); const r = S.addManual(s, pending);
+    if (!r.ok) throw new Error(r.reason === "duplicate" ? "Already recorded as " + r.turnId + "." : "Not added: the session is " + r.reason + ".");
+    return save(s);
+  },
+  async add({ id, item }) { const s = await DB.get(id); const r = S.addManual(s, item); if (!r.ok) throw new Error(r.reason === "duplicate" ? "Already recorded as " + r.turnId + "." : r.reason === "empty" ? "There is no text to add." : "Not added: the session is " + r.reason + "."); return save(s); },
+  async update({ id, fields }) {
+    const s = await DB.get(id);
+    const allow = { title: (v) => (s.conversation.title = String(v).slice(0, 300)), projectLabel: (v) => (s.project.label = String(v).slice(0, 200)), splProjectId: (v) => (s.project.splProjectId = String(v).slice(0, 80)),
+      purpose: (v) => (s.purpose = v === "teaching" ? "teaching" : "research"), activityId: (v) => (s.teaching.activityId = String(v).slice(0, 80)), studentIdentifier: (v) => (s.teaching.studentIdentifier = String(v).slice(0, 80)),
+      model: (v) => (s.declared.model = String(v).slice(0, 200)), notes: (v) => (s.declared.notes = String(v).slice(0, 4000)), reviewed: (v) => { s.reviewed = !!v; s.approvedAt = v ? now() : ""; } };
+    Object.keys(fields || {}).forEach((k) => { if (allow[k]) allow[k](fields[k]); });
+    if (!("reviewed" in (fields || {}))) { s.reviewed = false; s.approvedAt = ""; }   // any change asks for a fresh review
+    return save(s);
+  },
+  async mark({ id, turnId, text, key, note }) { const s = await DB.get(id); const r = S.markClaim(s, turnId, text, { key, note }); if (!r.ok) throw new Error("Choose a recorded turn and the passage to mark."); s.reviewed = false; return save(s); },
+  async develop({ id, claimId, turnId, development, note }) { const s = await DB.get(id); if (!S.addDevelopment(s, claimId, turnId, development, note)) throw new Error("That development could not be recorded."); s.reviewed = false; return save(s); },
+  async annotate({ id, turnId, text }) { const s = await DB.get(id); if (!S.annotate(s, turnId, text)) throw new Error("Write the annotation first."); s.reviewed = false; return save(s); },
+  async removeTurn({ id, turnId }) { const s = await DB.get(id); S.removeTurn(s, turnId); s.reviewed = false; return save(s); },
+  async suggest({ id }) { const s = await DB.get(id); const have = new Set(s.redaction.terms.map((t) => t.text)); return X.suggest(s.turns.map((t) => t.text).concat([s.conversation.title])).filter((x) => !have.has(x.text)); },
+  async redact({ id, term, reason, remove }) {
+    const s = await DB.get(id);
+    if (remove) s.redaction.terms = s.redaction.terms.filter((t) => t.text !== term);
+    else if (term && !s.redaction.terms.some((t) => t.text === term)) s.redaction.terms.push({ text: String(term), reason: String(reason || "redacted").slice(0, 60) });
+    s.reviewed = false; return save(s);
+  },
+  async exportFile({ id }) { const s = await DB.get(id); return R.transferFile(s, { companionVersion: VERSION }); },
+  async backup() { return { format: "spl-companion-backup", format_version: "1.0", companion_version: VERSION, exported_at: now(), sessions: await DB.all() }; },
+  async restore({ file }) {
+    if (!file || file.format !== "spl-companion-backup" || !Array.isArray(file.sessions)) throw new Error("That is not a backup file of the Research Companion.");
+    if (parseInt(String(file.format_version).split(".")[0], 10) !== 1) throw new Error("That backup was made by a newer Research Companion.");
+    let added = 0, kept = 0;
+    for (const s of file.sessions) {
+      if (!s || typeof s.id !== "string" || !Array.isArray(s.turns) || !s.conversation) continue;
+      if (await DB.get(s.id)) { kept++; continue; }          // never overwrites a session already here
+      if (s.status === "recording") s.status = "paused";
+      await DB.put(s); added++;
+    }
+    notify(); return { added, kept };
+  },
+  async remove({ id }) { await DB.remove(id); const { activeId } = await local.get("activeId"); if (activeId === id) await chrome.storage.local.remove("activeId"); await badge(); notify(); return true; },
+  async removeAll() { await DB.clear(); await chrome.storage.local.remove(["activeId", "pending", "transfer"]); await badge(); notify(); return true; },
+  // The researcher asks to transfer an approved session: the Lab is opened, and may collect this one record, once,
+  // within ten minutes. Any other page, a second request, or a later one gets nothing.
+  async prepareTransfer({ id, splUrl }) {
+    const s = await DB.get(id);
+    if (!s.reviewed) throw new Error("Review the session and approve it for transfer first.");
+    const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await local.set({ transfer: { id, nonce, expires: Date.now() + TRANSFER_MINUTES * 60000 } });
+    const base = splUrl && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(splUrl) ? splUrl : SPL_URL;
+    const url = base + "?companion=" + encodeURIComponent(chrome.runtime.id) + "#companion-" + nonce;
+    await chrome.tabs.create({ url });
+    return { url };
+  }
+};
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (sender.id !== chrome.runtime.id || !msg || !handlers[msg.type]) return false;
+  handlers[msg.type](msg).then((v) => reply({ ok: true, value: v }), (e) => reply({ ok: false, error: String(e && e.message || e) }));
+  return true;
+});
+
+/* ---------- Scholarly Prompt Lab collects an approved transfer ---------- */
+chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
+  (async () => {
+    let origin = ""; try { origin = new URL(sender.url || sender.origin || "").origin; } catch (e) { /* no origin */ }
+    if (!ALLOWED.some((r) => r.test(origin))) return { ok: false, error: "not allowed" };
+    const { transfer } = await local.get("transfer");
+    if (msg && msg.type === "spl-companion-hello") return { ok: true, companion: VERSION, formats: [R.TRANSFER_FORMAT + "/" + R.TRANSFER_VERSION], pending: !!(transfer && transfer.expires > Date.now()) };
+    if (!transfer || !msg || typeof msg.nonce !== "string" || msg.nonce !== transfer.nonce || transfer.expires < Date.now()) return { ok: false, error: "No transfer is waiting. Choose Transfer to Scholarly Prompt Lab in the Companion." };
+    const s = await DB.get(transfer.id);
+    if (!s || !s.reviewed) return { ok: false, error: "The session is no longer approved for transfer." };
+    if (msg.type === "spl-companion-pull") return { ok: true, file: R.transferFile(s, { companionVersion: VERSION }) };
+    if (msg.type === "spl-companion-ack") {
+      await chrome.storage.local.remove("transfer");
+      s.transfers.push({ at: now(), to: origin, result: String(msg.result || "").slice(0, 200) });
+      s.events.push({ type: "transferred", at: now(), detail: "to " + origin + ": " + String(msg.result || "").slice(0, 200) });
+      await save(s);
+      return { ok: true };
+    }
+    return { ok: false, error: "unknown request" };
+  })().then(reply, (e) => reply({ ok: false, error: String(e && e.message || e) }));
+  return true;
+});

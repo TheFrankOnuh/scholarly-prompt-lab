@@ -657,6 +657,8 @@
   function parseFile(t) {
     const p = T.parseJsonFile(t);
     if (p.ok && window.LAB_TEACHING_LEGACY) { const u = window.LAB_TEACHING_LEGACY.upgradeFile(p.value); if (u.upgraded) p.value = u.file; }
+    // a record from the SPL Research Companion is read as the Research Session Record it carries
+    if (p.ok && P && P.unwrapCompanion) { const cw = P.unwrapCompanion(p.value); if (cw && cw.error) return { ok: false, reason: "companion", message: cw.error }; if (cw) p.value = cw.record; }
     return p;
   }
   VIEWS.designer = function () {
