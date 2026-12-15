@@ -308,6 +308,8 @@
     });
     document.addEventListener("click", function (e) {
       // a button the project list has just redrawn is no longer in the page; that click came from inside the panel
+      // (a download the Lab starts is a click on a link it adds for a moment: that is not a click elsewhere)
+      if (e.target.closest && e.target.closest("a[download]")) return;
       if (pm.open && e.target.isConnected && !pm.contains(e.target) && !e.target.closest("dialog") && window.matchMedia("(min-width: 960px)").matches) pm.open = false;
     });
   }

@@ -130,9 +130,9 @@
     }
     lastFocus = document.activeElement;
     try {
-      saved = { draft: localStorage.getItem("spl.draft.v1") };
+      saved = { draft: window.LAB_STORE.getItem("spl.draft.v1") };
       // kept on the device, so a refresh or a closed tab in the middle of the demo cannot lose the researcher's design
-      localStorage.setItem("spl.tourBackup", JSON.stringify(saved));
+      window.LAB_STORE.setItem("spl.tourBackup", JSON.stringify(saved));
     } catch (e) { saved = { draft: null }; }
     steps.forEach(function (s) { s.done = false; });
     document.body.classList.add("tour-on");
@@ -148,14 +148,15 @@
     document.body.classList.remove("tour-on");
     // put the researcher's own design back, and clear the demo answer without saving it to the log
     try {
-      if (saved && saved.draft !== null) localStorage.setItem("spl.draft.v1", saved.draft);
-      else localStorage.removeItem("spl.draft.v1");
-      localStorage.removeItem("spl.tourBackup");
-      localStorage.removeItem("spl.logform.v1");
+      var DB = window.LAB_STORE;
+      if (saved && saved.draft !== null) DB.setItem("spl.draft.v1", saved.draft);
+      else DB.removeItem("spl.draft.v1");
+      DB.removeItem("spl.tourBackup");
+      DB.removeItem("spl.logform.v1");
       sessionStorage.setItem("spl.tourDone", "1");
     } catch (e) { /* ignore */ }
-    location.hash = "#build";
-    location.reload();
+    if (window.LAB_STORE && window.LAB_STORE.reload) window.LAB_STORE.reload("#build");
+    else { location.hash = "#build"; location.reload(); }
   }
 
   startBtn.addEventListener("click", start);

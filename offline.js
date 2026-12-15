@@ -19,11 +19,13 @@
     else say("Not yet fully saved for offline use: " + d.missing.length + " of " + d.files + " files are missing. Stay online and reload the page to finish.");
   });
   navigator.serviceWorker.addEventListener("controllerchange", askStatus);
-  window.addEventListener("load", function () {
+  function register() {
     navigator.serviceWorker.register("sw.js").then(askStatus).catch(function () {
       say("Offline use could not be set up in this browser. The Lab still works while you are online.");
     });
-  });
+  }
+  // this file loads once the Lab's storage is ready, which can be after the page has finished loading
+  if (document.readyState === "complete") register(); else window.addEventListener("load", register);
 
   var deferred = null;
   var help = document.getElementById("installHelp");

@@ -167,12 +167,33 @@
       exportProject: exportProject, importProject: importProject, current: function () { return ensure().current; } };
   }
 
-  root.LAB_PROJECTS = { make: make, KEYS: KEYS, FORMAT: FORMAT, cleanName: cleanName };
+  // A whole-browser copy of research storage (storage.js) holds the open project in the ordinary keys and the others
+  // parked. This turns it back into separate projects, so that it can be restored beside the projects already here.
+  function projectsFromRaw(data) {
+    var out = [];
+    if (!data || typeof data !== "object") return out;
+    var ix = null;
+    try { ix = JSON.parse(data[INDEX] || "null"); } catch (e) { ix = null; }
+    var names = {}; (ix && Array.isArray(ix.list) ? ix.list : []).forEach(function (p) { if (p && p.id) names[p.id] = p.name; });
+    var open = {}; KEYS.forEach(function (k) { if (typeof data[k] === "string") open[k] = data[k]; });
+    if (Object.keys(open).length) out.push({ id: ix && ix.current || "", name: (ix && names[ix.current]) || "Restored project", data: open });
+    Object.keys(data).forEach(function (k) {
+      if (k.indexOf(PREFIX) !== 0) return;
+      var id = k.slice(PREFIX.length), d = {};
+      try { var o = JSON.parse(data[k]); Object.keys(o || {}).forEach(function (kk) { if (KEYS.indexOf(kk) !== -1 && typeof o[kk] === "string") d[kk] = o[kk]; }); } catch (e) { return; }
+      out.push({ id: id, name: names[id] || "Restored project", data: d });
+    });
+    return out;
+  }
+  var BUNDLE = "scholarly-prompt-lab-project-bundle";
+
+  root.LAB_PROJECTS = { make: make, KEYS: KEYS, FORMAT: FORMAT, BUNDLE: BUNDLE, cleanName: cleanName, projectsFromRaw: projectsFromRaw };
 
   /* ---------- the page ---------- */
   if (typeof document === "undefined" || !document.getElementById("projSelect")) return;
   var P;
-  try { P = make(window.localStorage); P.ensure(); } catch (e) { return; }
+  var DB = window.LAB_STORE;
+  try { P = make(DB); P.ensure(); } catch (e) { return; }
   var A = window.LAB_APP || {};
   var $ = function (id) { return document.getElementById(id); };
   var FULL = "This browser's storage is too full to do that. Back up a project to a file, delete it here, then try again.";
@@ -185,10 +206,10 @@
     return n;
   }
   function count(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
-  function demoRunning() { try { return !!localStorage.getItem("spl.tourBackup"); } catch (e) { return false; } }
+  function demoRunning() { try { return !!DB.getItem("spl.tourBackup"); } catch (e) { return false; } }
   // typed work is saved a moment after typing stops, so it is saved now before a project is parked
   function saveNow() { if (A.flush) { try { A.flush(); } catch (e) { /* ignore */ } } }
-  function reload() { location.hash = "#build"; location.reload(); }
+  function reload() { if (DB.reload) DB.reload("#build"); else { location.hash = "#build"; location.reload(); } }
   function failed(r) { say(r.reason === "full" ? FULL : r.reason === "last" ? "A project cannot be deleted while it is the only one." : "That did not work. Nothing was changed."); }
 
   // research conversations live in IndexedDB, keyed by project: they follow their project when it is copied, backed up or deleted
@@ -286,6 +307,71 @@
     var s = P.switchTo(r.id);
     if (s.ok) reload(); else { failed(s); render(); }
   });
+  // every project in one file, each in the ordinary project-file format, with its research conversations
+  function backupAll() {
+    saveNow();
+    var items = P.list();
+    var one = function (p) {
+      var conv = C() ? C().exportProject(p.id).then(function (d) { return { d: d, ok: true }; }, function () { return { d: null, ok: false }; }) : Promise.resolve({ d: null, ok: true });
+      return conv.then(function (r) { return { file: P.exportProject(p.id, A.VERSION, r.d), ok: r.ok }; });
+    };
+    return Promise.all(items.map(one)).then(function (rs) {
+      var bundle = { format: BUNDLE, formatVersion: 1, labVersion: A.VERSION || "", exported: new Date().toISOString(), projects: rs.map(function (r) { return r.file; }) };
+      if (A.download) A.download("scholarly-prompt-lab-all-projects-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(bundle, null, 2), "application/json");
+      var missed = rs.filter(function (r) { return !r.ok; }).length;
+      say("Backup file saved with " + count(items.length, "project") + (missed ? ". The research conversations of " + count(missed, "project") + " could not be read and are NOT in it." : ", with their research conversations."));
+    });
+  }
+  root.LAB_PROJECTS.backupAll = backupAll;
+  $("projBackupAll").addEventListener("click", function () { backupAll(); });
+
+  function storageLine() {
+    var st = DB.status ? DB.status() : { mode: "localstorage" };
+    var mb = function (n) { return (n * 2 / 1048576).toFixed(n * 2 < 1048576 ? 2 : 1) + " MB"; };
+    var used = DB.usage ? DB.usage() : 0;
+    var text = st.mode === "indexeddb"
+      ? "Your projects are kept in this browser's database (IndexedDB), about " + mb(used) + " in all. Research conversations are kept in the same way. Nothing is sent anywhere."
+      : st.mode === "localstorage"
+        ? "Your projects are kept in this browser's local storage, which most browsers limit to about 5 MB for this site, shared by every project" + (st.fallbackReason === "no-indexeddb" ? " (this browser, or this private window, does not offer IndexedDB)" : st.fallbackReason ? " (the browser's database could not be used: " + st.fallbackReason + ")" : "") + ". About " + mb(used) + " is in use. Back up your projects regularly."
+        : "This browser does not let the Lab keep anything. Work is lost when the page closes: back up each project to a file.";
+    if (st.migration && st.migration.status === "migrated") text += " Your existing projects (" + count(st.migration.keys, "record") + ") were moved here from the older storage and checked against the originals.";
+    $("projStorage").textContent = text;
+    var orig = DB.originals ? Object.keys(DB.originals()).length : 0;
+    $("projStorageOld").hidden = !orig;
+  }
+  $("projFreeOld").addEventListener("click", function () {
+    var orig = DB.originals();
+    var n = Object.keys(orig).length;
+    if (!n) { storageLine(); return; }
+    if (!confirm("Save a backup file of the " + count(n, "original record") + " in the older storage, then remove them from it? Your projects themselves are not affected: they are kept in the browser's database.")) return;
+    var raw = { format: window.LAB_STORAGE.FORMAT, formatVersion: 1, labVersion: A.VERSION || "", storage: "localstorage-originals", exported: new Date().toISOString(), fingerprint: window.LAB_STORAGE.fingerprint(orig), data: orig };
+    if (A.download) A.download("scholarly-prompt-lab-original-storage-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(raw, null, 2), "application/json");
+    var r = DB.freeOriginals();
+    say(r.ok ? "Backup file saved, and " + count(r.removed, "original record") + " removed from the older storage." : "Nothing was removed.");
+    storageLine();
+  });
+  $("projManage").addEventListener("toggle", function () { if ($("projManage").open) storageLine(); });
+
+  function restoreOne(o) {
+    var r = P.importProject(o);
+    if (!r.ok) return Promise.resolve({ ok: false, reason: r.reason });
+    if (o.conversations && C()) return C().importProject(r.id, o.conversations).then(function (n) { return { ok: true, convs: n }; }, function () { return { ok: true, convFailed: true }; });
+    return Promise.resolve({ ok: true, convFailed: !!o.conversations });
+  }
+  function restoreMany(files) {
+    var done = [], i = 0;
+    var next = function () {
+      if (i >= files.length) return Promise.resolve(done);
+      return restoreOne(files[i++]).then(function (r) { done.push(r); return next(); });
+    };
+    return next().then(function (rs) {
+      var ok = rs.filter(function (r) { return r.ok; }).length, full = rs.some(function (r) { return r.reason === "full"; });
+      var convFailed = rs.filter(function (r) { return r.convFailed; }).length;
+      say(ok ? "Restored " + count(ok, "project") + (ok < rs.length ? " of " + rs.length + (full ? " (storage is full)" : " (the others could not be read)") : "") + "." + (convFailed ? " The research conversations of " + count(convFailed, "project") + " could not be stored in this browser." : "") + " Choose Open to work on one."
+        : full ? FULL : "No project in that file could be restored. Nothing was changed.");
+      render();
+    });
+  }
   $("projRestore").addEventListener("click", function () { $("projFile").click(); });
   $("projFile").addEventListener("change", function () {
     var f = $("projFile").files[0];
@@ -295,6 +381,13 @@
     reader.onload = function () {
       var o = null;
       try { o = JSON.parse(String(reader.result)); } catch (e) { /* handled below */ }
+      if (o && o.format === BUNDLE && Array.isArray(o.projects)) { restoreMany(o.projects); $("projFile").value = ""; return; }
+      if (o && window.LAB_STORAGE && o.format === window.LAB_STORAGE.FORMAT) {
+        var rb = window.LAB_STORAGE.readBackup(o);
+        if (!rb.ok) { say(rb.reason === "damaged" ? "That backup file has been changed or damaged since it was saved. Nothing was restored." : "That file is not a Scholarly Prompt Lab backup."); $("projFile").value = ""; return; }
+        restoreMany(projectsFromRaw(rb.data).map(function (p) { return { format: FORMAT, formatVersion: 1, name: p.name, data: p.data }; }));
+        $("projFile").value = ""; return;
+      }
       var r = P.importProject(o);
       if (r.ok && o.conversations && C()) {
         C().importProject(r.id, o.conversations).then(function (n) { say("Project restored with " + n + " research conversation" + (n === 1 ? "" : "s") + ". Choose Open to work on it."); render(); },

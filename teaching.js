@@ -935,7 +935,7 @@
     });
   }
   function projectCopyChooser(anchor, a) {
-    const P2 = window.LAB_PROJECTS.make(window.localStorage);
+    const P2 = window.LAB_PROJECTS.make(window.LAB_STORE || window.localStorage);
     const list = P2.list();
     const id = uid("pc");
     const sel = h("select", { id: id }, list.map((p) => h("option", { value: p.id, text: p.name + (p.current ? " (open now)" : "") })));

@@ -30,10 +30,14 @@
       write("spl.ui.lang", menu.value);
       // a link's ?lang would override the choice, so drop it; otherwise reload in place (a #section alone would not reload)
       var u = new URL(location.href);
-      if (u.searchParams.has("lang") || u.searchParams.has("draft")) {
-        u.searchParams.delete("lang"); u.searchParams.delete("draft");
-        location.replace(u.pathname + u.search + u.hash);
-      } else location.reload();
+      var go = function () {
+        if (u.searchParams.has("lang") || u.searchParams.has("draft")) {
+          u.searchParams.delete("lang"); u.searchParams.delete("draft");
+          location.replace(u.pathname + u.search + u.hash);
+        } else location.reload();
+      };
+      // research work is written to the browser's database first, so the reload cannot cut it off
+      if (window.LAB_STORE && window.LAB_STORE.flush) window.LAB_STORE.flush().then(go, go); else go();
     });
   }
   if (!allowed || lang === "en") return;

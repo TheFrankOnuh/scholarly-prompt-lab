@@ -60,9 +60,14 @@
                 <tbody id="projList"></tbody>
               </table>
             </div>
-            <p class="proj-restore"><button type="button" class="ghost" id="projRestore">Restore a project from a backup file</button>
+            <p class="proj-restore"><button type="button" class="ghost" id="projBackupAll">Back up all projects</button>
+              <button type="button" class="ghost" id="projRestore">Restore from a backup file</button>
               <input type="file" id="projFile" accept=".json,application/json" hidden></p>
-            <p class="hint">Each project keeps its own questions, theories, sources, prompt, log and report. Projects are kept in this browser. A backup file holds one whole project, so you can keep it safe, move it to another computer or send it to a collaborator. Theories and disciplines you have added are shared by all your projects.</p>
+            <p class="hint">Each project keeps its own questions, theories, sources, prompt, log and report. Projects are kept in this browser. A backup file holds one whole project, or all of them, so you can keep it safe, move it to another computer or send it to a collaborator. Restoring adds the projects in the file beside the ones you have; it never replaces them. Theories and disciplines you have added are shared by all your projects.</p>
+            <h3 class="proj-storage-h">Storage in this browser</h3>
+            <p class="hint" id="projStorage" role="status">Checking…</p>
+            <p id="projStorageOld" hidden><button type="button" class="ghost small" id="projFreeOld">Free the old storage</button>
+              <span class="hint">Your projects were copied from this browser's older, smaller storage, and the copy was checked. The originals are still kept there as a safeguard. Freeing them first saves a backup file of them.</span></p>
           </div>
         </details>
       </section>
@@ -77,7 +82,7 @@
   </header>
 
   <main class="wrap" id="main" tabindex="-1">
-    <p class="notice warn" id="storageWarn" role="alert" hidden>This browser's storage is full, so recent work may not be saved. Back up a project to a file under Manage projects, then delete a project you have finished or remove very large source texts.</p>
+    <div class="notice warn" id="storageWarn" role="alert" hidden><p id="storageWarnText">Your latest changes could not be saved in this browser.</p><p class="storage-warn-actions"><button type="button" class="ghost small" id="storageRetry">Try again</button> <button type="button" class="ghost small" id="storageManage">Manage projects and storage</button></p></div>
 
     <!-- BUILD -->
     <section id="panel-build" role="tabpanel" aria-labelledby="tab-build">
@@ -689,14 +694,15 @@
   <script src="data.js?v=1.11.0"></script>
   <script src="checks.js?v=1.11.0"></script>
   <script src="protocol.js?v=1.11.0"></script>
-  <script src="app.js?v=1.11.0"></script>
-  <script src="ui.js?v=1.11.0"></script>
-  <script src="report.js?v=1.11.0"></script>
-  <script src="tour.js?v=1.11.0"></script>
-  <script src="projects.js?v=1.11.0"></script>
-  <script src="conversations.js?v=1.11.0"></script>
-  <script src="teaching-mode.js?v=1.11.0"></script>
-  <script src="offline.js?v=1.11.0"></script>
-  <script src="counter.js?v=1.11.0"></script>
+  <script src="storage.js?v=1.11.0"></script>
+  <script src="app.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="ui.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="report.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="tour.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="projects.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="conversations.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="teaching-mode.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="offline.js?v=1.11.0" type="spl-after-storage"></script>
+  <script src="counter.js?v=1.11.0" type="spl-after-storage"></script>
 </body>
 </html>

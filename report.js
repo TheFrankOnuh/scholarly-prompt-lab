@@ -214,12 +214,12 @@
 
   function settings() {
     var s = {};
-    try { s = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { s = {}; }
+    try { s = JSON.parse(window.LAB_STORE.getItem(KEY) || "{}") || {}; } catch (e) { s = {}; }
     return s;
   }
   function saveSettings() {
     var s = { title: $("rpTitle").value, author: $("rpAuthor").value, roles: chosenRoles(), rolesVersion: 2, use: $("rpUse").value, sources: $("rpSources").checked, outputs: chosenOutputs(), seen: A.getLog().map(function (e) { return e.id; }), na: chosenNa() };
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+    try { window.LAB_STORE.setItem(KEY, JSON.stringify(s)); } catch (e) { /* the storage warning says so */ }
     return s;
   }
 
@@ -409,7 +409,7 @@
     var shas = {}; entries.forEach(function (e) { if (e.design && e.design.sourceSha256) shas[e.design.sourceSha256] = (shas[e.design.sourceSha256] || 0) + 1; });
     var shaKeys = Object.keys(shas);
     if (shaKeys.length) out.push(p("The source text analysed is identified by its SHA-256 fingerprint, recorded when each output was logged: " + shaKeys.map(function (k) { return "<code>" + k + "</code> (" + plural(shas[k], "output") + ")"; }).join("; ") + "." + (shaKeys.length > 1 ? " More than one fingerprint means the source text changed between runs." : "")));
-    var designedNow = document.getElementById("prompt").textContent;
+    var designedNow = A.promptText ? A.promptText() : document.getElementById("prompt").textContent;
     if (prompts.length && !prompts.some(function (pr) { return pr.text === designedNow; })) out.push(p("The documented runs used prompts that differ from the research design as it now stands. Appendix A reproduces each prompt exactly as recorded, so the elements of the design that each run used can be examined."));
     out.push(p("Appendix E assesses the study against the seven CONTEXT dimensions: " + ["Documented", "Specified", "Not addressed", "Not applicable"].filter(function (k) { return ctxCount[k]; }).map(function (k) { return ctxCount[k] + " " + k.toLowerCase(); }).join(", ") + "."));
 
@@ -506,7 +506,7 @@
       out.push(table(["Field", "Value"], meta));
       out.push("<pre>" + esc(stripSources(pr.text, st.sources)) + "</pre>");
     });
-    var designed = document.getElementById("prompt").textContent;
+    var designed = A.promptText ? A.promptText() : document.getElementById("prompt").textContent;
     if (!prompts.some(function (pr) { return pr.text === designed; }))
       out.push("<h3>" + (prompts.length ? "Prompt as currently designed" : "Prompt as designed") + "</h3>" + p(prompts.length ? "The current research design produces this prompt, which differs from the prompts recorded with the documented runs above. It is not linked to any documented run." : "No run is documented. This is the prompt the research design produces.") + "<pre>" + esc(stripSources(designed, st.sources)) + "</pre>");
 

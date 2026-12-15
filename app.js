@@ -22,17 +22,33 @@
   function rememberCopied(condition, text) { copiedPrompts[condition] = { text, at: new Date().toISOString() }; }
 
   /* ---------- storage (never required for the page to work) ---------- */
+  // Research projects live in IndexedDB through LAB_STORE (storage.js), which falls back to localStorage where it must.
+  const DB = window.LAB_STORE;
   const store = {
-    get(k, fallback) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } },
+    get(k, fallback) { try { const v = DB.getItem(k); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } },
     set(k, v) {
-      try { localStorage.setItem(k, JSON.stringify(v)); return true; }
-      catch (e) { storageFull(); return false; }
-    }
+      try { DB.setItem(k, JSON.stringify(v)); return true; }
+      catch (e) { storageFull(e); return false; }
+    },
+    remove(k) { try { DB.removeItem(k); } catch (e) { /* ignore */ } }
   };
+  // The warning appears the moment a change cannot be saved, and goes as soon as a later save succeeds.
   function storageFull() {
     const w = document.getElementById("storageWarn");
-    if (w) w.hidden = false;
+    if (!w) return;
+    const st = DB.status ? DB.status() : {};
+    $("storageWarnText").textContent = st.mode === "indexeddb"
+      ? "Your latest changes could not be saved in this browser. Keep this page open, back up the project to a file under Manage projects, then choose Try again."
+      : "This browser's storage is full, so your latest changes were not saved. Back up the project to a file under Manage projects, then delete a project you have finished or remove very large source texts, and choose Try again.";
+    w.hidden = false;
   }
+  function storageOk() { const w = document.getElementById("storageWarn"); if (w && !w.hidden) w.hidden = true; }
+  if (DB.onFailed) { DB.onFailed(storageFull); DB.onSaved(storageOk); }
+  $("storageRetry").addEventListener("click", () => {
+    flush();
+    (DB.flush ? DB.flush() : Promise.resolve()).then(() => { if (!(DB.hasFailures && DB.hasFailures())) storageOk(); else storageFull(); }, storageFull);
+  });
+  $("storageManage").addEventListener("click", () => { const d = $("projManage"); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); const b = $("projBackupAll"); if (b) b.focus(); } });
 
   /* ---------- helpers ---------- */
   function el(tag, attrs, children) {
@@ -1048,8 +1064,25 @@
 
   /* ---------- render: build ---------- */
   // The prompt is shown with its section labels picked out, so a long prompt can be scanned. Copying still gives plain text.
+  // A prompt can carry a whole archive of source text. Showing all of it would make the browser lay out megabytes of text
+  // on every change, so a very long prompt is shown with its middle left out. Copy, Download and the methods report
+  // always use the full prompt, kept in node.fullText.
+  const PREVIEW_MAX = 60000;
   function renderPrompt(node, text) {
+    node.fullText = text;
     node.replaceChildren();
+    if (text.length > PREVIEW_MAX) {
+      const head = text.slice(0, PREVIEW_MAX * 0.7), tail = text.slice(-PREVIEW_MAX * 0.3);
+      const left = text.length - head.length - tail.length;
+      renderLines(node, head);
+      node.append(el("span", { class: "prompt-gap", text: "\n\n[… " + left.toLocaleString("en") + " characters are not shown here, to keep the page responsive. Copy and Download include the whole prompt. …]\n\n" }));
+      renderLines(node, tail);
+      return;
+    }
+    renderLines(node, text);
+  }
+  const promptText = () => { const n = $("prompt"); return typeof n.fullText === "string" ? n.fullText : n.textContent; };
+  function renderLines(node, text) {
     text.split("\n").forEach((line, i) => {
       if (i) node.append("\n");
       const m = /^([A-Z][A-Z ,]{2,40}:)(.*)$/.exec(line);
@@ -1263,9 +1296,9 @@
     const ok1 = store.set(KEY_SRC, sources), ok2 = store.set(KEY_LOG, log);
     return ok1 && ok2;
   }
-  window.addEventListener("storage", (ev) => {
+  DB.onChange((ev) => {
     // another tab saved entries: pick them up instead of overwriting them later
-    if (ev.key === KEY_LOG || ev.key === KEY_SRC) { sources = store.get(KEY_SRC, {}) || {}; log = loadLog(); renderLog(); }
+    if (ev.remote && (ev.key === KEY_LOG || ev.key === KEY_SRC)) { sources = store.get(KEY_SRC, {}) || {}; log = loadLog(); renderLog(); }
   });
 
   function condName(id) { const c = CONDITIONS.find((x) => x.id === id); return c ? c.n + ". " + c.name : "Build tab prompt"; }
@@ -1592,7 +1625,7 @@
     if (!saved) { flash("logStatus", "This browser's storage is full, so the entry is NOT safely saved. Export JSON now, then delete old entries."); return; }
     const changed = snap && snap.text !== builtNow;
     $("lgOutput").value = ""; $("lgNotes").value = ""; $("lgSyco").checked = false; $("lgUse").value = ""; $("lgUseNote").value = "";
-    try { localStorage.removeItem(KEY_LOGFORM); } catch (e) { /* ignore */ }
+    store.remove(KEY_LOGFORM);
     resetEvaluation();
     $("lgRun").value = (parseInt($("lgRun").value, 10) || 1) + 1;
     flash("logStatus", snap ? (changed ? "Saved with the prompt you copied. Note: your design has changed since you copied it, and the copied version is the one recorded." : "Saved with the prompt you copied, the automatic checks, the errors list and the status of every score.")
@@ -1910,7 +1943,7 @@
     $("example").value = ""; writeState(Object.assign({}, BLANK)); renderBuild();
   });
   $("copyPrompt").addEventListener("click", () => {
-    const text = $("prompt").textContent;
+    const text = promptText();
     rememberCopied("custom", text); copy(text, "buildStatus");
     const s = readState();
     if (s.planConv && window.LAB_CONV && window.LAB_CONV.registerSession) {
@@ -1935,7 +1968,7 @@
     $("lgOutput").focus({ preventScroll: true });
   });
   $("goStudy").addEventListener("click", () => { showTab("tab-study"); window.scrollTo({ top: 0, behavior: "smooth" }); });
-  $("dlPrompt").addEventListener("click", () => download(slug(readState().question) + "-prompt.txt", $("prompt").textContent));
+  $("dlPrompt").addEventListener("click", () => download(slug(readState().question) + "-prompt.txt", promptText()));
   $("dlDesign").addEventListener("click", () => { const s = readState(); download(slug(s.question) + "-design.md", designRecord(s), "text/markdown;charset=utf-8"); });
   $("dlStudy").addEventListener("click", () => { const s = readState(); download(slug(s.question) + "-study-protocol.md", studyProtocol(s), "text/markdown;charset=utf-8"); });
 
@@ -1965,12 +1998,12 @@
   /* ---------- init ---------- */
   try {
     // a demo that was interrupted (refresh, closed tab) left the sample in place: put the researcher's own design back
-    const b = localStorage.getItem("spl.tourBackup");
+    const b = DB.getItem("spl.tourBackup");
     if (b !== null) {
       const o = JSON.parse(b);
-      if (o && typeof o.draft === "string") localStorage.setItem(KEY_DRAFT, o.draft); else localStorage.removeItem(KEY_DRAFT);
-      localStorage.removeItem("spl.tourBackup");
-      localStorage.removeItem(KEY_LOGFORM);
+      if (o && typeof o.draft === "string") DB.setItem(KEY_DRAFT, o.draft); else DB.removeItem(KEY_DRAFT);
+      DB.removeItem("spl.tourBackup");
+      DB.removeItem(KEY_LOGFORM);
     }
   } catch (e) { /* ignore */ }
   const draft = store.get(KEY_DRAFT, null);
@@ -1992,7 +2025,7 @@
   function saveLogForm() {
     const o = { lgCondition: $("lgCondition").value };
     LOGFORM_FIELDS.forEach((k) => (o[k] = $(k).value));
-    if (LOGFORM_FIELDS.some((k) => o[k].trim())) store.set(KEY_LOGFORM, o); else { try { localStorage.removeItem(KEY_LOGFORM); } catch (e) { /* ignore */ } }
+    if (LOGFORM_FIELDS.some((k) => o[k].trim())) store.set(KEY_LOGFORM, o); else store.remove(KEY_LOGFORM);
   }
   $("logForm").addEventListener("input", () => {
     clearTimeout(lfTimer);
@@ -2029,6 +2062,6 @@
   }
   const evalPrompt = (prompt, output) => CK.evaluatorPrompt({ prompt, source: readState().sourceText.trim(), output, criteria: L.criteria });
   const parseEval = (text) => CK.parseEvaluatorReply(text, L.criteria);
-  window.LAB_APP = { VERSION, RELEASE, sha256, flush, BLANK, L, CONDITIONS, readState, getLog: () => log, fullPrompt, coverage, harvard, theoryLines, condName, techniqueOf, conventionFor, download, copy, flash, today, countsScore, checkOutput, evalPrompt, parseEval };
+  window.LAB_APP = { VERSION, RELEASE, sha256, flush, promptText, BLANK, L, CONDITIONS, readState, getLog: () => log, fullPrompt, coverage, harvard, theoryLines, condName, techniqueOf, conventionFor, download, copy, flash, today, countsScore, checkOutput, evalPrompt, parseEval };
   { const lv = document.getElementById("labVersion"); if (lv) lv.textContent = "Version " + VERSION + "."; }
 })();
