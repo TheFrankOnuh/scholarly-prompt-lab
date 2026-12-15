@@ -8,6 +8,36 @@ This page lists every version of the Scholarly Prompt Lab, newest first.
 
 To cite the Lab, use the DOI that always opens the latest version: [10.5281/zenodo.24521711](https://doi.org/10.5281/zenodo.24521711).
 
+## 1.12.0, December 2026: consolidation (prepared for review, not yet released)
+
+**Storage**
+- Research projects are kept in the browser's database (IndexedDB) instead of localStorage, whose allowance of about 5 MB was shared by every project and by every site at the same address. Existing projects are copied, checked record by record, and only then switched. The originals are kept until you choose **Free the old storage**, which first saves a backup file of them. An interrupted or unverifiable move falls back to localStorage and runs again next time. See [docs/storage.md](docs/storage.md).
+- The storage warning now appears as soon as a change cannot be saved, says so plainly, offers **Try again**, and disappears once a save succeeds. Before this version it stayed on screen for the rest of the visit, and further edits were silently not saved. Leaving or reloading the page while a change is being written asks first.
+- **Back up all projects** in one file. **Restore** reads a single project, an all-projects file or a file of original records, and adds the projects beside those already there.
+- A very long prompt is previewed with its middle left out; Copy, Download and the Methods Report use the whole prompt. In 1.11.0 a source text of about 1.4 MB on one line froze the page for more than 30 seconds.
+
+**Research Mode navigation**
+- **Research Design · Research Interaction · Sensitivity Study · Claim History · Methods Report**, then **Methodology** and **Library**. These were Build, Log & evaluate, Sensitivity study, Methods report and CONTEXT framework. Links of earlier versions (#build, #log and so on) still work.
+- **Claim History across the project**: every claim in every conversation, with its recorded developments in order; filters, CSV export, claims compared by label across conversations, and Open in context. Claims are still stored with their conversations.
+- **Methodology** states the status of each of the Lab's frameworks. CONTEXT and the four roles of AI are frameworks proposed in the Lab and not empirically validated. The library's theories are established scholarship. Examples and specimens are constructed illustrations. It also offers **Cite this version**.
+- **Library**: adding your own theories and disciplines moved here from Research Design, which links to it. The theory library now starts folded.
+
+**Teaching Mode navigation**
+- Instructor: **Overview · Activities · Student Work · Claim Analysis · Independent Claim Defence · Assessment and Feedback**, then **Reports**, **Resources** and **Data and backup**. Students see their own tasks in order: My activities, My baseline, My research interaction, My claims, Claim defence, Feedback, Data and backup. Links of earlier versions still work.
+- **Reports** is one reporting centre that lists every teaching report by audience; each is still exported on its own.
+- "Perspective" is now **View as**, and says that it is not a login or access control.
+
+**Institutional identity**
+- The fictional demonstration is the **Teaching Demonstration**, with neutral identifiers, course and dates, and a facilitator guide. Its content is unchanged. A demonstration saved by 1.11.0 is renamed in place, keeping changes made in it. Files made from it still import.
+- Event- and institution-specific names were removed from the software, documentation, metadata, screenshots and tests, and a check in CI keeps them out. This version history is left as it was written.
+
+**Scholarly records**
+- `.zenodo.json` now gives the Research Session Protocol's version as 0.2 (it said 0.1). It also mentions Teaching Mode and says that the frameworks are proposed. Both changes reach Zenodo only with the next archived release.
+- The CONTEXT framework document marks its Aba Women's War example as a constructed illustration, not a recorded result.
+- A release reconciliation plan for GitHub and Zenodo: [docs/consolidation/RELEASE-RECONCILIATION.md](docs/consolidation/RELEASE-RECONCILIATION.md).
+
+**Tests**: new unit tests for storage and the renaming; new browser checks for storage, Research Mode navigation and Research Mode accessibility (axe-core: no violations).
+
 ## 1.11.0, December 2026: Teaching Mode
 
 - **Teaching Mode**, an educational extension opened from a new **Research Mode | Teaching Mode** switch in the project bar. Research Mode stays the default, and its workflows, criteria, records, exports and reports are unchanged. Switching saves typed research work first and only hides the research sections.

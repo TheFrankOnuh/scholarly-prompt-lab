@@ -402,7 +402,8 @@ window.LAB_LOCALES = {
       "CONTEXT is a framework proposed in Scholarly Prompt Lab. It brings together established scholarly concerns, such as situated knowledge, transparency and source criticism, into a checklist for designing and documenting prompts. It has not been empirically validated as an instrument.": "CONTEXT est un cadre proposé dans Scholarly Prompt Lab. Il rassemble des préoccupations savantes établies, comme le savoir situé, la transparence et la critique des sources, en une liste de contrôle pour concevoir et documenter des prompts. Il n'a pas été validé empiriquement en tant qu'instrument.",
       "A framing proposed in Scholarly Prompt Lab to help researchers state how AI figures in a study. It is not taken from a single published source and has not been empirically validated.": "Un cadrage proposé dans Scholarly Prompt Lab pour aider les chercheurs à préciser la place de l'IA dans une étude. Il n'est pas tiré d'une source publiée unique et n'a pas été validé empiriquement.",
       "What the Lab proposes, and what it draws on": "Ce que le Lab propose, et ce sur quoi il s'appuie",
-      "Not in the library?": "Absente de la bibliothèque ?"
+      "Not in the library?": "Absente de la bibliothèque ?",
+      "Cite this version": "Citer cette version"
     }
   },
   "es": {
@@ -804,7 +805,8 @@ window.LAB_LOCALES = {
       "CONTEXT is a framework proposed in Scholarly Prompt Lab. It brings together established scholarly concerns, such as situated knowledge, transparency and source criticism, into a checklist for designing and documenting prompts. It has not been empirically validated as an instrument.": "CONTEXT es un marco propuesto en Scholarly Prompt Lab. Reúne preocupaciones académicas establecidas, como el conocimiento situado, la transparencia y la crítica de fuentes, en una lista de verificación para diseñar y documentar prompts. No ha sido validado empíricamente como instrumento.",
       "A framing proposed in Scholarly Prompt Lab to help researchers state how AI figures in a study. It is not taken from a single published source and has not been empirically validated.": "Un encuadre propuesto en Scholarly Prompt Lab para ayudar a los investigadores a indicar qué papel tiene la IA en un estudio. No procede de una única fuente publicada y no ha sido validado empíricamente.",
       "What the Lab proposes, and what it draws on": "Lo que el Lab propone y aquello en lo que se basa",
-      "Not in the library?": "¿No está en la biblioteca?"
+      "Not in the library?": "¿No está en la biblioteca?",
+      "Cite this version": "Citar esta versión"
     }
   }
 };

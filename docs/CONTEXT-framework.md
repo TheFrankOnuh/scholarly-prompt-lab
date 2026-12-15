@@ -2,11 +2,13 @@
 
 The CONTEXT framework provides a methodological basis for situated and accountable scholarly prompting. When researchers use AI to undertake interpretive work, the instructions they give shape the knowledge produced. The prompt therefore forms part of the research method and warrants the same methodological scrutiny as other research instruments.
 
+> **Status.** CONTEXT is a framework proposed in Scholarly Prompt Lab. It brings together established scholarly concerns, such as situated knowledge, transparency and source criticism (see the references below), into a checklist for designing and documenting prompts. It has not been empirically validated as an instrument. The same applies to the "four roles of AI in humanities research" described in the Lab: a framing proposed in the Lab, not taken from a single published source.
+
 ## The argument
 
 Every prompt carries methodological and epistemological decisions. It names some actors and not others, chooses some terms over others, and sets what counts as an answer. When scholars delegate interpretive work to AI, the prompt becomes part of how knowledge is constructed.
 
-Ask a model to "explain the Aba Women's Riot of 1929" and you will likely get a story of disorder put down by the colonial state. Ask it to examine "the 1929 Women's War" through women's political institutions, colonial taxation and collective resistance, and to separate evidence from interpretation, and a different history comes back. Neither output is the past. Both are artefacts of the prompt and the model.
+*Illustration (constructed, not a recorded result).* Consider two prompts about the same events. One asks a model to "explain the Aba Women's Riot of 1929", a name taken from colonial usage. The other asks it to examine "the 1929 Women's War" through women's political institutions, colonial taxation and collective resistance, and to separate evidence from interpretation. The first framing invites a story of disorder put down by the colonial state; the second invites a different history. Whatever either returns, neither output is the past: both are artefacts of the prompt and the model. Whether, and how much, a given model's answers differ under the two framings is an empirical question, which the Lab's Sensitivity Study is designed to examine.
 
 Prompting can therefore work as a research method in the digital humanities, provided it is designed, documented and evaluated like one. CONTEXT is a checklist for doing that.
 

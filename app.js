@@ -2073,4 +2073,13 @@
   const parseEval = (text) => CK.parseEvaluatorReply(text, L.criteria);
   window.LAB_APP = { VERSION, RELEASE, sha256, flush, promptText, showTab, BLANK, L, CONDITIONS, readState, getLog: () => log, fullPrompt, coverage, harvard, theoryLines, condName, techniqueOf, conventionFor, download, copy, flash, today, countsScore, checkOutput, evalPrompt, parseEval };
   { const lv = document.getElementById("labVersion"); if (lv) lv.textContent = "Version " + VERSION + "."; }
+  // the exact version, with its own DOI once it is archived; until then the DOI for all versions, with the version and date
+  {
+    const R = window.LAB_RELEASE || {}, doi = R.versionDoi || R.conceptDoi || "";
+    const year = String(R.released || "").slice(0, 4) || new Date().getFullYear();
+    const cv = $("citeVersion");
+    if (cv) cv.textContent = "Onuh, F. (" + year + "). Scholarly Prompt Lab (Version " + VERSION + ") [Computer software]." + (doi ? " https://doi.org/" + doi : "");
+    const cn = $("citeNote");
+    if (cn) cn.textContent = R.versionDoi ? "This DOI identifies exactly this version." : "This version has no DOI of its own yet. The DOI above opens the latest archived version, which may differ: give the version number and the date you used the Lab.";
+  }
 })();
