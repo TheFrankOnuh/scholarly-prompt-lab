@@ -261,8 +261,7 @@
     .observe(document.body, { childList: true, subtree: true });
 
   /* ---------- 6. the theory library folds away, so the step stays short; the chosen theories stay visible as chips ----------
-     The researcher's choice is remembered on this device. Without one, the library starts folded when the design
-     already has theories and open when it has none. */
+     The researcher's choice is remembered on this device. Without one, the library starts folded. */
   var theoryLibrary = document.querySelector("#builder .picker"), theoryHead = document.querySelector("#builder .theory-head");
   var openLibrary = null;
   if (theoryLibrary && theoryHead) {
@@ -278,7 +277,8 @@
     libBtn.addEventListener("click", function () { setLibrary(theoryLibrary.hidden, true); });
     theoryHead.append(libBtn);
     var savedLib = read(localStorage, "spl.ui.theorylib");
-    setLibrary(savedLib ? savedLib === "open" : !document.querySelector("#theoryChips .chip"), false);
+    // folded by default: the chosen theories stay visible as chips, and one click opens the library with its search and field filter
+    setLibrary(savedLib === "open", false);
   }
 
   /* ---------- on narrow screens the tab bar scrolls sideways: keep the open tab in view ---------- */

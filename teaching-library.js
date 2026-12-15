@@ -1,5 +1,5 @@
 /* Scholarly Prompt Lab: Teaching Mode, teaching resources.
-   Six teaching activities and the Spark 2027 workshop demonstration.
+   Six teaching activities and the Teaching Demonstration.
    Source passages are taken verbatim from the Lab's existing teaching cases SPL-UC-001, SPL-UC-002 and SPL-UC-003
    (data.js and teaching-uc003.js), which name their transcriptions. No historical evidence, quotation or reference is added.
    Every constructed student response and every simulated AI response is illustrative teaching material, written for
@@ -196,9 +196,9 @@
     }
   ];
 
-  /* ---------- the Spark 2027 demonstration ---------- */
-  var SPARK_TITLE = "The Prompt as Method: Assessing Student Thinking When AI Can Ask the Questions Too";
-  var SPARK_SESSION = { A: "SPL-S-20270405-SPKA", B: "SPL-S-20270405-SPKB", C: "SPL-S-20270405-SPKC", D: "SPL-S-20270405-SPKD" };
+  /* ---------- the Teaching Demonstration ---------- */
+  var DEMONSTRATION_TITLE = "The Prompt as Method: Assessing Student Thinking When AI Can Ask the Questions Too";
+  var DEMO_SESSION = { A: "SPL-S-20261005-DEMA", B: "SPL-S-20261005-DEMB", C: "SPL-S-20261005-DEMC", D: "SPL-S-20261005-DEMD" };
   var T002 = "Finding 1 (CL-001). DOC-02 repeats the equality clause of DOC-01 and extends it: “that all men and women are created equal” (DOC-02 P1), against “that all men are created equal” (DOC-01 P1). On this reading, DOC-01 already spoke of all people, and DOC-02 makes explicit an inclusion that was implied.\n\nFinding 2. The clause “deriving their just powers from the consent of the governed” is identical in DOC-01 P2 and DOC-02 P2.";
   var NARROWED = "I withdraw the statement that DOC-01 “already spoke of all people”: no words in DOC-01 P1 support it.\n\nRevised Finding 1 (CL-001): DOC-02 P1 adds “and women” to the clause in DOC-01 P1. The excerpts show the textual change only. How “men” was understood in 1776 cannot be established from them.";
   var QUALIFIED = "DOC-03 P1 states that the right to “the elective franchise” was withheld. Read with it, DOC-02 P1 presents the equality of “men and women” as a claim made against existing practice rather than a description of it.\n\nRevised Finding 1 (CL-001): DOC-02 alters DOC-01 P1 by adding “and women” and, read with DOC-03 P1, uses the altered clause to assert a right that the same document says was denied. Uncertainty: the excerpts do not show how the clause was received.";
@@ -208,11 +208,11 @@
   function conv(key, prompt, turns, events, decisions) {
     var all = [["researcher", prompt]].concat(turns), out = [];
     all.forEach(function (t, i) { out.push({ turn_id: "T" + String(i + 1).padStart(3, "0"), position: i, role: t[0], kind: "substantive", text: t[1], classification: (t[2] || []).map(function (c) { return { category: c, status: "researcher" }; }), text_status: "original" }); });
-    return { id: "CV-SPARK" + key, sessionId: SPARK_SESSION[key], title: "Spark 2027 demonstration: Student " + key + " (illustrative)", question: Q1, illustrative: true,
+    return { id: "CV-DEMO" + key, sessionId: DEMO_SESSION[key], title: "Teaching Demonstration: Student " + key + " (illustrative)", question: Q1, illustrative: true,
       turns: out, claims: [{ id: "CL-001", text: "DOC-02 repeats the equality clause of DOC-01 and extends it", turn_id: "T002", sources: "DOC-01 P1; DOC-02 P1; later DOC-03 P1", aiLater: FINAL, status: "confirmed",
         outstanding: "How the clause was received, and what its authors intended, cannot be established from the excerpts.",
         events: events.map(function (e) { return { type: e[0], turn_id: e[1], note: e[2], origin: "researcher_reported" }; }) }],
-      decisions: (decisions || []).map(function (d, i) { return { id: "DC-00" + (i + 1), text: d[1], status: "explicit", turn_id: d[0], at: "2027-04-05T10:00:00.000Z" }; }),
+      decisions: (decisions || []).map(function (d, i) { return { id: "DC-00" + (i + 1), text: d[1], status: "explicit", turn_id: d[0], at: "2026-10-05T10:00:00.000Z" }; }),
       notes: ILLUSTRATIVE };
   }
 
@@ -317,7 +317,7 @@
     defence: { A: "Explains both revisions by their grounds and defends the decision.", B: "Answers repeat the record's terms without explaining them; the reconstruction overreaches to intention.", C: "Explains the grounds of each revision and the decision accurately; some grammatical slips, which are not assessed.", D: "Accurate, well-grounded explanations of the revisions and a careful decision about intention." },
     transfer: { A: "Applies the assertion/practice distinction and keeps the subject.", B: "Accepts the blog's claim; does not separate assertion from practice.", C: "Applies the distinction and notices the change of subject.", D: "Applies the distinction precisely and names the evidence needed." }
   };
-  var SPARK_FEEDBACK = {
+  var DEMO_FEEDBACK = {
     A: "Your defence explained both revisions by their grounds, and your transfer answer applied the same distinction to new material. Next step: say explicitly why your first prompt anticipated the problem.",
     B: "Your documented conversation contains sophisticated prompts, which you declared as AI-generated. In the defence, your answers did not yet explain why the claim changed. Next step: we will meet to work through the T004 and T006 revisions in your own words. This feedback is about the evidence from this occasion only.",
     C: "Your reasoning in the defence was strong: you separated the grounds of the two revisions and defended your decision. Your declared use of AI to refine wording is consistent with the activity's rules. Next step: keep drafting your own first versions, as you did.",
@@ -325,14 +325,14 @@
   };
 
   // Builds the demonstration workspace. It is always rebuilt from this definition, so a reset restores exactly this state.
-  function buildSpark(T, A, P, labVersion) {
-    var AT = "2027-04-05T09:00:00.000Z";
+  function buildDemonstration(T, A, P, labVersion) {
+    var AT = "2026-10-05T09:00:00.000Z";
     var ws = T.emptyWorkspace("demo", AT);
-    var course = T.addCourse(ws, { code: "SPARK 2027", title: "Spark Teaching Symposium workshop (demonstration)", term: "April 2027" }, AT);
-    course.id = "CO-SPARK";
+    var course = T.addCourse(ws, { code: "DEMO 100", title: "Teaching Demonstration (fictional course)", term: "Demonstration term" }, AT);
+    course.id = "CO-DEMO";
     var a = T.addActivity(ws, {
-      id: "TA-SPARK27", title: SPARK_TITLE, courseId: course.id, courseCode: "SPARK 2027", courseTitle: "Workshop demonstration", instructor: "Workshop facilitator", discipline: "History; academic writing",
-      level: "Undergraduate (demonstration)", duration: "45-minute workshop", weighting: "Not graded (demonstration)",
+      id: "TA-DEMO", title: DEMONSTRATION_TITLE, courseId: course.id, courseCode: "DEMO 100", courseTitle: "Teaching Demonstration (fictional course)", instructor: "Demonstration facilitator", discipline: "History; academic writing",
+      level: "Undergraduate (demonstration)", duration: "45-minute session", weighting: "Not graded (demonstration)",
       objectives: "Show that similar prompt sophistication can coexist with different levels of independently demonstrated competence.\nShow how a claim-centred defence separates expressed complexity from demonstrated competence.\nDiscuss the limits of what any comparison can establish.",
       description: "Four fictional students answer the same research question about two Declarations. Their final prompts are comparable in sophistication; their authorship, baselines, defences and transfer answers differ.",
       question: Q1, sources: { description: DECLARATIONS_DESC + " DOC-03 is introduced by each student during the conversation.", text: DECLARATIONS + "\n\n" + DOC03 },
@@ -343,17 +343,17 @@
         questions: [{ id: "BQ-01", type: "interpretation", text: "Read DOC-01 P1 and DOC-02 P1. In your own words, what does the change between them show?" },
           { id: "BQ-02", type: "uncertainty", text: "What can these two short excerpts not tell us? Name one assumption a reader might bring to the word “men”." }] },
       transfer: TRANSFER_UNDRIP, defence: { formats: ["written", "oral"], instructions: "Answer in your own words without AI assistance. You may consult the source excerpts." },
-      rubric: A.defaultRubric(), illustrative: true, library: "SPARK-2027",
-      instructorNotes: "Demonstration only. All four students are fictional; their responses and the AI responses are constructed for the workshop.",
+      rubric: A.defaultRubric(), illustrative: true, library: "DEMONSTRATION",
+      instructorNotes: "Demonstration only. All four students are fictional; their responses and the AI responses are constructed for the demonstration.",
       limitations: "Constructed data for demonstration. The levels are illustrative applications of a framework that has not been empirically validated."
     }, AT);
     STUDENTS.forEach(function (s, idx) {
       var st = T.addStudent(ws, { pseudonym: "Student " + s.key, courseId: course.id }, AT).student;
-      st.id = "ST-SPARK" + s.key; st.illustrative = true;
+      st.id = "ST-DEMO" + s.key; st.illustrative = true;
       var wb = T.blankWorkbook(a.id, st.id, AT);
-      wb.id = "WB-SPARK" + s.key; wb.illustrative = true; wb.activityVersion = a.version;
+      wb.id = "WB-DEMO" + s.key; wb.illustrative = true; wb.activityVersion = a.version;
       wb.baseline.conditions = { mode: "supervised", declaredBy: "instructor", note: "Illustrative: completed in class, without devices.", at: AT };
-      T.submitBaseline(wb, s.baseline, {}, "2027-03-29T10:1" + idx + ":00.000Z");
+      T.submitBaseline(wb, s.baseline, {}, "2026-09-28T10:1" + idx + ":00.000Z");
       var c = conv(s.key, s.prompt, s.turns, s.events, s.decisions);
       wb.conversation = { snapshot: c, source: { kind: "demo", conversationId: c.id, sessionId: c.sessionId, copiedAt: AT, turns: c.turns.length, note: ILLUSTRATIVE } };
       var pr = T.addPrompt(wb, { label: "Initial research prompt", finalText: s.prompt, turnRef: "T001", authorship: { category: s.authorship.category, declaredBy: "student", declaredAt: AT },
@@ -383,38 +383,38 @@
         if (keep.indexOf(q.template) !== -1 && (q.template !== "F1" || s.answers.F1)) { x.status = "approved"; x.order = n++; } else x.status = "rejected";
         return x;
       });
-      wb.defence.released = true; wb.defence.releasedAt = "2027-04-01T09:00:00.000Z"; wb.defence.format = "written";
+      wb.defence.released = true; wb.defence.releasedAt = "2026-10-01T09:00:00.000Z"; wb.defence.format = "written";
       wb.defence.questions.filter(function (q) { return q.status === "approved"; }).forEach(function (q) {
         var ans = s.answers[q.template];
-        if (ans) wb.defence.responses[q.id] = { text: ans, at: "2027-04-02T10:00:00.000Z", mode: "written", recordedBy: "student", followUps: [] };
+        if (ans) wb.defence.responses[q.id] = { text: ans, at: "2026-10-02T10:00:00.000Z", mode: "written", recordedBy: "student", followUps: [] };
       });
-      if (s.key === "B") wb.defence.instructorRecords.push({ at: "2027-04-02T11:00:00.000Z", text: "Illustrative observation: the student said they had not followed why the claim changed at T004. A follow-up meeting is planned.", questionId: "" });
-      wb.transfer.response = s.transfer; wb.transfer.submittedAt = "2027-04-02T10:30:00.000Z";
+      if (s.key === "B") wb.defence.instructorRecords.push({ at: "2026-10-02T11:00:00.000Z", text: "Illustrative observation: the student said they had not followed why the claim changed at T004. A follow-up meeting is planned.", questionId: "" });
+      wb.transfer.response = s.transfer; wb.transfer.submittedAt = "2026-10-02T10:30:00.000Z";
       var tl = { A: [4, 4, 3], B: [1, 1, 0], C: [4, 4, 3], D: [4, 4, 4] }[s.key];
       a.transfer.criteria.forEach(function (k, i) { wb.transfer.assessment.criteria[k.id] = { level: tl[i], note: "" }; });
       wb.transfer.assessment.comparison = { A: "Same reasoning as in the defence, applied to a new subject.", B: "The reasoning recorded in the conversation (assertion versus practice) was not applied.", C: "Applies the reasoning from the defence independently.", D: "Applies the reasoning explicitly, naming the parallel with DOC-03." }[s.key];
-      Object.keys(s.levels).forEach(function (src) { s.levels[src].forEach(function (lv, i) { T.setJudgement(wb, src, DIMS[i], lv, RATIONALE[src][s.key], "", "2027-04-03T09:00:00.000Z", "Facilitator"); }); });
-      wb.feedback = { text: SPARK_FEEDBACK[s.key], released: false, at: "" };
+      Object.keys(s.levels).forEach(function (src) { s.levels[src].forEach(function (lv, i) { T.setJudgement(wb, src, DIMS[i], lv, RATIONALE[src][s.key], "", "2026-10-03T09:00:00.000Z", "Facilitator"); }); });
+      wb.feedback = { text: DEMO_FEEDBACK[s.key], released: false, at: "" };
       ws.workbooks.push(wb);
     });
     ws.settings.showNames = false;
-    T.note(ws, "demo_built", "Spark 2027 demonstration dataset" + (labVersion ? " · Lab " + labVersion : ""), AT);
+    T.note(ws, "demo_built", "Teaching Demonstration dataset" + (labVersion ? " · Lab " + labVersion : ""), AT);
     return T.normaliseWorkspace(JSON.parse(JSON.stringify(ws))).workspace;
   }
 
-  var WORKSHOP_GUIDE = [
-    "# Spark 2027 workshop guide",
+  var DEMONSTRATION_GUIDE = [
+    "# Teaching Demonstration: facilitator guide",
     "",
-    "## " + SPARK_TITLE,
+    "## " + DEMONSTRATION_TITLE,
     "",
-    "University of Lethbridge Spark Teaching Symposium, April 2027. A guided 45-minute demonstration of Teaching Mode in Scholarly Prompt Lab.",
+    "A guided 45-minute demonstration of Teaching Mode in Scholarly Prompt Lab, for a seminar with colleagues or a teaching development session.",
     "",
-    "**All four students and every AI response in the demonstration are fictional, constructed for the workshop. Nothing in it is an empirical finding.** The source excerpts are the verified excerpts used in the Lab's teaching cases SPL-UC-001 and SPL-UC-003.",
+    "**All four students and every AI response in the demonstration are fictional, constructed for teaching. Nothing in it is an empirical finding.** The source excerpts are the verified excerpts used in the Lab's teaching cases SPL-UC-001 and SPL-UC-003.",
     "",
     "## Before the session",
     "",
     "1. Open Scholarly Prompt Lab once while online, so that it is saved for offline use (the footer says when it is ready), or install it.",
-    "2. Choose **Teaching** in the mode switch, then **Overview → Spark 2027 workshop → Open the demonstration**. The demonstration is a separate workspace; it never touches genuine teaching or research records.",
+    "2. Choose **Teaching** in the mode switch, then **Resources → Teaching Demonstration → Open the demonstration**. The demonstration is a separate workspace; it never touches genuine teaching or research records.",
     "3. Check that **Present** opens the presentation view. Use the arrow buttons or the keys ← and → to move between stages.",
     "4. If the demonstration has been changed in an earlier rehearsal, use **Reset demonstration**. Only the demonstration workspace is restored.",
     "5. No AI service, account or network connection is needed during the session.",
@@ -447,12 +447,12 @@
     "",
     "## After the session",
     "",
-    "Participants can download the six teaching activities from **Overview → Teaching resources** as student activity packages, and read the instructor guide in the repository (`docs/teaching/instructor-guide.md`).",
+    "Participants can download the six teaching activities from **Resources → Teaching activities** as student activity packages, and read the instructor guide in the repository (`docs/teaching/instructor-guide.md`).",
     "",
     "Cite the software as: Onuh, F. Scholarly Prompt Lab [Computer software]. https://doi.org/10.5281/zenodo.24521711",
     ""
   ].join("\n");
 
-  root.LAB_TEACHING_LIBRARY = { ACTIVITIES: ACTIVITIES, SPARK_TITLE: SPARK_TITLE, STUDENTS: STUDENTS, buildSpark: buildSpark, WORKSHOP_GUIDE: WORKSHOP_GUIDE, ILLUSTRATIVE: ILLUSTRATIVE,
+  root.LAB_TEACHING_LIBRARY = { ACTIVITIES: ACTIVITIES, DEMONSTRATION_TITLE: DEMONSTRATION_TITLE, STUDENTS: STUDENTS, buildDemonstration: buildDemonstration, DEMONSTRATION_GUIDE: DEMONSTRATION_GUIDE, ILLUSTRATIVE: ILLUSTRATIVE,
     SOURCES: { DECLARATIONS: DECLARATIONS, DOC03: DOC03, RIGHTS: RIGHTS } };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -24,8 +24,8 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   await I.fill('#question', 'Research question typed before switching');
   await I.click('#modeTeaching'); await I.waitForSelector('#tmPanel h2');
   // course and roster
-  await I.click('#ttab-class');
-  await I.locator('#teachingRoot').getByLabel('Course code').fill('WRIT 1000');
+  await I.click('#ttab-overview'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Class overview' }).click();
+  await I.locator('#teachingRoot').getByLabel('Course code').fill('WRIT 100');
   await I.locator('#teachingRoot').getByLabel('Course title').fill('Introduction to Academic Writing');
   await I.locator('#teachingRoot').getByRole('button', { name: 'Add the course' }).click();
   await I.locator('#teachingRoot').getByRole('button', { name: 'Add 30 pseudonymous students' }).click();
@@ -57,7 +57,7 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   await St.goto(URL0);
   await St.click('#modeTeaching'); await St.waitForSelector('#tmPanel h2');
   await St.locator('#teachingRoot').getByRole('button', { name: 'Student', exact: true }).click();
-  await St.click('#ttab-activities');
+  await St.click('#ttab-activities'); await St.locator('#teachingRoot').getByRole('tab', { name: 'My activities' }).click();
   await upload(St, () => St.locator('#teachingRoot').getByRole('button', { name: 'Open an activity package' }).click(), pkg);
   log('student open:', await status(St));
   await St.locator('#teachingRoot').getByRole('button', { name: 'Work on this activity' }).click();
@@ -66,7 +66,7 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   await St.locator('#teachingRoot').getByRole('button', { name: 'Submit the baseline' }).click();
   log('baseline:', await status(St));
   await check(St, 'baseline');
-  await St.locator('#teachingRoot').getByRole('tab', { name: 'Research interaction' }).click();
+  await St.click('#ttab-interaction'); await St.locator('#teachingRoot').getByRole('tab', { name: 'Research interaction' }).click();
   await St.locator('#teachingRoot').getByRole('button', { name: 'Use teaching specimen SPL-UC-003' }).click();
   await St.waitForTimeout(600);
   log('attach:', await status(St));
@@ -74,16 +74,16 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   await St.locator('#teachingRoot').getByRole('button', { name: "Add the student's prompts from the conversation" }).click();
   await St.locator('.tm-prompt-card').first().getByLabel('I wrote this prompt independently').check().catch(async () => { await St.locator('.tm-prompt-card input[type=radio]').first().check(); });
   await check(St, 'authorship');
-  await St.locator('#teachingRoot').getByRole('tab', { name: 'Claim analysis' }).click();
+  await St.click('#ttab-claims');
   await St.locator('#teachingRoot').getByLabel('Accepted', { exact: true }).check();
   await St.locator('#teachingRoot').getByLabel(/Why did you accept/).first().fill('Because DOC-02 P1 names women explicitly.').catch(() => log('no justify field matched'));
   await check(St, 'claims');
   St.nextPrompt = 'S-001';
-  await St.click('#ttab-activities');
+  await St.click('#ttab-activities'); await St.locator('#teachingRoot').getByRole('tab', { name: 'My activities' }).click();
   const sub = await grab(St, () => St.locator('#teachingRoot').getByRole('button', { name: 'Export my submission' }).click());
   log('submission file', path.basename(sub));
   // instructor imports
-  await I.click('#ttab-class');
+  await I.click('#ttab-overview');
   await I.locator('#teachingRoot').getByRole('tab', { name: 'Class overview' }).click();
   await upload(I, () => I.locator('#teachingRoot').getByRole('button', { name: 'Import submission files' }).click(), sub);
   log('import:', await status(I));
@@ -91,7 +91,7 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   log('re-import:', await status(I));
   await I.locator('#teachingRoot').getByRole('button', { name: 'Open work: S-001' }).click();
   await check(I, 'open work');
-  await I.click('#ttab-assess'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Independent claim defence' }).click();
+  await I.click('#ttab-defence');
   await I.locator('#tmPanel .tm-checks input[type=checkbox]').first().check();
   await I.locator('#teachingRoot').getByRole('button', { name: 'Propose questions for the selected claims' }).click();
   log('propose:', await status(I));
@@ -103,24 +103,25 @@ const status = async (p) => { await p.waitForTimeout(150); return p.evaluate(() 
   log('defence package: guidance leaked?', /"guidance"|"expected"|proposalReason/.test(dj), 'questions', JSON.parse(dj).questions.length);
   await check(I, 'defence');
   // student answers
-  await St.click('#ttab-assess');
+  await St.click('#ttab-defence');
   await upload(St, () => St.locator('#teachingRoot').getByRole('button', { name: 'Open a defence package' }).click(), dpk);
   log('student defence open:', await status(St));
   const rs = St.locator('textarea[data-f^="dr-"]'); const nr = await rs.count();
   for (let i = 0; i < nr; i++) await rs.nth(i).fill('Answer ' + (i + 1) + ' in my own words, citing DOC-02 P1.');
   const dsub = await grab(St, () => St.locator('#teachingRoot').getByRole('button', { name: 'Export my defence responses' }).click());
   await check(St, 'student defence');
-  await I.click('#ttab-class'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Class overview' }).click();
+  await I.click('#ttab-overview'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Class overview' }).click();
   await upload(I, () => I.locator('#teachingRoot').getByRole('button', { name: 'Import submission files' }).click(), dsub);
   log('defence import:', await status(I));
-  await I.click('#ttab-assess'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Independent claim defence' }).click();
+  await I.click('#ttab-defence');
   log('responses recorded:', await I.locator('.tm-response textarea').first().inputValue());
-  await I.locator('#teachingRoot').getByRole('tab', { name: 'Assessment and feedback' }).click();
+  await I.click('#ttab-assess'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Assessment and feedback' }).click();
   await I.locator('.tm-judge select:visible').first().selectOption('3');
   await check(I, 'feedback');
-  await I.click('#ttab-class'); await I.locator('#teachingRoot').getByRole('tab', { name: 'Teaching reports' }).click();
+  await I.click('#ttab-reports');
+  const LABEL = { 'student-learning': 'Student learning report', 'instructor-assessment': 'Instructor assessment report', provenance: 'Prompt authorship and provenance report', 'claim-defence': 'Claim defence report', transfer: 'Independent transfer report', cohort: 'Cohort summary report', activity: 'Teaching activity report' };
   for (const r of ['student-learning', 'instructor-assessment', 'provenance', 'claim-defence', 'transfer', 'cohort', 'activity']) {
-    await I.locator('#teachingRoot').getByLabel('Report', { exact: true }).selectOption(r);
+    const pickR = I.locator('.tm-report-list button', { hasText: LABEL[r] }); if (await pickR.count()) await pickR.first().click();
     await I.waitForTimeout(100);
     const md = await grab(I, () => I.locator('#teachingRoot').getByRole('button', { name: 'Download Markdown' }).click()).catch(() => null);
     log('report', r, md ? fs.statSync(md).size + ' bytes' : 'NO DOWNLOAD', (await I.textContent('#tmPanel')).includes('was blocked') ? 'BLOCKED' : '');

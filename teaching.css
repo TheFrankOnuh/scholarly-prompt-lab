@@ -174,7 +174,7 @@ body.tm-on main > section[role="tabpanel"]:not(#teachingRoot), body.tm-on main >
 .tm-mk-defence { color: var(--rubric); }
 .tm-mk-transfer { color: var(--ok); }
 
-/* ---------- the presentation view (Spark 2027) ---------- */
+/* ---------- the presentation view (Teaching Demonstration) ---------- */
 body.tm-presenting { overflow: hidden; }
 .tm-present { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--ink); overflow: auto; display: flex; flex-direction: column; }
 .tm-present-bar { position: sticky; top: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -212,3 +212,14 @@ body.tm-presenting { overflow: hidden; }
   .tm-mk { border: 1px solid CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) { .tm-present, .tm-card { transition: none; } }
+
+/* ---------- the reporting centre (1.12.0) ---------- */
+.tm-report-list { list-style: none; padding: 0; margin: 4px 0 12px; }
+.tm-report-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tm-report-list li.is-current strong { color: var(--ink); }
+.tm-report-group { margin-top: 14px; }
+.tm-report-title { margin-top: 22px; }
+/* the secondary areas of Teaching Mode sit after the main ones, quieter */
+.tm-nav button.tm-secondary { font-size: var(--fs-label); color: var(--muted); }
+.tm-nav button.tm-secondary[aria-selected="true"] { color: var(--ink); }
+@media (max-width: 959px) { .tm-nav button.tm-secondary { font-size: var(--fs-hint); } }

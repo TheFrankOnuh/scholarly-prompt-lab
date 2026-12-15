@@ -93,7 +93,7 @@
     { id: "tools_used", label: "Tools actually used", required: "", ai: "partly", may: true, why: "Shows whether an answer drew on a tool rather than the model alone.", where: { general: "Tool use is often shown inside the response, for example as a search or a code block that was run." } },
     { id: "web_browsing", label: "Web browsing", required: "", ai: "partly", may: true, why: "Browsing brings in material outside your sources. The protocol never switches it on.", where: { general: "The application's search or browsing option for this conversation, and any web sources shown in a response." } },
     { id: "retrieval", label: "External retrieval or search", required: "", ai: "partly", may: true, why: "Retrieval from files, databases or connected services adds material the researcher did not supply in the conversation.", where: { general: "Connected services, knowledge bases or project files attached to the conversation." } },
-    { id: "uploaded_files", label: "Uploaded files", required: "", ai: "partly", may: true, why: "Files add material to the conversation. Record identifiers and where they came from.", where: { general: "The files attached to the conversation or its project. The Lab records the SHA-256 fingerprint of the source text in Build." } },
+    { id: "uploaded_files", label: "Uploaded files", required: "", ai: "partly", may: true, why: "Files add material to the conversation. Record identifiers and where they came from.", where: { general: "The files attached to the conversation or its project. The Lab records the SHA-256 fingerprint of the source text in Research Design." } },
     { id: "memory", label: "Memory or personalisation", required: "", ai: "rarely", may: true, why: "Remembered information can shape answers without appearing in the conversation.", where: { general: "The application's personalisation or memory settings. You may record only whether it was on, without any content." } },
     { id: "custom_instructions", label: "Relevant custom instructions", required: "", ai: "rarely", may: true, why: "Standing instructions set by the user are applied to every conversation.", where: { general: "Your account's custom instructions, if any. Record them only if you choose to, leaving out anything private or irrelevant." } },
     { id: "access_method", label: "AI application or access method", required: "", ai: "no", may: false, why: "Web, desktop, mobile, API and local use can differ in settings and hidden instructions.", where: { general: "How you reached the system: web application, desktop application, mobile application, API, or a model run on your own computer." } },
@@ -1339,6 +1339,47 @@
     });
     return csv(rows);
   }
+  // Claim History across a project: one row per claim, in every conversation, with its developments in the order of the
+  // conversation. Nothing is inferred: the latest development is the last one the researcher recorded, and a claim
+  // without recorded developments is shown as introduced only. No claim is ever classed as accepted, rejected or verified.
+  function projectClaims(convs) {
+    var rows = [];
+    (convs || []).forEach(function (c) {
+      var path = activePath(c), pos = function (id) { for (var i = 0; i < path.length; i++) if (path[i].turn_id === id) return i; return 1e9; };
+      (c.claims || []).forEach(function (cl) {
+        var first = (c.turns || []).filter(function (t) { return t.turn_id === cl.turn_id; })[0];
+        var evs = (cl.events || []).slice().sort(function (a, b) { return pos(a.turn_id) - pos(b.turn_id); });
+        var last = evs.length ? evs[evs.length - 1] : null;
+        rows.push({
+          conversationId: c.id, conversationTitle: c.title || "", platform: (c.provider || c.platform || ""),
+          claimId: cl.id, key: cl.key || "", status: cl.status || "confirmed", text: cl.text || "", turnId: cl.turn_id || "",
+          exact: !!(first && first.text && cl.text && first.text.indexOf(cl.text) !== -1), sources: cl.sources || "",
+          developments: evs.map(function (e) { return { type: e.type, label: CLAIM_EVENTS[e.type] || e.type, turnId: e.turn_id || "", note: e.note || "", origin: e.origin || "" }; }),
+          latest: last ? (CLAIM_EVENTS[last.type] || last.type) : CLAIM_EVENTS.introduced,
+          latestTurn: last ? last.turn_id || "" : cl.turn_id || "",
+          researcherReading: cl.researcherReading || "", aiLater: cl.aiLater || "", outstanding: cl.outstanding || ""
+        });
+      });
+    });
+    return rows;
+  }
+  // claims that carry the same comparable label in more than one conversation, for comparison across conversations
+  function claimGroups(rows) {
+    var by = {};
+    rows.forEach(function (r) { if (!r.key) return; (by[r.key] = by[r.key] || []).push(r); });
+    return Object.keys(by).sort().map(function (k) {
+      var convs = {}; by[k].forEach(function (r) { convs[r.conversationId] = true; });
+      return { key: k, rows: by[k], conversations: Object.keys(convs).length };
+    }).filter(function (g) { return g.conversations > 1; });
+  }
+  function projectClaimsCsv(rows) {
+    var out = [["conversation_id", "conversation_title", "claim_id", "comparable_label", "status", "first_turn", "wording_found_exactly", "claim_original_wording", "sources", "developments", "latest_recorded_development", "latest_turn", "researcher_interpretation", "ai_later_wording", "outstanding_disagreement"]];
+    rows.forEach(function (r) {
+      out.push([r.conversationId, r.conversationTitle, r.claimId, r.key, r.status, r.turnId, r.exact ? "yes" : "no", r.text, r.sources,
+        r.developments.map(function (d) { return d.turnId + " " + d.label + (d.note ? ": " + d.note : ""); }).join(" | "), r.latest, r.latestTurn, r.researcherReading, r.aiLater, r.outstanding]);
+    });
+    return csv(out);
+  }
   function metadataCsv(conv) {
     var rows = [["conversation_id", "field", "label", "assertion", "value", "status", "origin", "verification", "source_ref", "recorded_at", "confirmed_at", "reason", "current"]];
     FIELDS.forEach(function (f) {
@@ -1429,7 +1470,7 @@
     substantivePrompts: substantivePrompts, responseTo: responseTo, compareConversations: compareConversations, promptSequence: promptSequence, timeline: timeline,
     redactText: redactText, redactTurn: redactTurn, suggestRedactions: suggestRedactions, hasRedactions: hasRedactions,
     buildRecord: buildRecord, validateRecord: validateRecord,
-    toMarkdown: toMarkdown, toCsv: toCsv, interventionsCsv: interventionsCsv, evaluationsCsv: evaluationsCsv, claimsCsv: claimsCsv, metadataCsv: metadataCsv,
+    toMarkdown: toMarkdown, toCsv: toCsv, interventionsCsv: interventionsCsv, evaluationsCsv: evaluationsCsv, claimsCsv: claimsCsv, metadataCsv: metadataCsv, projectClaims: projectClaims, claimGroups: claimGroups, projectClaimsCsv: projectClaimsCsv,
     observationsCsv: observationsCsv, analysisMarkdown: analysisMarkdown, toHtml: toHtml, checkpointsJson: checkpointsJson, escHtml: escHtml
   };
 })(typeof self !== "undefined" ? self : globalThis);

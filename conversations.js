@@ -235,12 +235,14 @@
     renderAll();
     renderStudy();
     if (window.LAB_REPORT && $("panel-report") && !$("panel-report").hidden) window.LAB_REPORT.show();
+    if ($("panel-claims") && !$("panel-claims").hidden) renderProjectClaims($("projectClaims"));
   }).catch(() => {
     available = false;
     $("convUnavailable").hidden = false;
     $("convNew").disabled = true;
     renderAll();
     renderStudy();
+    if ($("panel-claims") && !$("panel-claims").hidden) renderProjectClaims($("projectClaims"));
   });
 
   async function hashTurns(c) {
@@ -387,7 +389,7 @@
       c.events.push({ type: "prompt_copied", at: o.copiedAt, lab_version: A.VERSION, detail: copy.id });
       await save(c);
       selectedId = c.id; renderAll(); renderStudy();
-      return "Session " + o.sessionId + " is ready in Log and evaluate, under Research conversation. When you have finished, import its record and the transcript there.";
+      return "Session " + o.sessionId + " is ready in Research Interaction, under Research conversation. When you have finished, import its record and the transcript there.";
     }
     if (!c.promptHistory.some((x) => x.sha256 === sh)) c.promptHistory.push(copy);
     c.events.push({ type: "prompt_copied_again", at: o.copiedAt, lab_version: A.VERSION, detail: copy.id + (c.turns.length ? "; turns already recorded: the recorded prompt is unchanged" : "") });
@@ -485,7 +487,7 @@
       c.question ? el("p", { class: "small" }, [el("strong", { text: "Research question: " }), el("span", { class: "conv-keep", text: c.question })]) : null
     );
     const cond = el("select", { id: "cvCond" });
-    add(cond, el("option", { value: "custom", text: "Prompt from the Build tab" }));
+    add(cond, el("option", { value: "custom", text: "Prompt from Research Design" }));
     (A.CONDITIONS || []).forEach((x) => add(cond, el("option", { value: x.id, text: "Study condition " + x.n + ": " + x.name })));
     cond.value = c.condition || "custom";
     cond.addEventListener("change", () => { c.condition = cond.value; saveSoon(c); });
@@ -959,6 +961,73 @@
     add(card, el("div", { class: "actions" }, [btn("Delete this claim", () => { if (confirm("Delete " + cl.id + " and its history?")) { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); } }, "ghost danger small-btn")]));
     return card;
   }
+  /* ---------- Claim History across the project (its own tab) ---------- */
+  // Every claim recorded in every conversation of the project, in one place. The claims stay stored with their
+  // conversations; this is a view across them. Opening a claim goes to it in Research Interaction.
+  const claimFilter = { conv: "", dev: "", q: "", suggested: true };
+  function openClaim(convId, claimId) {
+    if (window.LAB_APP && window.LAB_APP.showTab) window.LAB_APP.showTab("tab-log");
+    setMode("conv");
+    view = "claims"; select(convId);
+    const n = $("claim-" + claimId);
+    if (n) { n.scrollIntoView({ block: "start" }); n.focus(); }
+  }
+  function renderProjectClaims(box) {
+    if (!box) return;
+    box.replaceChildren();
+    if (!available) { add(box, el("p", { class: "notice warn", text: "This browser's database is not available, so research conversations and their claims cannot be shown." })); return; }
+    if (!API.ready) { add(box, el("p", { class: "hint", text: "Loading the project's conversations…" })); loaded.then(() => renderProjectClaims(box)); return; }
+    const all = P.projectClaims(convs);
+    if (!all.length) {
+      add(box, el("p", { class: "hint", text: convs.length
+        ? "No claims are recorded in this project's conversations yet. In Research Interaction, open a conversation and choose “Record a claim from this response” beside an AI response."
+        : "This project has no research conversations yet. Record or import one in Research Interaction, then record the claims you want to follow." }));
+      return;
+    }
+    const q = claimFilter.q.trim().toLowerCase();
+    const rows = all.filter((r) => (!claimFilter.conv || r.conversationId === claimFilter.conv) &&
+      (!claimFilter.dev || r.developments.some((d) => d.type === claimFilter.dev)) &&
+      (claimFilter.suggested || r.status !== "suggested") &&
+      (!q || [r.claimId, r.key, r.text, r.sources, r.researcherReading, r.conversationTitle].join(" ").toLowerCase().includes(q)));
+    const nConv = new Set(all.map((r) => r.conversationId)).size;
+    add(box, el("p", { class: "small", role: "status", text: plural(all.length, "claim") + " in " + plural(nConv, "conversation") + (rows.length !== all.length ? "; " + rows.length + " shown" : "") + "." }));
+    // filters
+    const cs = el("select", { id: "pcConv" }); add(cs, el("option", { value: "", text: "All conversations" }));
+    convs.filter((c) => (c.claims || []).length).forEach((c) => add(cs, el("option", { value: c.id, text: short(c.title, 60), selected: c.id === claimFilter.conv })));
+    const ds = el("select", { id: "pcDev" }); add(ds, el("option", { value: "", text: "Any development" }));
+    Object.keys(P.CLAIM_EVENTS).filter((k) => k !== "introduced").forEach((k) => add(ds, el("option", { value: k, text: P.CLAIM_EVENTS[k], selected: k === claimFilter.dev })));
+    const qs = el("input", { id: "pcQ", type: "search", placeholder: "Words, labels or sources", value: claimFilter.q });
+    const sg = el("input", { id: "pcSug", type: "checkbox" }); sg.checked = claimFilter.suggested;
+    // redrawn after each change, with the focus kept on the control that changed
+    const redraw = (focusId) => { claimFilter.conv = cs.value; claimFilter.dev = ds.value; claimFilter.q = qs.value; claimFilter.suggested = sg.checked; renderProjectClaims(box); const f = $(focusId); if (f) f.focus(); };
+    cs.addEventListener("change", () => redraw("pcConv")); ds.addEventListener("change", () => redraw("pcDev")); sg.addEventListener("change", () => redraw("pcSug"));
+    let qt; qs.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => { const pos = qs.selectionStart; redraw("pcQ"); const n = $("pcQ"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } }, 250); });
+    add(box, el("div", { class: "pc-filters" }, [field("pcConv", "Conversation", cs), field("pcDev", "Has been", ds), field("pcQ", "Search", qs),
+      el("div", { class: "cv-fieldrow pc-check" }, [sg, el("label", { for: "pcSug", text: " Include claims the AI record suggested and you have not confirmed" })])]));
+    add(box, el("div", { class: "actions" }, [btn("Download this Claim History (CSV)", () => { if (A.download) A.download("claim-history-" + new Date().toISOString().slice(0, 10) + ".csv", P.projectClaimsCsv(rows), "text/csv;charset=utf-8"); })]));
+    // the table
+    const tb = el("tbody");
+    rows.forEach((r) => add(tb, el("tr", {}, [
+      el("th", { scope: "row" }, [r.claimId, r.key ? el("span", { class: "muted small", text: " · " + r.key }) : null, r.status === "suggested" ? el("span", { class: "ctag warn", text: "suggested, not confirmed" }) : null]),
+      el("td", { class: "conv-keep", text: short(r.conversationTitle, 50) }),
+      el("td", {}, [el("span", { class: "conv-keep", text: short(r.text, 160) }), el("span", { class: "muted small", text: " (" + r.turnId + (r.exact ? "" : "; wording not found exactly") + ")" })]),
+      el("td", {}, r.developments.length ? [el("ol", { class: "pc-devs" }, r.developments.map((d) => el("li", { text: d.turnId + " " + d.label + (d.origin === "ai_reported" ? " (suggested)" : "") })))] : [el("span", { class: "muted", text: "Introduced only" })]),
+      el("td", { class: "conv-keep", text: r.sources || "–" }),
+      el("td", {}, [btn("Open", () => openClaim(r.conversationId, r.claimId), "ghost small-btn", { "aria-label": "Open " + r.claimId + " in " + r.conversationTitle })])
+    ])));
+    add(box, el("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Claims in this project: scroll sideways to see every column" }, [el("table", { class: "pc-table" }, [
+      el("thead", {}, [el("tr", {}, ["Claim", "Conversation", "Original wording (first turn)", "Recorded developments, in order", "Sources", ""].map((h) => el("th", { scope: "col", text: h })))]), tb])]));
+    // the same claim across conversations
+    const groups = P.claimGroups(all);
+    add(box, el("h3", { text: "The same claim across conversations" }),
+      el("p", { class: "hint", text: "Claims that you gave the same comparable label in more than one conversation, for example in the conditions of a sensitivity study. Differences between them are described, not ranked." }));
+    if (!groups.length) add(box, el("p", { class: "muted", text: "No comparable label is used in more than one conversation yet. Give claims a comparable label when you record them." }));
+    groups.forEach((g) => add(box, el("section", { class: "pc-group" }, [el("h4", { text: g.key + " · " + plural(g.conversations, "conversation") }),
+      el("ul", {}, g.rows.map((r) => el("li", {}, [el("strong", { text: short(r.conversationTitle, 50) + ", " + r.claimId + ": " }), el("span", { class: "conv-keep", text: short(r.text, 120) }), " → ", r.latest + (r.latestTurn ? " at " + r.latestTurn : ""), " ", btn("Open", () => openClaim(r.conversationId, r.claimId), "ghost small-btn", { "aria-label": "Open " + r.claimId + " in " + r.conversationTitle })])))])));
+  }
+  API.renderProjectClaims = renderProjectClaims;
+  API.openClaim = openClaim;
+
   function jumpTo(id) {
     view = "conv"; showAdmin = true;
     const c = current();
@@ -1558,10 +1627,10 @@
     if (!box) return;
     box.replaceChildren();
     add(box, el("h2", { class: "h-small", text: "Research conversations as study conditions" }),
-      el("p", { class: "hint", text: "Compare whole conversations across AI systems, follow-up strategies, theoretical framings, the protocol and its reminders, or repeated sessions. Set each conversation's condition and comparison group under Log and evaluate, Research conversation, About this conversation. Differences in outcomes coincide with differences in conditions; the comparison does not establish causes." }));
+      el("p", { class: "hint", text: "Compare whole conversations across AI systems, follow-up strategies, theoretical framings, the protocol and its reminders, or repeated sessions. Set each conversation's condition and comparison group under Research Interaction, Research conversation, About this conversation. Differences in outcomes coincide with differences in conditions; the comparison does not establish causes." }));
     if (!available) { add(box, el("p", { class: "muted", text: "Conversations are not available in this browser." })); return; }
     if (!convs.length) { add(box, el("p", { class: "muted", text: "No conversations recorded in this project yet." })); return; }
-    const cond = (id) => { const x = (A.CONDITIONS || []).find((y) => y.id === id); return x ? x.n + ". " + x.name : "Build tab prompt"; };
+    const cond = (id) => { const x = (A.CONDITIONS || []).find((y) => y.id === id); return x ? x.n + ". " + x.name : "Research Design prompt"; };
     const tb = el("tbody");
     convs.forEach((c) => {
       const id = "cmp-" + c.id, cb = el("input", { type: "checkbox", id }); cb.checked = compareIds.includes(c.id);

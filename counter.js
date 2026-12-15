@@ -1,7 +1,7 @@
 /* Scholarly Prompt Lab: visit counter.
    When the Lab is opened online, one visit is counted by GoatCounter (goatcounter.com), a privacy-friendly,
    open-source counter. It receives four things only: the page address, the website that linked here,
-   the screen size and, when a link carries one, a campaign label such as ?ref=harvard.
+   the screen size and, when a link carries one, a campaign label such as ?ref=newsletter.
    It never reads what the researcher types or loads, sets no cookies, and does not record who anyone is.
    No visit is counted when the browser asks sites not to track it, when the Lab is opened from a file
    or on this computer for development, or while offline.

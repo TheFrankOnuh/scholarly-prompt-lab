@@ -477,10 +477,10 @@ test("the schema lists every claim development and observation category the Lab 
   assert.deepEqual(sc.$defs.turn.properties.developments.items.properties.type.enum.slice().sort(), Object.keys(P.FLAG_LABELS).sort());
 });
 
-/* ---------- 1.9.0: Log and evaluate, and the research conversation empty state ---------- */
-test("Log and evaluate uses the approved wording, a record-type switch, and an empty state with two actions", () => {
+/* ---------- 1.9.0: Log and evaluate (Research Interaction from 1.12.0), and the research conversation empty state ---------- */
+test("Research Interaction uses the approved wording, a record-type switch, and an empty state with two actions", () => {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  for (const s of ["<h2>Log and evaluate</h2>", "Document AI-generated outputs and research conversations, verify supporting evidence and evaluate the results. Saved records inform your Sensitivity study and Methods report.",
+  for (const s of ["<h2>Research Interaction</h2>", "Document AI-generated outputs and research conversations, verify supporting evidence and evaluate the results. Saved records inform your Sensitivity study and Methods report.",
     ">Record type<", ">Single output<", ">Research conversation<", "<h2 id=\"convTitle\">Research conversations</h2>",
     "Document your interactions with AI, including the initial prompt, subsequent researcher prompts, corresponding responses and available system metadata.",
     "Compare AI-generated session records with the original conversation. Any discrepancies are retained for scholarly examination.",

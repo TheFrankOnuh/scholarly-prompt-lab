@@ -4,7 +4,7 @@ Teaching Mode applies the Lab's research methods to teaching without changing th
 
 ## Research methodology (unchanged)
 
-In Research Mode the researcher designs a prompt, may compare prompt conditions in a sensitivity study, records research conversations with their Claim History, and evaluates outputs against six research criteria. The object of evaluation is a **research output**: is it faithful to the sources, transparent about uncertainty, and so on. The Methods report documents that process.
+In Research Mode the researcher designs a prompt, may compare prompt conditions in a sensitivity study, records research conversations with their Claim History, and evaluates outputs against six research criteria. The object of evaluation is a **research output**: is it faithful to the sources, transparent about uncertainty, and so on. The Methods Report documents that process.
 
 None of this changes in Teaching Mode. The six research criteria keep their meaning and are never combined with educational judgements. Research projects are read, or copied when the user explicitly asks, but never modified by Teaching Mode. Automated tests check that the research criteria and the teaching cases are byte-for-byte unchanged.
 

@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   var KEY = "spl.ui.mode";
-  var MODULES = ["teaching-core.js", "teaching-analysis.js", "teaching-reports.js", "teaching-library.js", "teaching.js"];
+  var MODULES = ["teaching-core.js", "teaching-analysis.js", "teaching-reports.js", "teaching-library.js", "teaching-legacy.js", "teaching.js"];
   var $ = function (id) { return document.getElementById(id); };
   var btnR = $("modeResearch"), btnT = $("modeTeaching"), rootEl = $("teachingRoot");
   if (!btnR || !btnT || !rootEl) return;

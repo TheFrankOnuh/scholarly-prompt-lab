@@ -4,7 +4,7 @@
 
 Teaching records are kept only in the browser on your device, in an IndexedDB database called `spl-teaching`, separate from research projects (which use `spl.*` keys in local storage and the `spl-conversations` database). If IndexedDB is unavailable, Teaching Mode falls back to ordinary local storage under keys beginning `spl.teaching.` and says so.
 
-There are two workspaces, stored separately: your genuine teaching workspace and the Spark 2027 demonstration. Resetting the demonstration never touches the genuine workspace or any research project.
+There are two workspaces, stored separately: your genuine teaching workspace and the Teaching Demonstration. Resetting the demonstration never touches the genuine workspace or any research project.
 
 ## What is never done
 

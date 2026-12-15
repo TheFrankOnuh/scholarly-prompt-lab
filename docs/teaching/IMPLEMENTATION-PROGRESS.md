@@ -40,7 +40,7 @@ No failures existed before implementation.
 
 1. **Lazy loading.** Only `teaching-mode.js` (the mode switch) and `teaching.css` load with the page. The Teaching Mode modules are fetched the first time Teaching Mode is opened, following the precedent of `teaching-uc003.js`. They are in the offline copy.
 2. **Separate storage.** Teaching records are kept in their own IndexedDB database, `spl-teaching`, with a `localStorage` fallback under keys beginning `spl.teaching.`. Research storage is read, never written, except when the user explicitly creates a teaching copy of a project through the existing project functions.
-3. **Two workspaces.** Genuine teaching records and the Spark 2027 demonstration are separate stored workspaces. Resetting the demonstration replaces only the demonstration workspace.
+3. **Two workspaces.** Genuine teaching records and the Teaching Demonstration are separate stored workspaces. Resetting the demonstration replaces only the demonstration workspace.
 4. **No hidden research tabs.** The research navigation and panels are hidden with CSS while Teaching Mode is open; they are not removed or re-rendered, so unsaved research work stays in place.
 5. **Reuse.** Conversations, Claim History, branching, follow-up classifications, record validation, transcript parsing and quotation checks come from `LAB_PROTOCOL`, `LAB_CHECKS` and `LAB_CONV`. Teaching Mode stores read-only snapshots of research records, with their identifiers.
 
@@ -59,7 +59,7 @@ No failures existed before implementation.
 | 9. Comparative assessment dashboard | Done | `aa43895`, `2d3bc8e` |
 | 10. Classroom management and reports | Done | `aa43895`, `2d3bc8e` |
 | 11. Research configuration and dataset export | Done | `aa43895`, `2d3bc8e` |
-| 12. Teaching activities and Spark demonstration | Done | `aa43895` |
+| 12. Teaching activities and the demonstration | Done | `aa43895` |
 | 13. Accessibility, responsive design and offline verification | Done | `2d3bc8e` |
 | 14. Complete regression testing and documentation | Done | the documentation commit that follows `2d3bc8e` |
 
@@ -71,7 +71,7 @@ No failures existed before implementation.
 | `teaching-core.js` | Data model, schemas, normalisation, imports and exports (`LAB_TEACHING`) |
 | `teaching-analysis.js` | Framework, annotation rules, differences, claim timelines, evidence map, defence questions, comparison (`LAB_TEACHING_ANALYSIS`) |
 | `teaching-reports.js` | Teaching reports, CSV, gradebook, research dataset (`LAB_TEACHING_REPORTS`) |
-| `teaching-library.js` | Six teaching activities and the Spark 2027 demonstration (`LAB_TEACHING_LIBRARY`) |
+| `teaching-library.js` | Six teaching activities and the Teaching Demonstration (`LAB_TEACHING_LIBRARY`) |
 | `teaching.js` | The Teaching Mode interface and its storage (`LAB_TEACHING_UI`) |
 | `teaching.css` | Teaching Mode styles, all scoped |
 | `tests/teaching-core.test.js`, `tests/teaching-analysis.test.js`, `tests/teaching-integration.test.js` | Automated tests (run in CI) |

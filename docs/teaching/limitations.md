@@ -25,4 +25,4 @@
 
 ## Evidence base
 
-The Spark 2027 demonstration and all worked examples are constructed and fictional. No real student data was used in building or testing Teaching Mode.
+The Teaching Demonstration and all worked examples are constructed and fictional. No real student data was used in building or testing Teaching Mode.

@@ -22,7 +22,7 @@ All Teaching Mode files are UTF-8 JSON with a `format` marker, a `schemaVersion`
 | `spl-teaching-research-dataset` | `.json` | Research configuration | Codings, participants, conditions, occasions, dictionary, readme |
 | `spl-teaching-report` | `.json` | Teaching reports | One report's sections, redacted as chosen |
 
-Reports are also written as Word (`.doc`, HTML with Office namespaces, as the Methods report), PDF (through the browser's print dialogue, A4) and Markdown. Gradebook records, annotations and the research dataset are written as CSV with a byte-order mark; cells beginning `=`, `+`, `-`, `@` or a tab are prefixed with an apostrophe so that spreadsheets do not run them as formulas.
+Reports are also written as Word (`.doc`, HTML with Office namespaces, as the Methods Report), PDF (through the browser's print dialogue, A4) and Markdown. Gradebook records, annotations and the research dataset are written as CSV with a byte-order mark; cells beginning `=`, `+`, `-`, `@` or a tab are prefixed with an apostrophe so that spreadsheets do not run them as formulas.
 
 ## Research Session Records
 

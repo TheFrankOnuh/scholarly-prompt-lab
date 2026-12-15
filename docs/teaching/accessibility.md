@@ -15,9 +15,9 @@ Teaching Mode follows the Lab's existing design system: the same fonts (served b
 
 ## Automated checks
 
-Run with axe-core 4 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on all sixteen Teaching Mode areas of the Spark 2027 demonstration, at desktop (1440 × 900), tablet (iPad) and phone (iPhone 13) sizes, in light and dark themes (dark at desktop size), with a check for sideways scrolling of the page. Script: `tests/e2e/teaching-accessibility.e2e.js`.
+Run with axe-core 4 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on every Teaching Mode area of the Teaching Demonstration, at desktop (1440 × 900), tablet (iPad) and phone (iPhone 13) sizes, in light and dark themes (dark at desktop size), with a check for sideways scrolling of the page. Script: `tests/e2e/teaching-accessibility.e2e.js`.
 
-Result on 14 December 2026, after fixes: **no violations, no sideways page scrolling.** The first run found and led to fixes for: the contrast of the "rejected" tag; the report preview in dark mode (now always dark text on a white page, as in the Methods report); accessible names of some buttons that did not contain their visible text (WCAG 2.5.3); and a scrollable dot plot that could not be reached by keyboard.
+Result on 14 December 2026, after fixes: **no violations, no sideways page scrolling.** The first run found and led to fixes for: the contrast of the "rejected" tag; the report preview in dark mode (now always dark text on a white page, as in the Methods Report); accessible names of some buttons that did not contain their visible text (WCAG 2.5.3); and a scrollable dot plot that could not be reached by keyboard.
 
 ## Not yet done
 

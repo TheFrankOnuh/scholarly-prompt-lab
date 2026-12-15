@@ -6,7 +6,7 @@ This guide follows one activity from design to reports. Everything happens in yo
 
 Choose **Teaching Mode** in the project bar. Your research project is saved first and stays exactly as it was; choose **Research Mode** to return to it. Teaching Mode remembers the area you were in.
 
-The workspace menu beside "Teaching Mode" switches between **My teaching workspace** (your genuine records) and the **Spark 2027 demonstration** (fictional records). The two are stored separately.
+The workspace menu beside "Teaching Mode" switches between **My teaching workspace** (your genuine records) and the **Teaching Demonstration** (fictional records). The two are stored separately.
 
 Keep the perspective on **Instructor**. The Student perspective shows what a student sees; it is a local view, not access control.
 
@@ -14,7 +14,7 @@ Keep the perspective on **Instructor**. The Student perspective shows what a stu
 
 Class and reports → Class overview.
 
-1. **Add a course**: code, title and term (for example WRIT 1000, Introduction to Academic Writing, Spring 2027).
+1. **Add a course**: code, title and term (for example WRIT 100, Introduction to Academic Writing, Spring 2027).
 2. **Add students.** Three ways:
    - *Import a roster (CSV).* A header row naming an identifier column (`identifier`, `pseudonym` or `id`), and optionally `name` and `group`. Any other column, such as an e-mail address, is ignored and never stored. Duplicate identifiers are reported and not added.
    - *Add a student* one at a time, with or without a name.

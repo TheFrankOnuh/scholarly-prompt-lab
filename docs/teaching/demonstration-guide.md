@@ -1,15 +1,15 @@
-# Spark 2027 workshop guide
+# Teaching Demonstration: facilitator guide
 
 ## The Prompt as Method: Assessing Student Thinking When AI Can Ask the Questions Too
 
-University of Lethbridge Spark Teaching Symposium, April 2027. A guided 45-minute demonstration of Teaching Mode in Scholarly Prompt Lab.
+A guided 45-minute demonstration of Teaching Mode in Scholarly Prompt Lab, for a seminar with colleagues or a teaching development session.
 
-**All four students and every AI response in the demonstration are fictional, constructed for the workshop. Nothing in it is an empirical finding.** The source excerpts are the verified excerpts used in the Lab's teaching cases SPL-UC-001 and SPL-UC-003.
+**All four students and every AI response in the demonstration are fictional, constructed for teaching. Nothing in it is an empirical finding.** The source excerpts are the verified excerpts used in the Lab's teaching cases SPL-UC-001 and SPL-UC-003.
 
 ## Before the session
 
 1. Open Scholarly Prompt Lab once while online, so that it is saved for offline use (the footer says when it is ready), or install it.
-2. Choose **Teaching** in the mode switch, then **Overview → Spark 2027 workshop → Open the demonstration**. The demonstration is a separate workspace; it never touches genuine teaching or research records.
+2. Choose **Teaching** in the mode switch, then **Resources → Teaching Demonstration → Open the demonstration**. The demonstration is a separate workspace; it never touches genuine teaching or research records.
 3. Check that **Present** opens the presentation view. Use the arrow buttons or the keys ← and → to move between stages.
 4. If the demonstration has been changed in an earlier rehearsal, use **Reset demonstration**. Only the demonstration workspace is restored.
 5. No AI service, account or network connection is needed during the session.
@@ -42,6 +42,6 @@ University of Lethbridge Spark Teaching Symposium, April 2027. A guided 45-minut
 
 ## After the session
 
-Participants can download the six teaching activities from **Overview → Teaching resources** as student activity packages, and read the instructor guide in the repository (`docs/teaching/instructor-guide.md`).
+Participants can download the six teaching activities from **Resources → Teaching activities** as student activity packages, and read the instructor guide in the repository (`docs/teaching/instructor-guide.md`).
 
 Cite the software as: Onuh, F. Scholarly Prompt Lab [Computer software]. https://doi.org/10.5281/zenodo.24521711

@@ -1,5 +1,5 @@
 // Teaching Mode, analysis, reports and resources: the framework, annotation, claim defence, comparison, cohort, reports,
-// the research dataset, the six activities and the Spark 2027 demonstration. Also checks that the research side is unchanged.
+// the research dataset, the six activities and the Teaching Demonstration. Also checks that the research side is unchanged.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -163,7 +163,7 @@ test("the comparison is descriptive: no composite, no misleading numbers from mi
 
 function cohortOf(n) {
   const ws = T.emptyWorkspace("genuine", "2027-01-10T10:00:00.000Z");
-  const co = T.addCourse(ws, { code: "WRIT 1000" });
+  const co = T.addCourse(ws, { code: "WRIT 100" });
   const a = T.addActivity(ws, { title: "Cohort test", courseId: co.id, components: { baseline: true, conversation: true, defence: true, transfer: true }, rubric: A.defaultRubric(), baseline: { questions: [{ text: "Q?" }] } });
   const roster = "identifier,name\n" + Array.from({ length: n }, (_, i) => "S-" + String(i + 1).padStart(3, "0") + ",Student Name " + (i + 1)).join("\n");
   T.importRoster(ws, roster, co.id);
@@ -205,7 +205,7 @@ test("a larger cohort (300) is summarised quickly", () => {
 
 /* ---------- reports ---------- */
 test("student-facing reports never contain instructor notes, guidance, expected answers or observations", () => {
-  const ws = LIB.buildSpark(T, A, P, "test");
+  const ws = LIB.buildDemonstration(T, A, P, "test");
   for (const wb of ws.workbooks) {
     wb.instructorNotes = "CONFIDENTIAL-NOTE-" + wb.id;
     wb.claims["CL-001"].instructorObservations = "PRIVATE-OBSERVATION-" + wb.id;
@@ -221,7 +221,7 @@ test("student-facing reports never contain instructor notes, guidance, expected 
 });
 
 test("reports distinguish declarations, documented evidence, automated pointers and instructor judgements", () => {
-  const ws = LIB.buildSpark(T, A, P, "test");
+  const ws = LIB.buildDemonstration(T, A, P, "test");
   const md = R.toMarkdown(R.instructorAssessment(ws, ws.workbooks[1]));
   assert.match(md, /Student declaration/);
   assert.match(md, /Imported conversational evidence/);
@@ -236,12 +236,12 @@ test("reports distinguish declarations, documented evidence, automated pointers 
     assert.match(R.wordDoc(rep), /^﻿<html xmlns:o=/);
     assert.match(R.printDoc(rep), /@page\{size:A4/);
   }
-  assert.ok(R.activityReport(ws, "TA-SPARK27").sections.length > 3);
+  assert.ok(R.activityReport(ws, "TA-DEMO").sections.length > 3);
   assert.equal(R.REPORTS.length, 8);
 });
 
 test("redacted exports remove names and listed terms; HTML escapes imported text", () => {
-  const ws = LIB.buildSpark(T, A, P, "test");
+  const ws = LIB.buildDemonstration(T, A, P, "test");
   const wb = ws.workbooks[0];
   wb.feedback.text = "Well done, Chiamaka Example. <script>alert(1)</script>";
   wb.feedback.released = true;
@@ -305,7 +305,7 @@ test("every source passage in the teaching resources is verbatim from the Lab's 
   const existing = read("data.js") + read("teaching-uc003.js");
   const lines = new Set();
   for (const a of LIB.ACTIVITIES) a.sources.text.split("\n").concat(a.transfer.material.split("\n")).forEach((l) => lines.add(l));
-  const ws = LIB.buildSpark(T, A, P, "");
+  const ws = LIB.buildDemonstration(T, A, P, "");
   ws.activities[0].sources.text.split("\n").concat(ws.activities[0].transfer.material.split("\n")).forEach((l) => lines.add(l));
   for (const l of lines) {
     const m = /^(?:P\d+(?: \([^)]*\))?): (.+)$/.exec(l);
@@ -313,8 +313,8 @@ test("every source passage in the teaching resources is verbatim from the Lab's 
   }
 });
 
-test("the Spark 2027 demonstration: four fictional students, comparable prompts, illustrative labels, and a deterministic reset", () => {
-  const a = LIB.buildSpark(T, A, P, "x"), b = LIB.buildSpark(T, A, P, "x");
+test("the Teaching Demonstration: four fictional students, comparable prompts, illustrative labels, and a deterministic reset", () => {
+  const a = LIB.buildDemonstration(T, A, P, "x"), b = LIB.buildDemonstration(T, A, P, "x");
   assert.equal(JSON.stringify(a), JSON.stringify(b), "rebuilding gives exactly the same dataset");
   assert.equal(a.kind, "demo");
   assert.equal(a.activities[0].title, "The Prompt as Method: Assessing Student Thinking When AI Can Ask the Questions Too");
@@ -338,14 +338,14 @@ test("the Spark 2027 demonstration: four fictional students, comparable prompts,
   assert.equal(bTl.find((r) => r.turn === "T004").aiInitiated, true, "Student B's revision is flagged as AI-initiated");
 });
 
-test("the workshop guide in the repository is the guide the Lab downloads", () => {
-  assert.equal(read("docs/teaching/spark-2027-workshop-guide.md"), LIB.WORKSHOP_GUIDE);
-  assert.match(LIB.WORKSHOP_GUIDE, /45/);
-  assert.match(LIB.WORKSHOP_GUIDE, /fictional/);
+test("the facilitator guide in the repository is the guide the Lab downloads", () => {
+  assert.equal(read("docs/teaching/demonstration-guide.md"), LIB.DEMONSTRATION_GUIDE);
+  assert.match(LIB.DEMONSTRATION_GUIDE, /45/);
+  assert.match(LIB.DEMONSTRATION_GUIDE, /fictional/);
 });
 
 test("the student learning report shows judgements and feedback only once feedback is released", () => {
-  const ws = LIB.buildSpark(T, A, P, "test");
+  const ws = LIB.buildDemonstration(T, A, P, "test");
   const wb = ws.workbooks[0];
   wb.feedback.text = "Your defence of CL-001 named the passage precisely.";
   T.setJudgement(wb, "defence", "critical_engagement", 3, "Named the counter-evidence and its limits.", "");
@@ -359,3 +359,4 @@ test("the student learning report shows judgements and feedback only once feedba
   assert.ok(md.includes("Instructor judgements") && md.includes(wb.feedback.text));
   assert.deepEqual(R.checkStudentReport(ws, wb, R.studentLearning(ws, wb)), []);
 });
+

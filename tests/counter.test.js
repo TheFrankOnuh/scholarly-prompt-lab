@@ -35,12 +35,12 @@ test("with no site name set, nothing is ever sent", () => {
 
 test("a visit sends only the page, the linking site, the screen and a campaign label", () => {
   const C = load("spl");
-  const u = new URL(C.visitUrl(live({ referrer: "https://www.linkedin.com/feed/update/12345?trk=abc", location: { protocol: "https:", hostname: "thefrankonuh.github.io", pathname: "/scholarly-prompt-lab/", search: "?ref=harvard&secret=x&utm_source=qr" } })));
+  const u = new URL(C.visitUrl(live({ referrer: "https://www.linkedin.com/feed/update/12345?trk=abc", location: { protocol: "https:", hostname: "thefrankonuh.github.io", pathname: "/scholarly-prompt-lab/", search: "?ref=newsletter&secret=x&utm_source=qr" } })));
   assert.equal(u.hostname, "spl.goatcounter.com");
   assert.deepEqual([...u.searchParams.keys()].sort(), ["p", "q", "r", "rnd", "s"]);
   assert.equal(u.searchParams.get("p"), "/scholarly-prompt-lab/");
   assert.equal(u.searchParams.get("r"), "https://www.linkedin.com/", "only the linking site, never the full address");
-  assert.equal(u.searchParams.get("q"), "?ref=harvard&utm_source=qr", "only campaign labels are kept");
+  assert.equal(u.searchParams.get("q"), "?ref=newsletter&utm_source=qr", "only campaign labels are kept");
   assert.equal(u.searchParams.get("s"), "1440,900,2");
 });
 

@@ -101,7 +101,7 @@
     });
     $("safeguards").append(el("div", { class: "sg-group" }, [el("h3", { text: grp }), box]));
   });
-  $("lgCondition").append(option("custom", "Prompt from the Build tab"));
+  $("lgCondition").append(option("custom", "Prompt from Research Design"));
   CONDITIONS.forEach((c) => $("lgCondition").append(option(c.id, "Study condition " + c.n + ": " + c.name)));
   $("lgCondition").value = "custom";
   L.criteria.forEach((c) => {
@@ -171,24 +171,28 @@
     openProposal({ kind: "discipline", name, group: "" });
   });
   // a visible way to add a discipline, alongside typing it into the list
-  function closeDiscAdd() { $("discAddForm").hidden = true; $("discAddBtn").setAttribute("aria-expanded", "false"); $("discNew").value = ""; $("discNewNote").textContent = ""; }
-  $("discAddBtn").addEventListener("click", () => {
-    if (!$("discAddForm").hidden) { closeDiscAdd(); return; }
-    $("discAddForm").hidden = false; $("discAddBtn").setAttribute("aria-expanded", "true"); $("discNew").focus();
-  });
-  $("discCancel").addEventListener("click", closeDiscAdd);
+  // The forms for adding a discipline or a theory live in Library. They are opened from Research Design, and after
+  // saving or cancelling the researcher returns to the step they came from.
+  let libReturn = false;
+  function toLibrary() { libReturn = !$("panel-build").hidden; showTab("tab-library"); }
+  function backFromLibrary(focusId) { if (!libReturn) return; libReturn = false; showTab("tab-build"); const f = $(focusId); if (f) f.focus(); }
+  function closeDiscAdd(back) { $("discAddForm").hidden = true; $("discAddBtn").setAttribute("aria-expanded", "false"); $("discNew").value = ""; $("discNewNote").textContent = ""; if (back) backFromLibrary("discipline"); }
+  function openDiscAdd() { toLibrary(); $("discAddForm").hidden = false; $("discAddBtn").setAttribute("aria-expanded", "true"); $("discNew").focus(); }
+  $("discAddBtn").addEventListener("click", openDiscAdd);
+  $("libDiscOpen").addEventListener("click", () => { libReturn = false; $("discAddForm").hidden = false; $("discNew").focus(); });
+  $("discCancel").addEventListener("click", () => closeDiscAdd(true));
   function saveNewDiscipline(propose) {
     const name = $("discNew").value.trim().replace(/\s+/g, " ");
     if (name.length < 3) { $("discNewNote").textContent = "Type the name of the discipline first."; $("discNew").focus(); return; }
     const existing = allDisciplines().flatMap((g) => g.items).find((d) => discNorm(d) === discNorm(name));
     const mine = myDisciplines.some((d) => discNorm(d) === discNorm(name));
     if (existing && !mine) {
-      chooseDiscipline(existing); closeDiscAdd();
+      chooseDiscipline(existing); closeDiscAdd(true);
       flash("buildStatus", "\u201c" + existing + "\u201d is already in the list, so it has been selected for you.");
       return;
     }
     addDiscipline(existing || name);
-    closeDiscAdd();
+    closeDiscAdd(!propose);
     if (propose) openProposal({ kind: "discipline", name: existing || name, group: "" });
   }
   $("discSave").addEventListener("click", () => saveNewDiscipline(false));
@@ -606,6 +610,7 @@
     dupAckFor = t.n.toLowerCase();
   }
   function openAddTheory(name) {
+    if ($("panel-library").hidden) toLibrary();
     editingTheory = null;
     $("ntSave").textContent = "Save and select";
     $("addTheoryForm").hidden = false;
@@ -614,15 +619,18 @@
     $("ntField").value = theoryField !== "all" && theoryField !== "selected" ? theoryField : "mine";
     $("ntName").focus();
   }
-  function closeAddTheory() {
+  function closeAddTheory(back) {
+    if (back) backFromLibrary("theorySearch");
     $("addTheoryForm").hidden = true;
     $("addTheoryBtn").setAttribute("aria-expanded", "false");
     ["ntName", "ntThinkers", "ntFocus", "ntWAuthors", "ntWYear", "ntWTitle", "ntWPub", "ntWPages", "ntConcepts"].forEach((i) => ($(i).value = ""));
     $("ntSources").open = false; editingTheory = null;
     $("ntDup").hidden = true; $("ntDup").replaceChildren(); dupAckFor = "";
   }
-  $("addTheoryBtn").addEventListener("click", () => ($("addTheoryForm").hidden ? openAddTheory("") : closeAddTheory()));
-  $("ntCancel").addEventListener("click", closeAddTheory);
+  $("addTheoryBtn").addEventListener("click", () => openAddTheory(""));
+  $("libTheoryOpen").addEventListener("click", () => { libReturn = false; openAddTheory(""); });
+  $("ntCancel").addEventListener("click", () => closeAddTheory(true));
+  $("libBack").addEventListener("click", () => { closeAddTheory(false); closeDiscAdd(false); showTab("tab-build"); $("tab-build").focus(); });
   /* ---------- duplicate detection for researcher-added theories ---------- */
   const NAME_STOP = new Set(["the", "of", "a", "an", "and", "theory", "theories", "approach", "s", "on", "in"]);
   function nameWords(x) { return norm(x).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !NAME_STOP.has(w)); }
@@ -664,7 +672,7 @@
       if (already) b.disabled = true;
       b.addEventListener("click", () => {
         if (!selectedTheories.includes(t.id)) selectedTheories.push(t.id);
-        closeAddTheory();
+        closeAddTheory(true);
         theoryQuery = ""; $("theorySearch").value = ""; theoryField = "selected";
         renderTheoryPicker(); renderBuild();
       });
@@ -701,7 +709,7 @@
     myTheories.unshift(t);
     store.set(KEY_THEORIES, myTheories);
     if (!selectedTheories.includes(t.id)) selectedTheories.push(t.id);
-    closeAddTheory();
+    closeAddTheory(true);
     theoryQuery = ""; $("theorySearch").value = ""; theoryField = "selected";
     renderTheoryPicker(); renderBuild();
   });
@@ -1098,7 +1106,7 @@
     const link = el("a", { href: GUIDE + "#" + x.guideAnchor, target: "_blank", rel: "noopener", text: "teaching guide" });
     box.replaceChildren(
       el("strong", { text: "Teaching case " + x.teachingCase + " (version " + x.caseVersion + "): " + x.caseTitle + ". " }),
-      "The worked responses and illustrative scores for this case are in the ", link, ". " + TEACHING_NOTICE + " Keep teaching specimens separate from the live output log: record only the responses you obtain from AI systems in Log & evaluate.");
+      "The worked responses and illustrative scores for this case are in the ", link, ". " + TEACHING_NOTICE + " Keep teaching specimens separate from the live output log: record only the responses you obtain from AI systems in Research Interaction.");
   }
   function renderBuild() {
     renderTeachingNotice();
@@ -1181,7 +1189,7 @@
           const sid = PROTO.newSessionId(), full = PROTO.withProtocol(text, { session: sid, reminders: s.convReminders, initialRecord: s.convInitial });
           copy(full, "st_" + c.id);
           window.LAB_CONV.registerSession({ sessionId: sid, prompt: full, copiedAt: new Date().toISOString(), reminders: s.convReminders, initialRecord: s.convInitial, question: s.question, sourceText: s.sourceText, sourceDesc: s.sourceDesc, condition: c.id, titleSuffix: " (condition " + c.n + ": " + c.name + ")" })
-            .then(() => flash("st_" + c.id, "Copied with the protocol. Session " + sid + " is ready in Log and evaluate, under Research conversation, as condition " + c.n + "."), () => flash("st_" + c.id, "Copied, but this browser could not store the session."));
+            .then(() => flash("st_" + c.id, "Copied with the protocol. Session " + sid + " is ready in Research Interaction, under Research conversation, as condition " + c.n + "."), () => flash("st_" + c.id, "Copied, but this browser could not store the session."));
         });
       }
       wrap.append(el("div", { class: "card" }, [
@@ -1301,7 +1309,7 @@
     if (ev.remote && (ev.key === KEY_LOG || ev.key === KEY_SRC)) { sources = store.get(KEY_SRC, {}) || {}; log = loadLog(); renderLog(); }
   });
 
-  function condName(id) { const c = CONDITIONS.find((x) => x.id === id); return c ? c.n + ". " + c.name : "Build tab prompt"; }
+  function condName(id) { const c = CONDITIONS.find((x) => x.id === id); return c ? c.n + ". " + c.name : "Research Design prompt"; }
   function countsScore(e, id) {
     // only confirmed or researcher-entered scores count; entries from older versions have no status and count
     const st = e.scoreStatus && e.scoreStatus[id];
@@ -1403,7 +1411,7 @@
     const r = checks;
     box.append(el("h3", { text: "Automatic checks" }));
     if (!r.hasSource) {
-      box.append(el("p", { class: "ac-note", text: "No source text is loaded in the Build tab, so quotations cannot be checked. Load or paste your sources there, then come back: the checks re-run automatically." }));
+      box.append(el("p", { class: "ac-note", text: "No source text is loaded in Research Design, so quotations cannot be checked. Load or paste your sources there, then come back: the checks re-run automatically." }));
     }
     const stat = (n, label, cls) => el("div", { class: "ac-stat " + (cls || "") }, [el("b", { text: String(n) }), el("span", { text: label })]);
     const Q = r.quotations.length;
@@ -1432,7 +1440,7 @@
       d.append(ul);
       box.append(d);
     }
-    const note = el("p", { class: "ac-note", text: "Checked in your browser against the source text in the Build tab (" + r.sourceWords.toLocaleString() + " words). A matching quotation shows only that the same words appear in your source. It does not establish that a claim is accurate or that an interpretation is sound. " });
+    const note = el("p", { class: "ac-note", text: "Checked in your browser against the source text in Research Design (" + r.sourceWords.toLocaleString() + " words). A matching quotation shows only that the same words appear in your source. It does not establish that a claim is accurate or that an interpretation is sound. " });
     const b = el("button", { type: "button", class: "ghost small-btn", text: "Reset \u201cIdentified errors\u201d to these results" });
     b.addEventListener("click", () => { if ($("lgErrors").value.trim() === lastAutoErrors.trim() || confirm("Replace what is in \u201cIdentified errors\u201d, including anything you typed there?")) refreshErrors(true); });
     note.append(b);
@@ -1697,7 +1705,7 @@
       log = log.concat(incoming);
       const saved = saveLog();
       renderLog();
-      if (design && confirm("This file also contains a research design. Load it into the Build tab? (Your current design will be replaced.)")) {
+      if (design && confirm("This file also contains a research design. Load it into Research Design? (Your current design will be replaced.)")) {
         $("example").value = "";
         writeState(design); renderBuild();
       }
@@ -1950,7 +1958,7 @@
       // the session is registered in Log & evaluate with the exact prompt and the time it was copied
       window.LAB_CONV.registerSession({ sessionId: s.convSession, prompt: text, copiedAt: new Date().toISOString(), reminders: s.convReminders, initialRecord: s.convInitial, question: s.question, sourceText: s.sourceText, sourceDesc: s.sourceDesc })
         .then((msg) => { if (msg) flash("sessionStatus", msg); })
-        .catch(() => flash("sessionStatus", "The prompt was copied, but this browser could not store the session. Record the conversation in Log & evaluate by transcript."));
+        .catch(() => flash("sessionStatus", "The prompt was copied, but this browser could not store the session. Record the conversation in Research Interaction by transcript."));
     }
   });
   $("newSession").addEventListener("click", () => {
@@ -1983,6 +1991,7 @@
     });
     try { history.replaceState(null, "", "#" + id.replace("tab-", "")); } catch (e) { /* ignore */ }
     if (id === "tab-study") renderStudy();
+    if (id === "tab-claims" && window.LAB_CONV && window.LAB_CONV.renderProjectClaims) window.LAB_CONV.renderProjectClaims($("projectClaims"));
     if (id === "tab-report" && window.LAB_REPORT) window.LAB_REPORT.show();
     if (id === "tab-log" && $("lgOutput").value.trim() && $("lgOutput").value !== lastChecked) runChecks();
   }
@@ -2054,7 +2063,7 @@
   // the automatic quotation checks, for one AI response in a conversation: a summary and suggestions only, never a score
   function checkOutput(text) {
     const s = readState();
-    if (!s.sourceText.trim()) return { summary: "No source text is loaded in Build, so quotations cannot be checked.", suggested: {} };
+    if (!s.sourceText.trim()) return { summary: "No source text is loaded in Research Design, so quotations cannot be checked.", suggested: {} };
     const r = CK.analyse(text, s.sourceText, buildPrompt(s, 4) + "\n" + s.question + "\n" + s.context), sg = CK.suggestScores(r), suggested = {};
     L.criteria.forEach((c) => { if (sg[c.id] && sg[c.id].score != null) suggested[c.id] = { score: sg[c.id].score, reason: sg[c.id].reason || "" }; });
     return { suggested, summary: r.quotations.length + " quotations checked against " + (r.sourceWords || 0) + " words of source text: " + r.exact + " exact, " + r.near + " with different wording, " + (r.missing + r.termsMissing.length) + " not found" +
@@ -2062,6 +2071,6 @@
   }
   const evalPrompt = (prompt, output) => CK.evaluatorPrompt({ prompt, source: readState().sourceText.trim(), output, criteria: L.criteria });
   const parseEval = (text) => CK.parseEvaluatorReply(text, L.criteria);
-  window.LAB_APP = { VERSION, RELEASE, sha256, flush, promptText, BLANK, L, CONDITIONS, readState, getLog: () => log, fullPrompt, coverage, harvard, theoryLines, condName, techniqueOf, conventionFor, download, copy, flash, today, countsScore, checkOutput, evalPrompt, parseEval };
+  window.LAB_APP = { VERSION, RELEASE, sha256, flush, promptText, showTab, BLANK, L, CONDITIONS, readState, getLog: () => log, fullPrompt, coverage, harvard, theoryLines, condName, techniqueOf, conventionFor, download, copy, flash, today, countsScore, checkOutput, evalPrompt, parseEval };
   { const lv = document.getElementById("labVersion"); if (lv) lv.textContent = "Version " + VERSION + "."; }
 })();

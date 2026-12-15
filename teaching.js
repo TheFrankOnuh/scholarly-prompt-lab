@@ -187,7 +187,9 @@
     return store.get(kind).then((rec) => {
       let w = null, rev = 0;
       if (rec && rec.data) { const n = T.normaliseWorkspace(rec.data); if (n.ok) { w = n.workspace; rev = rec.rev || 0; } }
-      if (!w && kind === "demo") { w = LIB.buildSpark(T, A, P, VERSION); }
+      // a demonstration saved by version 1.11.0 is renamed in place, keeping any changes made to it
+      if (w && kind === "demo" && window.LAB_TEACHING_LEGACY) { const m = window.LAB_TEACHING_LEGACY.migrateDemo(w, now()); if (m.migrated) { w = m.workspace; S.migratedDemo = true; } }
+      if (!w && kind === "demo") { w = LIB.buildDemonstration(T, A, P, VERSION); }
       if (!w) w = T.emptyWorkspace("genuine");
       S.kind = kind; S.ws = w; S.rev = rev; S.dirty = !rec; S.conflict = false;
       S.recovery = null;
@@ -196,6 +198,7 @@
         if (r && r.data && (!rec || r.at > (rec.savedAt || ""))) S.recovery = r;
         else if (r) localStorage.removeItem("spl.teaching.recovery." + kind);
       } catch (e) { /* ignore */ }
+      if (S.migratedDemo) { S.migratedDemo = false; S.dirty = true; }
       if (S.dirty) return save();
     });
   }
@@ -203,7 +206,7 @@
     return save().then(() => loadKind(kind)).then(() => {
       S.activityId = ""; S.studentId = ""; S.claimId = "";
       pickDefaults(); renderAll(true);
-      announce(kind === "demo" ? "Opened the Spark 2027 demonstration workspace." : "Opened your teaching workspace.");
+      announce(kind === "demo" ? "Opened the Teaching Demonstration workspace." : "Opened your teaching workspace.");
     });
   }
   function pickDefaults() {
@@ -214,23 +217,46 @@
   }
 
   /* ---------- navigation ---------- */
-  const GROUPS = [
-    { id: "overview", label: "Overview", subs: [["home", "Teaching overview"], ["resources", "Teaching resources"], ["spark", "Spark 2027 workshop"]] },
-    { id: "activities", label: "Activities", subs: [["designer", "Activity designer"]], studentLabel: "My activities" },
-    { id: "work", label: "Student work", subs: [["baseline", "Independent baseline"], ["authorship", "Prompt authorship"], ["interaction", "Research interaction"], ["claims", "Claim analysis"], ["language", "Linguistic annotation"]], studentLabel: "My work" },
-    { id: "assess", label: "Assessment", subs: [["defence", "Independent claim defence"], ["transfer", "Transfer assessment"], ["feedback", "Assessment and feedback"]], studentLabel: "Defence and feedback" },
-    { id: "class", label: "Class and reports", subs: [["class", "Class overview"], ["reports", "Teaching reports"], ["research", "Research configuration"], ["data", "Data and backup"]], studentLabel: "Data and backup" }
+  // The instructor's areas follow the assessment process: evidence (Student Work, Claim Analysis), the test of it
+  // (Independent Claim Defence), then judgement (Assessment and Feedback). Reports, resources and data are secondary.
+  const INSTRUCTOR_GROUPS = [
+    { id: "overview", label: "Overview", subs: [["home", "Overview"], ["class", "Class overview"]] },
+    { id: "activities", label: "Activities", subs: [["designer", "Activity designer"]] },
+    { id: "work", label: "Student Work", subs: [["baseline", "Independent baseline"], ["authorship", "Prompt authorship"], ["interaction", "Research interaction"], ["language", "Linguistic annotation"]] },
+    { id: "claims", label: "Claim Analysis", subs: [["claims", "Claim analysis"]] },
+    { id: "defence", label: "Independent Claim Defence", subs: [["defence", "Independent Claim Defence"]] },
+    { id: "assess", label: "Assessment and Feedback", subs: [["feedback", "Assessment and feedback"], ["transfer", "Transfer assessment"]] },
+    { id: "reports", label: "Reports", secondary: true, subs: [["reports", "Reports"]] },
+    { id: "resources", label: "Resources", secondary: true, subs: [["resources", "Teaching activities"], ["demonstration", "Teaching Demonstration"]] },
+    { id: "data", label: "Data and backup", secondary: true, subs: [["data", "Data and backup"], ["research", "Research configuration"]] }
   ];
-  const STUDENT_SUBS = { overview: ["home", "resources"], class: ["data"] };
-  function subsOf(g) { const all = g.subs; if (instructor()) return all; const only = STUDENT_SUBS[g.id]; return only ? all.filter((s) => only.indexOf(s[0]) !== -1) : all; }
+  // A student's areas follow the student's tasks, in the order they are done.
+  const STUDENT_GROUPS = [
+    { id: "activities", label: "My activities", subs: [["designer", "My activities"], ["home", "How this works"], ["resources", "Teaching activities"]] },
+    { id: "baseline", label: "My baseline", subs: [["baseline", "Independent baseline"]] },
+    { id: "interaction", label: "My research interaction", subs: [["authorship", "Prompt authorship"], ["interaction", "Research interaction"], ["language", "Linguistic annotation"]] },
+    { id: "claims", label: "My claims", subs: [["claims", "My claims"]] },
+    { id: "defence", label: "Claim defence", subs: [["defence", "Claim defence"], ["transfer", "Transfer exercise"]] },
+    { id: "feedback", label: "Feedback", subs: [["feedback", "Feedback"]] },
+    { id: "data", label: "Data and backup", secondary: true, subs: [["data", "Data and backup"]] }
+  ];
+  // areas renamed since version 1.11.0, so that saved links and bookmarks still arrive where they meant to
+  const OLD_SUBS = (window.LAB_TEACHING_LEGACY && window.LAB_TEACHING_LEGACY.AREAS) || {};
+  function groups() { return instructor() ? INSTRUCTOR_GROUPS : STUDENT_GROUPS; }
+  function subsOf(g) { return g.subs; }
+  function groupOfSub(sub) { return groups().filter((g) => g.subs.some((x) => x[0] === sub))[0] || null; }
 
-  let nav = null;
+  let nav = null, navFor = "";
   function buildNav() {
-    if (nav) return;
+    const who = instructor() ? "instructor" : "student";
+    if (nav && navFor === who) return;
     const inner = document.querySelector(".site-header .header-inner");
+    if (nav) nav.remove();
+    navFor = who;
+    const GROUPS = groups();
     nav = h("nav", { class: "tabs tm-nav", role: "tablist", "aria-label": "Teaching Mode sections", "aria-orientation": "vertical" });
     GROUPS.forEach((g, i) => {
-      const b = h("button", { type: "button", role: "tab", id: "ttab-" + g.id, "aria-controls": "tmPanel", "aria-selected": "false", tabIndex: -1 });
+      const b = h("button", { type: "button", role: "tab", id: "ttab-" + g.id, "aria-controls": "tmPanel", "aria-selected": "false", tabIndex: -1, class: g.secondary ? "tm-secondary" + (i && !GROUPS[i - 1].secondary ? " tm-secondary-first" : "") : "" });
       b.addEventListener("click", () => go(g.id));
       b.addEventListener("keydown", (e) => {
         const k = e.key;
@@ -244,16 +270,21 @@
     inner.appendChild(nav);
   }
   function renderNav() {
-    GROUPS.forEach((g) => {
+    groups().forEach((g) => {
       const b = document.getElementById("ttab-" + g.id);
-      b.textContent = instructor() ? g.label : (g.studentLabel || g.label);
+      if (!b) return;
+      b.textContent = g.label;
       const on = g.id === S.group;
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
     });
   }
   function go(group, sub, opts) {
-    const g = GROUPS.filter((x) => x.id === group)[0] || GROUPS[0];
+    const GROUPS = groups();
+    if (sub && OLD_SUBS[sub]) sub = OLD_SUBS[sub];
+    // an area is found by its own name first, so links of earlier versions, and links between perspectives, still work
+    const bySub = sub ? groupOfSub(sub) : null;
+    const g = bySub || GROUPS.filter((x) => x.id === group)[0] || GROUPS[0];
     const subs = subsOf(g);
     S.group = g.id;
     S.sub = sub && subs.some((s) => s[0] === sub) ? sub : (S.group === group && subs.some((s) => s[0] === S.sub) ? S.sub : subs[0][0]);
@@ -273,20 +304,20 @@
     if (!S.ws) return;
     buildNav(); renderNav();
     rootEl.textContent = "";
-    const g = GROUPS.filter((x) => x.id === S.group)[0];
+    const g = groups().filter((x) => x.id === S.group)[0] || groups()[0];
     const persp = h("div", { class: "tm-persp", role: "group", "aria-label": "Workspace perspective" },
-      h("span", { class: "tm-label", text: "Perspective" }),
+      h("span", { class: "tm-label", text: "View as" }),
       ["instructor", "student"].map((p) => h("button", { type: "button", class: "tm-seg", "aria-pressed": S.ws.settings.perspective === p ? "true" : "false", text: p === "instructor" ? "Instructor" : "Student",
         on: { click: () => { if (S.ws.settings.perspective === p) return; S.ws.settings.perspective = p; touch(); pickDefaults(); go(S.group, S.sub); announce((p === "instructor" ? "Instructor" : "Student") + " workspace."); } } })));
     const wsSel = h("select", { id: "tmKind", "aria-label": "Teaching workspace", on: { change: (e) => switchKind(e.target.value) } },
-      h("option", { value: "genuine", text: "My teaching workspace", selected: S.kind === "genuine" }), h("option", { value: "demo", text: "Spark 2027 demonstration", selected: S.kind === "demo" }));
+      h("option", { value: "genuine", text: "My teaching workspace", selected: S.kind === "genuine" }), h("option", { value: "demo", text: "Teaching Demonstration", selected: S.kind === "demo" }));
     add(rootEl, h("div", { class: "tm-shell" },
       h("div", { class: "tm-bar" },
         h("div", { class: "tm-bar-l" }, h("p", { class: "tm-mode-name" }, h("span", { class: "tm-badge", text: "Teaching Mode" }), " ", h("label", { for: "tmKind", class: "vh", text: "Teaching workspace" }), wsSel), persp),
         h("p", { class: "tm-save", id: "tmSave", role: "status", text: S.dirty ? "Unsaved changes…" : "Saved" })),
       h("p", { class: "tm-persp-note" }, instructor()
-        ? "Instructor workspace. Perspectives are local views on this device, not access control: anyone using this browser can switch. Student-facing exports never contain instructor notes or assessment guidance."
-        : "Student workspace. This is a local view on this device. Your work stays in this browser until you export it for your instructor."),
+        ? "Instructor view. “View as” is a local view on this device, not a login and not access control: anyone using this browser can switch. Student-facing exports never contain instructor notes or assessment guidance."
+        : "Student view. This is a local view on this device, not a login. Your work stays in this browser until you export it for your instructor."),
       h("div", { id: "tmBanner" }),
       subsOf(g).length > 1 ? subNav(g) : null,
       h("section", { class: "tm-panel", id: "tmPanel", role: "tabpanel", "aria-labelledby": "ttab-" + S.group, tabindex: "-1" }),
@@ -297,7 +328,7 @@
   }
   function subNav(g) {
     const subs = subsOf(g);
-    const list = h("div", { class: "tm-subnav", role: "tablist", "aria-label": (instructor() ? g.label : (g.studentLabel || g.label)) + " areas" });
+    const list = h("div", { class: "tm-subnav", role: "tablist", "aria-label": g.label + " areas" });
     subs.forEach((s, i) => {
       const on = s[0] === S.sub;
       const b = h("button", { type: "button", role: "tab", id: "tsub-" + s[0], "aria-selected": on ? "true" : "false", tabIndex: on ? 0 : -1, text: s[1], "aria-controls": "tmPanel" });
@@ -316,13 +347,13 @@
     const b = document.getElementById("tmBanner");
     if (!b) return;
     b.textContent = "";
-    if (S.kind === "demo") add(b, h("div", { class: "notice tm-demo" }, h("strong", { text: "Spark 2027 demonstration workspace. " }),
-      "All students and AI responses here are fictional, constructed for the workshop. Changes here never affect genuine teaching or research records. ",
+    if (S.kind === "demo") add(b, h("div", { class: "notice tm-demo" }, h("strong", { text: "Teaching Demonstration workspace. " }),
+      "All students and AI responses here are fictional, constructed for teaching. Changes here never affect genuine teaching or research records. ",
       btn("Present", () => present(0)), " ", btn("Return to my teaching workspace", () => switchKind("genuine"))));
     if (S.conflict) add(b, h("div", { class: "notice warn", role: "alert" }, "This workspace was changed in another tab or window, so your latest changes were not saved over it. ",
       btn("Download my version as a backup file", () => download("teaching-workspace-unsaved-" + now().slice(0, 10) + ".json", JSON.stringify(T.backupFile(S.ws, VERSION), null, 2), "application/json")), " ",
       btn("Reload the saved version", () => { S.conflict = false; S.dirty = false; loadKind(S.kind).then(() => renderAll(true)); })));
-    if (S.quota) add(b, h("p", { class: "notice warn", role: "alert", text: "This browser's storage is full, so recent teaching work was NOT saved. Download a backup under Class and reports → Data and backup, then remove records you no longer need." }));
+    if (S.quota) add(b, h("p", { class: "notice warn", role: "alert", text: "This browser's storage is full, so recent teaching work was NOT saved. Download a backup under Data and backup, then remove records you no longer need." }));
     if (quotaWarn && !S.quota) add(b, h("p", { class: "notice warn", text: quotaWarn }));
     if (S.recovery) add(b, h("div", { class: "notice warn", role: "alert" }, "Unsaved teaching work from " + when(S.recovery.at) + " was kept when the page closed. ",
       btn("Restore it", () => { const n = T.normaliseWorkspace(S.recovery.data); if (n.ok) { S.ws = n.workspace; S.recovery = null; touch(); renderAll(true); announce("Unsaved work restored."); } }), " ",
@@ -420,7 +451,7 @@
     const bits = [aSel];
     if (instructor() && needStudent !== false) {
       const studs = w.students.filter((s) => !a || !a.courseId || s.courseId === a.courseId);
-      if (!studs.length) bits.push(h("div", { class: "tm-field" }, h("p", { class: "hint", text: "No students are on the roster for this activity's course." }), btn("Add students in Class overview", () => go("class", "class"))));
+      if (!studs.length) bits.push(h("div", { class: "tm-field" }, h("p", { class: "hint", text: "No students are on the roster for this activity's course." }), btn("Add students in Class overview", () => go("overview", "class"))));
       else bits.push(choose("Student", studs.map((s) => [s.id, T.displayName(w, s) + (s.illustrative ? " (fictional)" : "")]), () => S.studentId, (v) => { S.studentId = v; S.claimId = ""; rememberUi(); }, { rerender: true }));
     }
     return h("div", { class: "tm-context", role: "group", "aria-label": "Activity and student" }, bits);
@@ -443,19 +474,19 @@
   VIEWS.home = function () {
     const w = S.ws;
     if (!instructor()) return [
-      panelHead("Teaching overview", "Your instructor uses Teaching Mode to understand how you reason, not only what you or an AI system produced."),
+      panelHead("How this works", "Your instructor uses Teaching Mode to understand how you reason, not only what you or an AI system produced."),
       h("ol", { class: "tm-steps" },
         h("li", {}, h("strong", { text: "Open your activity. " }), "In My activities, open the activity package file from your instructor. It stays in this browser."),
         h("li", {}, h("strong", { text: "Record your starting point. " }), "Answer the independent baseline before using AI, if your activity includes one. Once submitted, your original answer is kept unchanged."),
         h("li", {}, h("strong", { text: "Document your inquiry. " }), "Say honestly how each prompt was produced. Using AI as your activity allows is expected; declaring it is not penalised. Add your research conversation."),
-        h("li", {}, h("strong", { text: "Explain your claims. " }), "In Claim analysis, explain why you accepted, rejected or qualified a claim, in your own words."),
+        h("li", {}, h("strong", { text: "Explain your claims. " }), "In My claims, explain why you accepted, rejected or qualified a claim, in your own words."),
         h("li", {}, h("strong", { text: "Submit. " }), "Export your submission file and give it to your instructor. Later you may receive defence questions to answer without AI.")),
       notice("Teaching Mode is not an AI detector and does not judge you automatically. Your instructor reads your work and makes every judgement."),
       glossary()
     ];
     const active = w.activities.filter((a) => a.status !== "archived").length;
     return [
-      panelHead("Teaching overview", "Teaching Mode is an educational extension of Scholarly Prompt Lab. It connects a student's documented inquiry with AI to an independent assessment of the student's own reasoning, centred on knowledge claims."),
+      panelHead("Overview", "Teaching Mode is an educational extension of Scholarly Prompt Lab. It connects a student's documented inquiry with AI to an independent assessment of the student's own reasoning, centred on knowledge claims."),
       h("div", { class: "tm-cols" },
         h("div", { class: "tm-col" }, h("h3", { text: "The problem it addresses" }),
           h("p", { text: "A student may submit a sophisticated sequence of prompts without independently possessing the competence those prompts express: an AI system can write the questions a student then asks another AI system. The sophistication of a prompt therefore cannot establish the reasoning ability of its apparent author." }),
@@ -466,19 +497,19 @@
       h("h3", { text: "Start here" }),
       h("div", { class: "tm-actions-grid" },
         actionCard("Create a teaching activity", "Design an activity, choose its elements and export a student package.", () => { go("activities"); setTimeout(newActivity, 0); }),
-        actionCard("Use a teaching resource", "Add one of six ready activities to your workspace.", () => go("overview", "resources")),
-        actionCard("Open the Spark 2027 demonstration", "Four fictional students; runs offline. Never touches genuine records.", () => switchKind("demo").then(() => go("overview", "spark"))),
-        actionCard("Set up a class", "Add a course and a pseudonymous roster, and import submissions.", () => go("class", "class"))),
+        actionCard("Use a teaching activity", "Add one of six ready activities to your workspace.", () => go("resources", "resources")),
+        actionCard("Open the Teaching Demonstration", "Four fictional students; runs offline. Never touches genuine records.", () => switchKind("demo").then(() => go("resources", "demonstration"))),
+        actionCard("Set up a class", "Add a course and a pseudonymous roster, and import submissions.", () => go("overview", "class"))),
       h("h3", { text: "This workspace" }),
       table(["Item", "Number"], [["Activities in use", String(active)], ["Courses", String(w.courses.length)], ["Students", String(w.students.length)], ["Student workbooks", String(w.workbooks.length)], ["Submissions waiting in the inbox", String(w.inbox.length)]], "Summary"),
       h("h3", { text: "The workflow" }),
       h("ol", { class: "tm-steps" },
         h("li", { text: "Design the activity (Activities), and export the student activity package." }),
         h("li", { text: "Students record an independent baseline, declare prompt authorship, and document a research conversation in Research Mode." }),
-        h("li", { text: "Import submissions (Class overview). Follow claims through Claim History (Claim analysis)." }),
-        h("li", { text: "Select claims, generate defence questions, review and approve them, and release them (Independent claim defence)." }),
-        h("li", { text: "Record responses, assess with the educational rubric, compare sources of evidence, and write feedback (Assessment and feedback)." }),
-        h("li", { text: "Export reports, gradebook records and, if configured, a pseudonymised research dataset (Class and reports)." })),
+        h("li", { text: "Import submissions (Overview, Class overview). Follow claims through Claim History (Claim Analysis)." }),
+        h("li", { text: "Select claims, generate defence questions, review and approve them, and release them (Independent Claim Defence)." }),
+        h("li", { text: "Record responses, assess with the educational rubric, compare sources of evidence, and write feedback (Assessment and Feedback)." }),
+        h("li", { text: "Export reports, gradebook records and, if configured, a pseudonymised research dataset (Reports; Data and backup)." })),
       notice("Research Mode is unchanged. Use the mode switch at the top to return to it at any time; teaching work is saved as you type."),
       glossary()
     ];
@@ -501,7 +532,7 @@
 
   VIEWS.resources = function () {
     return [
-      panelHead("Teaching resources", "Six complete activities. Each uses source excerpts already verified in the Lab's teaching cases and contains illustrative, constructed examples. Adding one makes a copy in your workspace; the original teaching cases SPL-UC-001, SPL-UC-002 and SPL-UC-003 in Research Mode are unchanged."),
+      panelHead("Teaching activities", "Six complete activities. Each uses source excerpts already verified in the Lab's teaching cases and contains illustrative, constructed examples. Adding one makes a copy in your workspace; the original teaching cases SPL-UC-001, SPL-UC-002 and SPL-UC-003 in Research Mode are unchanged."),
       LIB.ACTIVITIES.map((a) => {
         const n = T.normaliseActivity(a);
         return h("article", { class: "card tm-resource", "aria-labelledby": "res-" + a.library },
@@ -538,24 +569,24 @@
     }, () => announce("The teaching specimen could not be loaded."));
   }
 
-  VIEWS.spark = function () {
+  VIEWS.demonstration = function () {
     const inDemo = S.kind === "demo";
     return [
-      panelHead("Spark 2027 workshop", LIB.SPARK_TITLE + ". A guided 45-minute demonstration for the University of Lethbridge Spark Teaching Symposium, April 2027."),
+      panelHead("Teaching Demonstration", LIB.DEMONSTRATION_TITLE + ". A guided 45-minute demonstration of Teaching Mode, for a seminar with colleagues or a teaching development session."),
       h("p", { text: "Four fictional students answer the same research question with comparable prompts. Their authorship, baselines, claim defences and transfer answers differ. The demonstration shows that similar prompt sophistication can coexist with different levels of independently demonstrated competence, and why no single comparison establishes anything about an individual student." }),
       table(["Student", "Profile (fictional)"], LIB.STUDENTS.map((s) => ["Student " + s.key, s.summary]), "The four students"),
       h("div", { class: "actions" },
-        inDemo ? null : btn("Open the demonstration", () => switchKind("demo").then(() => go("overview", "spark")), ""),
+        inDemo ? null : btn("Open the demonstration", () => switchKind("demo").then(() => go("resources", "demonstration")), ""),
         btn("Present", () => (inDemo ? Promise.resolve() : switchKind("demo")).then(() => present(0)), inDemo ? "" : undefined),
         inDemo ? btn("Reset demonstration", resetDemo) : null,
-        btn("Download the workshop guide", () => download("spark-2027-workshop-guide.md", LIB.WORKSHOP_GUIDE, "text/markdown;charset=utf-8"))),
+        btn("Download the facilitator guide", () => download("teaching-demonstration-guide.md", LIB.DEMONSTRATION_GUIDE, "text/markdown;charset=utf-8"))),
       h("p", { class: "hint", text: "The demonstration is a separate workspace and runs without any network connection or AI service once the Lab is saved for offline use. Reset restores only the demonstration dataset; your genuine teaching and research records are never touched." }),
-      disclosure("Workshop guide", keep("pre", LIB.WORKSHOP_GUIDE, "tm-source"))
+      disclosure("Facilitator guide", keep("pre", LIB.DEMONSTRATION_GUIDE, "tm-source"))
     ];
   };
   function resetDemo() {
-    if (!confirm("Reset the Spark 2027 demonstration? Changes made in the demonstration workspace are discarded. Genuine teaching and research records are not affected.")) return;
-    const fresh = LIB.buildSpark(T, A, P, VERSION);
+    if (!confirm("Reset the Teaching Demonstration? Changes made in the demonstration workspace are discarded. Genuine teaching and research records are not affected.")) return;
+    const fresh = LIB.buildDemonstration(T, A, P, VERSION);
     const doIt = () => store.put("demo", JSON.parse(JSON.stringify(fresh)), S.kind === "demo" ? S.rev : 0).catch((e) => {
       if (e && e.conflict) return store.get("demo").then((rec) => store.put("demo", JSON.parse(JSON.stringify(fresh)), rec ? rec.rev : 0));
       throw e;
@@ -573,13 +604,13 @@
     S.present = n;
     const old = document.getElementById("tmPresent");
     if (old) old.remove();
-    const a = S.ws.activities.filter((x) => x.library === "SPARK-2027")[0] || S.ws.activities[0];
+    const a = S.ws.activities.filter((x) => x.library === "DEMONSTRATION")[0] || S.ws.activities[0];
     const wbs = S.ws.students.map((s) => wbFor(a.id, s.id)).filter(Boolean);
     const stage = h("div", { class: "tm-stage" });
     const nameOf = (wb) => (studentOf(wb.studentId) || {}).pseudonym;
-    if (n === 0) add(stage, [h("p", { class: "tm-kicker", text: "Spark Teaching Symposium · April 2027" }), h("h2", { text: LIB.SPARK_TITLE }),
+    if (n === 0) add(stage, [h("p", { class: "tm-kicker", text: "Scholarly Prompt Lab · Teaching Demonstration" }), h("h2", { text: LIB.DEMONSTRATION_TITLE }),
       h("p", { class: "tm-big", text: "A prompt can be written by an AI system. Its sophistication cannot establish what its apparent author understands." }),
-      h("p", {}, h("strong", { text: "Research question. " }), keep("span", a.question)), h("p", { class: "hint", text: "All four students and every AI response are fictional, constructed for the workshop." })]);
+      h("p", {}, h("strong", { text: "Research question. " }), keep("span", a.question)), h("p", { class: "hint", text: "All four students and every AI response are fictional, constructed for teaching." })]);
     if (n === 1) add(stage, [h("h2", { text: "Four comparable prompts" }), h("div", { class: "tm-four" }, wbs.map((wb) => h("div", { class: "tm-four-card" }, h("h3", { text: nameOf(wb) }),
       keep("p", wb.prompts[0].finalText, "tm-prompt"), h("p", { class: "tm-tag", text: "Declared: " + T.authorshipLabel(wb.prompts[0].authorship.category) }))))]);
     if (n === 2) add(stage, [h("h2", { text: "One claim, four conversations" }), h("p", { class: "hint", text: "CL-001: who made each change?" }),
@@ -622,6 +653,12 @@
     const t = document.querySelector('#tmPanel [data-f="act-title"]'); if (t) { t.focus(); t.select(); }
     announce("New activity created.");
   }
+  // A file made from the demonstration of version 1.11.0 is read under the demonstration's present names.
+  function parseFile(t) {
+    const p = T.parseJsonFile(t);
+    if (p.ok && window.LAB_TEACHING_LEGACY) { const u = window.LAB_TEACHING_LEGACY.upgradeFile(p.value); if (u.upgraded) p.value = u.file; }
+    return p;
+  }
   VIEWS.designer = function () {
     if (!instructor()) return myActivities();
     const w = S.ws;
@@ -647,7 +684,7 @@
   }
   function importActivityFile() {
     pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = T.parseJsonFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
       const r = T.importActivity(S.ws, p.value);
       if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
       touch(); S.activityId = r.activity.id; refresh();
@@ -666,7 +703,7 @@
       h("h3", { id: "edTitle", text: "Editing: " + (a0.title || "Untitled activity") }),
       h("p", { class: "hint", text: "Identifier " + a0.id + " · version " + a0.version + ". Edits are kept as you type; Save makes a new version, and earlier versions stay in the history." }),
       disclosure("1. Basics", [tf("Activity title", "title", { f: "act-title" }), choose("Course", courses, () => d.courseId, (v) => { d.courseId = v; const c = w.courses.filter((x) => x.id === v)[0]; if (c) { d.courseCode = c.code; d.courseTitle = c.title; } }, { rerender: true, hint: "Add courses in Class overview." }),
-        h("div", { class: "tm-grid2" }, tf("Course code", "courseCode", { placeholder: "e.g. WRIT 1000" }), tf("Course title", "courseTitle"), tf("Instructor name", "instructor"), tf("Academic discipline", "discipline"), tf("Academic level", "level"), tf("Activity duration", "duration"), tf("Assessment weighting", "weighting"))], true),
+        h("div", { class: "tm-grid2" }, tf("Course code", "courseCode", { placeholder: "e.g. HIST 210" }), tf("Course title", "courseTitle"), tf("Instructor name", "instructor"), tf("Academic discipline", "discipline"), tf("Academic level", "level"), tf("Activity duration", "duration"), tf("Assessment weighting", "weighting"))], true),
       disclosure("2. Learning design", [tf("Learning objectives (one per line)", "objectives", { multiline: true, rows: 4 }), tf("Assignment description", "description", { multiline: true, rows: 4 }), tf("Research question", "question", { multiline: true, rows: 2 }),
         tf("Key concepts (separated by semicolons)", "keyConcepts", { hint: "Used to propose conceptual questions in the claim defence when a concept appears in a claim." }), tf("Student instructions", "studentInstructions", { multiline: true, rows: 4 }),
         tf("Suggested prompts", "suggestedPrompts", { multiline: true, rows: 3, mono: true }), tf("Worked example", "workedExample", { multiline: true, rows: 3, hint: "Shown to students. Label any constructed material as illustrative." }), tf("Submission instructions", "submission", { multiline: true, rows: 2 })]),
@@ -725,7 +762,7 @@
   function rubricEditor(d) {
     const r = d.rubric;
     return disclosure("Educational rubric: " + r.name, [
-      hint("The rubric evaluates evidence about student learning. It is separate from the six research evaluation criteria in Log and evaluate, which evaluate research outputs, and the two are never combined."),
+      hint("The rubric evaluates evidence about student learning. It is separate from the six research evaluation criteria in Research Interaction, which evaluate research outputs, and the two are never combined."),
       check("Allow numerical levels (0–4) in reports", () => r.useScores, (v) => { r.useScores = v; }, { hint: "Off by default. Levels are ordinal: no averages or composites are calculated either way." }),
       r.dimensions.map((dm, i) => disclosure((dm.enabled ? "" : "(not used) ") + dm.name, [
         check("Use this dimension", () => dm.enabled, (v) => { dm.enabled = v; }),
@@ -745,7 +782,7 @@
     const w = S.ws;
     return [panelHead("My activities", "Open the activity package your instructor gave you. It is kept in this browser, with your work."),
       h("div", { class: "actions" }, btn("Open an activity package", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-        const p = T.parseJsonFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+        const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
         if (T.kindOf(p.value) === "activity") { if (!confirm("This is an instructor file, which may contain assessment guidance. Open it anyway? Ask your instructor for the student package if you are a student.")) return; }
         const r = T.openPackageAsStudent(w, p.value);
         if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
@@ -903,7 +940,7 @@
   }
 
   VIEWS.interaction = function () {
-    return [panelHead("Research interaction", "The research itself is done with the Lab's existing research functions: Build, the Sensitivity study, research conversations, Claim History and source verification. Teaching Mode keeps a copy of the conversation with its identifiers and never changes a research project."),
+    return [panelHead("Research interaction", "The research itself is done with the Lab's existing research functions: Research Design, the Sensitivity Study, research conversations, Claim History and source verification. Teaching Mode keeps a copy of the conversation with its identifiers and never changes a research project."),
       needWorkbook((wb, a) => {
         const out = [];
         out.push(h("h3", { text: "Research functions for this activity" }),
@@ -990,8 +1027,8 @@
   }
   function importRecordFile(wb) {
     pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = T.parseJsonFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
-      if (T.kindOf(p.value) !== "researchRecord") { announce("This is not a Research Session Record. Export one from Log and evaluate → Research conversation → Export."); return; }
+      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      if (T.kindOf(p.value) !== "researchRecord") { announce("This is not a Research Session Record. Export one from Research Interaction → Research conversation → Export."); return; }
       attachRecord(wb, p.value, { kind: "record_file", fileName: fs[0].name });
     }); }).catch(() => announce(FAIL.unreadable));
   }
@@ -1246,7 +1283,7 @@
   }
   function defenceStudent(wb, a) {
     const out = [h("div", { class: "actions" }, btn("Open a defence package", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-      const p = T.parseJsonFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+      const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
       const r = T.openDefencePackage(S.ws, p.value);
       if (!r.ok) { announce(r.reason === "unknown_activity" ? "Open the activity package for this activity first." : FAIL[r.reason] || FAIL.format); return; }
       S.activityId = r.activity.id; touch(); refresh(); announce("Defence questions opened.");
@@ -1354,7 +1391,7 @@
       String(w.students.filter((s) => s.courseId === c.id).length), String(w.activities.filter((a) => a.courseId === c.id).length),
       h("span", { class: "tm-row-actions" }, btn(c.archived ? "Restore" : "Archive", () => { c.archived = !c.archived; touch(); refresh(); }, undefined, { "aria-label": (c.archived ? "Restore " : "Archive ") + c.code }))]), "Courses") : hint("No courses yet."));
     const cc = uid("cc"), ct = uid("ct"), cterm = uid("cm");
-    out.push(disclosure("Add a course", [h("div", { class: "tm-grid2" }, h("div", { class: "tm-field" }, h("label", { for: cc, text: "Course code" }), h("input", { id: cc, type: "text", placeholder: "WRIT 1000" })),
+    out.push(disclosure("Add a course", [h("div", { class: "tm-grid2" }, h("div", { class: "tm-field" }, h("label", { for: cc, text: "Course code" }), h("input", { id: cc, type: "text", placeholder: "HIST 210" })),
       h("div", { class: "tm-field" }, h("label", { for: ct, text: "Course title" }), h("input", { id: ct, type: "text" })), h("div", { class: "tm-field" }, h("label", { for: cterm, text: "Academic term" }), h("input", { id: cterm, type: "text", placeholder: "Spring 2027" }))),
       btn("Add the course", () => { const code = document.getElementById(cc).value.trim(), title = document.getElementById(ct).value.trim(); if (!code && !title) { announce("Give a course code or title."); return; } const c = T.addCourse(w, { code: code, title: title, term: document.getElementById(cterm).value.trim() }); S.courseId = c.id; touch(); refresh(); announce("Course added."); }, "")], !w.courses.length));
     const a = act();
@@ -1409,7 +1446,7 @@
       const res = { new: 0, revision: 0, added: 0, duplicate: 0, inbox: 0, failed: [] };
       list.forEach(({ f, t }) => {
         if (t === null) { res.failed.push(f.name); return; }
-        const p = T.parseJsonFile(t);
+        const p = parseFile(t);
         if (!p.ok) { res.failed.push(f.name); return; }
         const r = T.importSubmission(S.ws, p.value, f.name);
         if (!r.ok) { res.failed.push(f.name); return; }
@@ -1436,8 +1473,21 @@
     const reps = R.REPORTS.filter((r) => r.id !== "dataset");
     const sel = S.report || "student-learning";
     const def = reps.filter((r) => r.id === sel)[0] || reps[0];
-    const out = [panelHead("Teaching reports", "Reports for teaching, kept separate from the Methods report. Student declarations, documented evidence, automated suggestions and instructor judgements are labelled as such."),
-      choose("Report", reps.map((r) => [r.id, r.label + (r.audience === "student" ? " (student-facing)" : "")]), () => def.id, (v) => { S.report = v; }, { rerender: true })];
+    // One reporting centre: every teaching report is listed here, grouped by whom it is for; each is still exported on its own.
+    const WHAT = { "student-learning": "For the student: their work, the released feedback and their next steps. Never contains instructor notes or unreleased judgements.",
+      "instructor-assessment": "For the instructor: the evidence by source, the judgements and their rationales, for one student.",
+      provenance: "How each prompt was produced, as the student declared it, beside the documented conversation.",
+      "claim-defence": "The approved defence questions, the student's answers and the instructor's records.",
+      transfer: "The transfer exercise and the student's independent answer.",
+      cohort: "The class for one activity, without ranking students; with the gradebook export.",
+      activity: "The activity's design: elements, rubric, sources and instructions." };
+    const pick = (id) => { S.report = id; refresh(); const h2 = document.querySelector("#tmPanel h3.tm-report-title"); if (h2) { h2.setAttribute("tabindex", "-1"); h2.focus(); } };
+    const group = (title, list) => list.length ? [h("h3", { class: "tm-report-group", text: title }), h("ul", { class: "tm-report-list" }, list.map((r) => h("li", { class: r.id === def.id ? "is-current" : "" },
+      r.id === def.id ? h("strong", { text: r.label + " (shown below)" }) : btn(r.label, () => pick(r.id), "ghost small-btn"), " ", h("span", { class: "hint", text: WHAT[r.id] || "" }))))] : null;
+    const out = [panelHead("Reports", "Every teaching report in one place, kept separate from the Methods Report. Choose a report, check the preview, then export it on its own. Student declarations, documented evidence, automated suggestions and instructor judgements are labelled as such."),
+      group("For one student", reps.filter((r) => r.per === "student")), group("For an activity or a class", reps.filter((r) => r.per !== "student")),
+      h("p", { class: "hint" }, "The pseudonymised research dataset is exported from ", btn("Data and backup → Research configuration", () => go("data", "research"), "ghost small-btn"), ", only when a research configuration has been set up."),
+      h("h3", { class: "tm-report-title", text: def.label + (def.audience === "student" ? " (student-facing)" : "") })];
     out.push(contextBar(def.per === "student"));
     const a = act();
     if (!a) return out;
@@ -1543,12 +1593,12 @@
     const est = h("p", { class: "hint", role: "status", text: "Checking storage…" });
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then((e) => { est.textContent = "Browser storage used by this site: about " + Math.round((e.usage || 0) / 1048576 * 10) / 10 + " MB of an estimated " + Math.round((e.quota || 0) / 1048576) + " MB."; }, () => { est.textContent = "Storage use could not be estimated."; });
     else est.textContent = "Storage use cannot be estimated in this browser.";
-    out.push(h("ul", {}, h("li", { text: "Workspace: " + (S.kind === "demo" ? "Spark 2027 demonstration (fictional data)" : "my teaching workspace") + "." }), h("li", { text: "Stored in: " + (store.local() ? "ordinary browser storage (fallback)" : "the browser database “spl-teaching”") + "." }),
+    out.push(h("ul", {}, h("li", { text: "Workspace: " + (S.kind === "demo" ? "Teaching Demonstration (fictional data)" : "my teaching workspace") + "." }), h("li", { text: "Stored in: " + (store.local() ? "ordinary browser storage (fallback)" : "the browser database “spl-teaching”") + "." }),
       h("li", { text: "Last saved: " + when(w.updatedAt) + "." }), h("li", { text: "Nothing is sent to any server. Clearing this site's browser data deletes these records." })), est);
     out.push(h("h3", { text: "Backup and restoration" }), h("div", { class: "actions" },
       btn("Download a backup of this workspace", () => { save().then(() => { download("teaching-workspace-" + (S.kind === "demo" ? "demo-" : "") + now().slice(0, 10) + ".spl-teaching.json", JSON.stringify(T.backupFile(w, VERSION), null, 2), "application/json"); announce("Backup downloaded. It may contain student information: store it securely."); }); }, ""),
       S.kind === "genuine" ? btn("Restore from a backup file", () => pickFiles(".json,application/json").then((fs) => { if (!fs.length) return; return readText(fs[0]).then((t) => {
-        const p = T.parseJsonFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
+        const p = parseFile(t); if (!p.ok) { announce(FAIL[p.reason]); return; }
         const r = T.restoreWorkspace(p.value);
         if (!r.ok) { announce(FAIL[r.reason] || FAIL.format); return; }
         const n = r.workspace;

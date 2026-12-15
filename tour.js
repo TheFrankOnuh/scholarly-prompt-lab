@@ -49,9 +49,9 @@
     { tab: "tab-log", target: "criteria", title: "14. Suggested scores, confirmed by you", body: "Scores for traceability, plurality and calibration are suggested from the checks, each with its reason. Nothing counts until you confirm or change it, and the Lab records where you disagreed with the suggestion." },
     { tab: "tab-log", target: "secondModel", title: "15. A second opinion from another AI system", body: "For accuracy, context and misrepresentation, you can copy an evaluator prompt into a different AI system and paste its reply back. Its scores arrive as suggestions only: another AI's judgement is never treated as final." },
     { tab: "tab-log", target: "lgUse", title: "16. What you did with the output", body: "Record whether you used the output as it stands, corrected it, used it only as a starting point, or rejected it. Below, \u201cErrors found\u201d lists the problems the checks found, for you to review and edit. Then save the entry." },
-    { tab: "tab-study", target: "conditions", title: "17. Test how much the prompt shapes the answer", body: "The Sensitivity study gives the same task as four prompts, from the bare question to the fully specified one. If a finding appears only under your own framing, the framing produced it. Run each several times and log the results." },
-    { tab: "tab-report", target: "reportPreview", title: "18. Your methods report", body: "The Methods report drafts your AI-use statement, a methods section and appendices from what you recorded: systems and dates, prompt design, checks and what they found, your evaluation, how you used the output, and limitations. Anything you did not record is marked \u201cTo complete\u201d. Edit it here, then download it for Word or save it as PDF." },
-    { tab: "tab-framework", target: "frameworkList", title: "19. The CONTEXT framework", body: "This tab explains the seven dimensions behind the Lab: Conceptual grounding, Operationalisation, Situated knowledge, Traceability, Evaluation, Cross-model examination and Transparency. Each comes with the question it asks of your research." },
+    { tab: "tab-study", target: "conditions", title: "17. Test how much the prompt shapes the answer", body: "The Sensitivity Study gives the same task as four prompts, from the bare question to the fully specified one. If a finding appears only under your own framing, the framing produced it. Run each several times and log the results." },
+    { tab: "tab-report", target: "reportPreview", title: "18. Your methods report", body: "The Methods Report drafts your AI-use statement, a methods section and appendices from what you recorded: systems and dates, prompt design, checks and what they found, your evaluation, how you used the output, and limitations. Anything you did not record is marked \u201cTo complete\u201d. Edit it here, then download it for Word or save it as PDF." },
+    { tab: "tab-framework", target: "frameworkList", title: "19. Methodology", body: "Methodology explains the seven dimensions of the CONTEXT framework, a framework proposed in the Lab: Conceptual grounding, Operationalisation, Situated knowledge, Traceability, Evaluation, Cross-model examination and Transparency. Each comes with the question it asks of your research." },
     { tab: "tab-build", title: "20. You are ready", body: "Design, run, check, confirm, test and report. To keep several studies apart, use Project at the top of the page: each project has its own sources, log and report. The Lab works offline once opened, saves your work only in your browser, and can export everything. Ending the demo puts your own work back exactly as it was.", last: true }
   ];
 
@@ -125,7 +125,7 @@
   function start() {
     var out = $("lgOutput");
     if (out && out.value.trim()) {
-      alert("You have an unsaved model output in Log & evaluate. Save or clear it first, then start the demo: the demo uses that form.");
+      alert("You have an unsaved model output in Research Interaction. Save or clear it first, then start the demo: the demo uses that form.");
       return;
     }
     lastFocus = document.activeElement;

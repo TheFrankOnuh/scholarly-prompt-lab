@@ -72,11 +72,13 @@
         </details>
       </section>
       <nav class="tabs" role="tablist" aria-label="Sections">
-        <button role="tab" aria-selected="true" aria-controls="panel-build" id="tab-build">Build</button>
-        <button role="tab" aria-selected="false" aria-controls="panel-study" id="tab-study">Sensitivity study</button>
-        <button role="tab" aria-selected="false" aria-controls="panel-log" id="tab-log">Log &amp; evaluate</button>
-        <button role="tab" aria-selected="false" aria-controls="panel-report" id="tab-report">Methods report</button>
-        <button role="tab" aria-selected="false" aria-controls="panel-framework" id="tab-framework">CONTEXT framework</button>
+        <button role="tab" aria-selected="true" aria-controls="panel-build" id="tab-build">Research Design</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-log" id="tab-log">Research Interaction</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-study" id="tab-study">Sensitivity Study</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-claims" id="tab-claims">Claim History</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-report" id="tab-report">Methods Report</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-framework" id="tab-framework" class="tab-secondary tab-secondary-first">Methodology</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-library" id="tab-library" class="tab-secondary">Library</button>
       </nav>
     </div>
   </header>
@@ -110,19 +112,9 @@
             </div>
             <div class="disc-tools">
               <span class="muted">Not in the list?</span>
-              <button type="button" class="ghost small-btn" id="discAddBtn" aria-expanded="false" aria-controls="discAddForm">+ Add your own discipline</button>
+              <button type="button" class="ghost small-btn" id="discAddBtn" aria-expanded="false" aria-controls="discAddForm">+ Add your own discipline (Library)</button>
             </div>
-            <div id="discAddForm" class="add-theory disc-add" hidden>
-              <label for="discNew">Name of your discipline</label>
-              <input id="discNew" placeholder="e.g. Igbo studies; Maritime history; Disability studies">
-              <p class="hint" id="discNewNote" role="status"></p>
-              <div class="actions">
-                <button type="button" id="discSave">Save for my own use</button>
-                <button type="button" class="ghost" id="discSaveProp">Save and propose it for everyone</button>
-                <button type="button" class="ghost" id="discCancel">Cancel</button>
-              </div>
-              <p class="hint">Saved disciplines stay in this browser. Proposals are reviewed by the editor before they appear for everyone, and only disciplines in the humanities and social sciences are accepted.</p>
-            </div>
+
             <p class="hint" id="discOwn" hidden>This is a discipline you added, saved in this browser. <button type="button" class="ghost small-btn" id="discPropose">Propose it for everyone</button> <span class="muted">(humanities and social sciences only)</span></p>
             <label for="question">Research question(s) <span class="muted">(if you have more than one, put each on its own line)</span></label>
             <textarea id="question" name="question" rows="3" placeholder="e.g. How is indigenous political authority represented in colonial records?"></textarea>
@@ -143,52 +135,11 @@
               <div class="picker-list" id="theoryList" tabindex="-1"></div>
               <div class="picker-foot">
                 <span class="muted small" id="theoryShowing"></span>
-                <button type="button" class="ghost small-btn" id="addTheoryBtn" aria-expanded="false" aria-controls="addTheoryForm">+ Add your own theory</button>
               </div>
               <p class="hint check-note" id="theoryCheckNote"></p>
-              <div id="addTheoryForm" class="add-theory" hidden>
-                <div class="row">
-                  <div>
-                    <label for="ntName">Theory or concept name</label>
-                    <input id="ntName" placeholder="e.g. Ọ̀rọ̀ (Yoruba theory of the word)">
-                  </div>
-                  <div>
-                    <label for="ntThinkers">Key thinkers <span class="muted">(optional)</span></label>
-                    <input id="ntThinkers" placeholder="e.g. Your name, or the scholars you draw on">
-                  </div>
-                </div>
-                <div id="ntDup" class="dup-note" role="status" hidden></div>
-                <label for="ntFocus">What should the analysis pay attention to?</label>
-                <textarea id="ntFocus" rows="2" placeholder="e.g. how elders' speech establishes the truth of a claim through proverbs and lineage"></textarea>
-                <label for="ntField">Field</label>
-                <select id="ntField"></select>
-                <details class="nt-sources" id="ntSources">
-                  <summary>Add its key work and concepts <span class="muted">(needed if you want to propose it for everyone)</span></summary>
-                  <div class="row">
-                    <div><label for="ntType">Type</label><select id="ntType"></select></div>
-                    <div><label for="ntWKind">Key work is a</label>
-                      <select id="ntWKind"><option value="book">Book</option><option value="article">Journal article</option><option value="chapter">Chapter in a book</option></select></div>
-                  </div>
-                  <div class="row">
-                    <div><label for="ntWAuthors">Author(s) of the key work</label><input id="ntWAuthors" placeholder="e.g. Amadiume, I."></div>
-                    <div><label for="ntWYear">Year first published</label><input id="ntWYear" inputmode="numeric" placeholder="e.g. 1987"></div>
-                  </div>
-                  <label for="ntWTitle">Title of the key work</label>
-                  <input id="ntWTitle" placeholder="Full title and subtitle">
-                  <div class="row">
-                    <div><label for="ntWPub" id="ntWPubLabel">Publisher</label><input id="ntWPub" placeholder="e.g. Zed Books"></div>
-                    <div><label for="ntWPages">Place, or volume, issue and pages</label><input id="ntWPages" placeholder="e.g. London, or 29(2), 357–385"></div>
-                  </div>
-                  <label for="ntConcepts">Core concepts <span class="muted">(the framework's own terms, separated by semicolons)</span></label>
-                  <input id="ntConcepts" placeholder="e.g. nego-feminism; negotiation; no-ego; complementarity">
-                </details>
-                <div class="actions">
-                  <button type="button" id="ntSave">Save and select</button>
-                  <button type="button" class="ghost" id="ntCancel">Cancel</button>
-                </div>
-                <p class="hint">Your theories are saved in this browser and included when you export a design. To offer one to every user of the Lab, use <strong>Propose</strong> beside it: proposals are checked and reviewed by the editor before they join the library.</p>
-              </div>
+
             </div>
+            <p class="theory-add"><span class="muted">Not in the library?</span> <button type="button" class="ghost small-btn" id="addTheoryBtn" aria-expanded="false" aria-controls="addTheoryForm">+ Add your own theory (Library)</button></p>
             <div id="theoryRecs" class="recs" hidden></div>
             <label for="theoryNotes">How you are using theory <span class="muted">(optional notes for the model)</span></label>
             <textarea id="theoryNotes" name="theoryNotes" rows="2" placeholder="e.g. Read framing through Igbo dual-sex political institutions"></textarea>
@@ -260,8 +211,8 @@
             <p class="hint">Select the methodological commitments that will guide your analysis.</p>
             <div class="checks">
               <label class="check"><input type="checkbox" id="planCross"> <span><strong>Cross-model examination.</strong> I will test the prompt through repeated runs and compare results across at least two AI systems or prompt formulations. <span class="muted">(Sensitivity study tab)</span></span></label>
-              <label class="check"><input type="checkbox" id="planLog"> <span><strong>Research documentation.</strong> I will record the AI system, its version, the date of use, relevant settings and who reviewed the output. <span class="muted">(Log &amp; evaluate tab)</span></span></label>
-              <label class="check"><input type="checkbox" id="planConv" aria-describedby="planConvHint"> <span><strong>Document this as a research conversation.</strong> I will document the whole conversation with the AI system: every follow-up prompt, every response, and what is known about the system. The prompt gains the SPL Research Session Protocol and a session identifier. <span class="muted">(Log &amp; evaluate tab, Research conversation)</span></span></label>
+              <label class="check"><input type="checkbox" id="planLog"> <span><strong>Research documentation.</strong> I will record the AI system, its version, the date of use, relevant settings and who reviewed the output. <span class="muted">(Research Interaction)</span></span></label>
+              <label class="check"><input type="checkbox" id="planConv" aria-describedby="planConvHint"> <span><strong>Document this as a research conversation.</strong> I will document the whole conversation with the AI system: every follow-up prompt, every response, and what is known about the system. The prompt gains the SPL Research Session Protocol and a session identifier. <span class="muted">(Research Interaction, Research conversation)</span></span></label>
               <p class="hint conv-start-hint" id="planConvHint" hidden>Tick “Document this as a research conversation”, then copy your research prompt. The Lab will register the session automatically, and you can continue the conversation in your preferred AI system.</p>
             </div>
             <div class="conv-opts no-progress" id="convOpts" hidden>
@@ -310,8 +261,8 @@
             <h3 class="h-small">What happens next</h3>
             <ol>
               <li><strong>Run it.</strong> Copy the prompt and paste it into the AI system you are using, in a new conversation. The Lab never sends it anywhere itself.</li>
-              <li><strong>Log the answer.</strong> Paste the AI's response into Log &amp; evaluate. The Lab checks every quotation against your sources and lists errors for you to review.
-                <button type="button" class="ghost small-btn" id="goLog">Go to Log &amp; evaluate</button></li>
+              <li><strong>Log the answer.</strong> Paste the AI's response into Research Interaction. The Lab checks every quotation against your sources and lists errors for you to review.
+                <button type="button" class="ghost small-btn" id="goLog">Go to Research Interaction</button></li>
               <li><strong>Confirm the scores.</strong> Suggested scores are pre-filled with their reasons. Accept or change each one; only your confirmed scores count.</li>
               <li><strong>Test it.</strong> Run the same prompt again, try a second model, and compare framings in the Sensitivity study.
                 <button type="button" class="ghost small-btn" id="goStudy">Open Sensitivity study</button></li>
@@ -346,7 +297,7 @@
     <!-- LOG -->
     <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
       <div class="card tab-intro">
-        <h2>Log and evaluate</h2>
+        <h2>Research Interaction</h2>
         <p class="hint">Document AI-generated outputs and research conversations, verify supporting evidence and evaluate the results. Saved records inform your Sensitivity study and Methods report.</p>
         <div class="log-mode">
           <span class="label-like" id="logModeLabel">Record type</span>
@@ -565,7 +516,7 @@
               </div>
               <div class="checks" id="rpOutputs"></div>
             </details>
-            <p class="hint out-empty" id="rpOutEmpty" hidden>No logged outputs available. Add outputs in the Log &amp; evaluate tab.</p>
+            <p class="hint out-empty" id="rpOutEmpty" hidden>No logged outputs available. Add outputs in Research Interaction.</p>
           </fieldset>
           <label for="rpUse">How the AI outputs informed your final analysis <span class="muted">(in your own words)</span></label>
           <textarea id="rpUse" rows="4" placeholder="e.g. I used the AI's first-pass coding to locate passages, then re-read every passage myself. I accepted four of nine findings, revised three and rejected two."></textarea>
@@ -596,19 +547,113 @@
     </section>
 
     <!-- FRAMEWORK -->
+
+    <!-- CLAIM HISTORY -->
+    <section id="panel-claims" role="tabpanel" aria-labelledby="tab-claims" hidden>
+      <div class="card">
+        <h2>Claim History</h2>
+        <p class="hint">Every knowledge claim you have recorded in this project's research conversations: where it first appears, and how it was challenged, supported, reworded, qualified or withdrawn, in the order of the conversation. The Lab records developments; it never classes a claim as accepted, rejected or verified. That judgement is yours. See <a href="https://github.com/TheFrankOnuh/scholarly-prompt-lab/blob/main/docs/claim-history.md" target="_blank" rel="noopener">Claim History</a>.</p>
+        <div id="projectClaims"></div>
+      </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+      <div class="card prose">
+        <h2>Library</h2>
+        <p>The theory library holds 176 entries in twelve fields of the humanities and social sciences. You choose theories for a study in Research Design, step 1. Here you can add your own theories and disciplines, and propose them for everyone. How the library was compiled and its references checked is set out in <a href="https://github.com/TheFrankOnuh/scholarly-prompt-lab/blob/main/docs/theory-library.md" target="_blank" rel="noopener">The theory library: how it was compiled and checked</a>. Check any reference against your own copy before citing it.</p>
+        <h3>Add a discipline</h3>
+        <p class="hint">Not in the list in Research Design? Add it here. <button type="button" class="ghost small-btn" id="libDiscOpen">Add a discipline</button></p>
+        <div id="discAddForm" class="add-theory disc-add" hidden>
+              <label for="discNew">Name of your discipline</label>
+              <input id="discNew" placeholder="e.g. Igbo studies; Maritime history; Disability studies">
+              <p class="hint" id="discNewNote" role="status"></p>
+              <div class="actions">
+                <button type="button" id="discSave">Save for my own use</button>
+                <button type="button" class="ghost" id="discSaveProp">Save and propose it for everyone</button>
+                <button type="button" class="ghost" id="discCancel">Cancel</button>
+              </div>
+              <p class="hint">Saved disciplines stay in this browser. Proposals are reviewed by the editor before they appear for everyone, and only disciplines in the humanities and social sciences are accepted.</p>
+            </div>
+        <h3>Add a theory or concept</h3>
+        <p class="hint">A theory you add is saved in this browser, selected in your design, and included when you export it. <button type="button" class="ghost small-btn" id="libTheoryOpen">Add a theory</button></p>
+              <div id="addTheoryForm" class="add-theory" hidden>
+                <div class="row">
+                  <div>
+                    <label for="ntName">Theory or concept name</label>
+                    <input id="ntName" placeholder="e.g. Ọ̀rọ̀ (Yoruba theory of the word)">
+                  </div>
+                  <div>
+                    <label for="ntThinkers">Key thinkers <span class="muted">(optional)</span></label>
+                    <input id="ntThinkers" placeholder="e.g. Your name, or the scholars you draw on">
+                  </div>
+                </div>
+                <div id="ntDup" class="dup-note" role="status" hidden></div>
+                <label for="ntFocus">What should the analysis pay attention to?</label>
+                <textarea id="ntFocus" rows="2" placeholder="e.g. how elders' speech establishes the truth of a claim through proverbs and lineage"></textarea>
+                <label for="ntField">Field</label>
+                <select id="ntField"></select>
+                <details class="nt-sources" id="ntSources">
+                  <summary>Add its key work and concepts <span class="muted">(needed if you want to propose it for everyone)</span></summary>
+                  <div class="row">
+                    <div><label for="ntType">Type</label><select id="ntType"></select></div>
+                    <div><label for="ntWKind">Key work is a</label>
+                      <select id="ntWKind"><option value="book">Book</option><option value="article">Journal article</option><option value="chapter">Chapter in a book</option></select></div>
+                  </div>
+                  <div class="row">
+                    <div><label for="ntWAuthors">Author(s) of the key work</label><input id="ntWAuthors" placeholder="e.g. Amadiume, I."></div>
+                    <div><label for="ntWYear">Year first published</label><input id="ntWYear" inputmode="numeric" placeholder="e.g. 1987"></div>
+                  </div>
+                  <label for="ntWTitle">Title of the key work</label>
+                  <input id="ntWTitle" placeholder="Full title and subtitle">
+                  <div class="row">
+                    <div><label for="ntWPub" id="ntWPubLabel">Publisher</label><input id="ntWPub" placeholder="e.g. Zed Books"></div>
+                    <div><label for="ntWPages">Place, or volume, issue and pages</label><input id="ntWPages" placeholder="e.g. London, or 29(2), 357–385"></div>
+                  </div>
+                  <label for="ntConcepts">Core concepts <span class="muted">(the framework's own terms, separated by semicolons)</span></label>
+                  <input id="ntConcepts" placeholder="e.g. nego-feminism; negotiation; no-ego; complementarity">
+                </details>
+                <div class="actions">
+                  <button type="button" id="ntSave">Save and select</button>
+                  <button type="button" class="ghost" id="ntCancel">Cancel</button>
+                </div>
+                <p class="hint">Your theories are saved in this browser and included when you export a design. To offer one to every user of the Lab, use <strong>Propose</strong> beside it: proposals are checked and reviewed by the editor before they join the library.</p>
+              </div>
+        <p class="actions"><button type="button" class="ghost" id="libBack">Back to Research Design</button></p>
+      </div>
+    </section>
+
     <section id="panel-framework" role="tabpanel" aria-labelledby="tab-framework" hidden>
       <div class="card prose">
-        <h2>The CONTEXT framework</h2>
+        <h2>Methodology</h2>
+        <h3>The CONTEXT framework</h3>
         <p>The CONTEXT framework provides a methodological basis for situated and accountable scholarly prompting. When researchers use AI to undertake interpretive work, the instructions they give shape the knowledge produced. The prompt therefore forms part of the research method and warrants the same methodological scrutiny as other research instruments.</p>
+        <p class="notice method-status"><strong>Status.</strong> CONTEXT is a framework proposed in Scholarly Prompt Lab. It brings together established scholarly concerns, such as situated knowledge, transparency and source criticism, into a checklist for designing and documenting prompts. It has not been empirically validated as an instrument.</p>
         <div id="frameworkList" class="framework"></div>
         <h3>Four roles of AI in humanities research</h3>
+        <p class="notice method-status"><strong>Status.</strong> A framing proposed in Scholarly Prompt Lab to help researchers state how AI figures in a study. It is not taken from a single published source and has not been empirically validated.</p>
         <div class="roles">
           <div><strong>Research tool</strong><p>AI supports tasks such as transcription, data extraction and coding. Researchers should assess its performance against independently examined samples.</p></div>
           <div><strong>Object of study</strong><p>AI becomes the subject of scholarly investigation. Researchers may examine its assumptions, representations or patterns of response. Prompt design forms part of the research method.</p></div>
           <div><strong>Interpretive aid</strong><p>AI assists researchers in exploring hypotheses and alternative interpretations. The researcher retains responsibility for assessing the validity of those interpretations.</p></div>
           <div><strong>Research infrastructure</strong><p>AI facilitates access to scholarly materials and curated archives. Researchers should account for the scope and limitations of the collections on which their findings depend.</p></div>
         </div>
-        <p class="muted">The full methodological guide is available in <code>docs/CONTEXT-framework.md</code> in the repository.</p>
+        <h3>What the Lab proposes, and what it draws on</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Status of the Lab's frameworks">
+          <table>
+            <thead><tr><th scope="col">Element</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">The theories in the library</th><td>Established scholarship, cited to its key works. The Lab summarises each entry; the summaries are not the theories' own statements.</td></tr>
+              <tr><th scope="row">CONTEXT framework</th><td>Proposed in Scholarly Prompt Lab; not empirically validated.</td></tr>
+              <tr><th scope="row">Four roles of AI</th><td>Proposed in Scholarly Prompt Lab; not empirically validated.</td></tr>
+              <tr><th scope="row">SPL Research Session Protocol</th><td>Proposed in Scholarly Prompt Lab, version 0.2 (draft). Its reliability across AI systems and conversation lengths is under study.</td></tr>
+              <tr><th scope="row">Follow-up taxonomy</th><td>Proposed in Scholarly Prompt Lab, version 0.1. Its reliability between coders has not been tested.</td></tr>
+              <tr><th scope="row">Teaching Mode's five-dimensional framework, and the distinction between expressed complexity and demonstrated competence</th><td>Proposed in Scholarly Prompt Lab; not empirically validated.</td></tr>
+              <tr><th scope="row">Worked examples, teaching specimens and the Teaching Demonstration</th><td>Constructed illustrations. Their AI responses and scores were written for teaching. They are not records of model runs and not empirical findings.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">The full methodological guide, with its references, is available in <code>docs/CONTEXT-framework.md</code> in the repository.</p>
       </div>
     </section>
 

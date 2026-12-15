@@ -27,7 +27,7 @@ All 176 original tests pass unchanged; no existing test was modified.
 ## New automated tests
 
 - `tests/teaching-core.test.js`: workspace, activity, roster, baseline, provenance, submission, inbox, backup and research-configuration logic, including conflict handling, refusal of newer files and student-safe packages.
-- `tests/teaching-analysis.test.js`: the framework, annotation rules, differences and lineage, claim timelines and AI-initiated revisions, the evidence map, defence question generation grounded only in the record, the comparison, cohorts of 30 and 300 students, the research dataset, all reports, redaction and escaping, CSV safety, the six activities and their verbatim sources, the Spark demonstration, and fingerprints proving that the research criteria and the teaching cases are unchanged.
+- `tests/teaching-analysis.test.js`: the framework, annotation rules, differences and lineage, claim timelines and AI-initiated revisions, the evidence map, defence question generation grounded only in the record, the comparison, cohorts of 30 and 300 students, the research dataset, all reports, redaction and escaping, CSV safety, the six activities and their verbatim sources, the Teaching Demonstration and the renaming of a demonstration saved by version 1.11.0, and fingerprints proving that the research criteria and the teaching cases are unchanged.
 - `tests/teaching-integration.test.js`: how Teaching Mode is wired into `index.html`, the offline copy and CI; the absence of network calls, console output, remote resources and code evaluation; the single, escaped use of HTML; separate storage; documentation coverage.
 
 ## Browser checks (Playwright, Chromium)

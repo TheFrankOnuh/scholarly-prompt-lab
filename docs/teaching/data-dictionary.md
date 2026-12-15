@@ -8,7 +8,7 @@ Schema version 1.0. All times are UTC, ISO 8601. Field names are given in `code`
 |---|---|---|
 | `format` | string | `spl-teaching-workspace` |
 | `schemaVersion` | string | `1.0` |
-| `kind` | `genuine` \| `demo` | Genuine records or the Spark demonstration |
+| `kind` | `genuine` \| `demo` | Genuine records or the Teaching Demonstration |
 | `createdAt`, `updatedAt` | time | When created and last saved |
 | `rev` | integer | Revision number, used to detect changes made in another tab |
 | `settings` | object | `perspective` (`instructor` \| `student`), `linguisticSuggestions`, `showNames`, `numericScores`, `retentionMonths`, `aiQuestionHelp`, `studentIdentifier` (student workspace only) |

@@ -30,17 +30,17 @@ VO is Control + Option. Open the Lab at https://thefrankonuh.github.io/scholarly
 For each task, note whether you could complete it, whether what you heard made sense, and anything confusing.
 
 1. **Find your way around.** Press Tab once. The first thing announced should be "Skip to the main content". Open the list of headings. You should hear the Lab's name, the section tabs and the title of the current tab.
-2. **Change tab.** Move to the tabs (Build, Sensitivity study, Log & evaluate, Methods report, CONTEXT framework). Use the arrow keys to move between them. Each should be announced as a tab, with whether it is selected.
-3. **Use the step rail.** In Build, move to the list of steps. Each step should be announced with its number, its name and whether it has answers. Choose step 3; the Lab should announce "Step 3 of 7" and its name.
+2. **Change tab.** Move to the tabs (Research Design, Research Interaction, Sensitivity Study, Claim History, Methods Report, Methodology, Library). Use the arrow keys to move between them. Each should be announced as a tab, with whether it is selected.
+3. **Use the step rail.** In Research Design, move to the list of steps. Each step should be announced with its number, its name and whether it has answers. Choose step 3; the Lab should announce "Step 3 of 7" and its name.
 4. **Choose a discipline.** Move to the Discipline field. It should be announced as a combo box. Type "hist", use the Down arrow to move through the suggestions, and press Enter to choose one.
 5. **Choose a theory.** Under Theoretical orientation, find "Show the theory library" and open it. It should be announced as a button that is collapsed or expanded. Search for "postcolonial" and select a theory. It should appear among the selected theories with a "Remove" button.
 6. **Copy the prompt.** Find "Copy prompt" and press it. You should hear a short confirmation.
-7. **Score an output.** In Log & evaluate, go to the step "Evaluate the output". Each criterion should be announced with its name, followed by a group of options from 1 to 5. Choose a score with the arrow keys. A suggested score should be announced as "Suggested", and one you choose as "Your score" or "Confirmed".
+7. **Score an output.** In Research Interaction, go to the step "Evaluate the output". Each criterion should be announced with its name, followed by a group of options from 1 to 5. Choose a score with the arrow keys. A suggested score should be announced as "Suggested", and one you choose as "Your score" or "Confirmed".
 8. **Read quotation results.** If you have logged an output with sources, find the quotation checks. Each result should be announced with its status (exact, near or not found) in words, not only as a colour.
-9. **Read and edit the methods report.** In Methods report, choose "Rebuild the report from my records". Move into the preview. It should be announced as an editable text area, and you should be able to read it by heading.
+9. **Read and edit the methods report.** In Methods Report, choose "Rebuild the report from my records". Move into the preview. It should be announced as an editable text area, and you should be able to read it by heading.
 10. **Manage projects.** Find "Manage projects" near the top and open it. You should be able to reach Rename, Duplicate, Back up and Delete for each project. Escape should close the panel.
 11. **Privacy and installation.** In the footer, open "Privacy and data storage". It should be announced as a button that expands. Find "Install the Lab on this device".
-12. **Teaching case.** In Build, open the Worked example menu and choose a teaching case. A new project should open, and the notice about teaching specimens should be readable near the top of Build.
+12. **Teaching case.** In Research Design, open the Worked example menu and choose a teaching case. A new project should open, and the notice about teaching specimens should be readable near the top of Research Design.
 
 ## Record of results
 
@@ -54,7 +54,7 @@ For each task, note whether you could complete it, whether what you heard made s
 | 6. Copy the prompt | | |
 | 7. Score an output | | |
 | 8. Quotation results | | |
-| 9. Methods report | | |
+| 9. Methods Report | | |
 | 10. Manage projects | | |
 | 11. Privacy and installation | | |
 | 12. Teaching case | | |

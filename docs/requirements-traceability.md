@@ -23,11 +23,11 @@ The partial rows are: provider-specific guidance (§6, by design), the record of
 
 | Requirement | Status | Where |
 |---|---|---|
-| Single-prompt analysis kept as it was | Implemented | Log and evaluate → Single output; reports and prompts unchanged without conversations (report test, comparison with 1.7.0) |
-| Prompt-sensitivity study | Implemented | Sensitivity study, four conditions |
-| Conversational research | Implemented | Build (Testing and record-keeping); Log and evaluate → Research conversation |
-| Conversational research within a sensitivity study | Implemented | Each condition can be copied as a documented conversation; conversations carry a condition and comparison group; comparison in the Sensitivity study |
-| No duplication; established workflows uncomplicated | Implemented | Conversations live inside Log & evaluate; protocol off by default |
+| Single-prompt analysis kept as it was | Implemented | Research Interaction → Single output; reports and prompts unchanged without conversations (report test, comparison with 1.7.0) |
+| Prompt-sensitivity study | Implemented | Sensitivity Study, four conditions |
+| Conversational research | Implemented | Research Design (Testing and record-keeping); Research Interaction → Research conversation |
+| Conversational research within a sensitivity study | Implemented | Each condition can be copied as a documented conversation; conversations carry a condition and comparison group; comparison in the Sensitivity Study |
+| No duplication; established workflows uncomplicated | Implemented | Conversations live inside Research Interaction; protocol off by default |
 
 ## §2 Conversational research
 
@@ -36,9 +36,9 @@ The partial rows are: provider-specific guidance (§6, by design), the record of
 | Unique conversation identifier | Implemented | `CV-…` |
 | Associated research study | Implemented | Project, study condition, comparison group |
 | Title and research purpose | Implemented | Title; About this conversation → Purpose |
-| Original research question | Implemented | From Build when registered |
+| Original research question | Implemented | From Research Design when registered |
 | Initial research prompt | Implemented | Stored exactly as copied; compared with the first turn |
-| Original source materials | Implemented (by reference) | SHA-256 fingerprint and description of the Build source text; the text itself stays in the project design |
+| Original source materials | Implemented (by reference) | SHA-256 fingerprint and description of the Research Design source text; the text itself stays in the project design |
 | Provider, model, version | Implemented | Metadata with provenance |
 | Date and settings | Implemented | Metadata fields |
 | Complete sequence of prompts and responses | Implemented | Turns |
@@ -67,7 +67,7 @@ The partial rows are: provider-specific guidance (§6, by design), the record of
 | Requirement | Status | Where |
 |---|---|---|
 | Model-independent, no plugins or APIs | Implemented | Text instructions only |
-| Enable or disable | Implemented | Build, Testing and record-keeping, off by default |
+| Enable or disable | Implemented | Research Design, Testing and record-keeping, off by default |
 | Optional where instructions would affect the phenomenon studied | Implemented | Advice beside the option; protocol use recorded as a condition |
 | Exact version recorded | Implemented | `protocol_version` on every conversation and record |
 | Documented in the methods report | Implemented | Section 2.8; Appendix H |
@@ -126,7 +126,7 @@ All 25 are mapped to core rules, commands or Lab behaviour in the [specification
 | Suspension of reminders on request | Partial | The AI is told to stop when asked; the Lab does not record the request as a separate field. Recommendation: classify the request as administrative, which the record keeps |
 | Closing review; never blocks the record; complete later in the Lab | Implemented | End command produces the record at once with missing items marked; metadata panel |
 | Reviews part of the record; administrative; excluded or included in scoring | Implemented | Administrative designation; per-conversation option to score them |
-| Protocol and reminders can be disabled | Implemented | Build, Testing and record-keeping |
+| Protocol and reminders can be disabled | Implemented | Research Design, Testing and record-keeping |
 
 ## §8 Commands
 
@@ -277,7 +277,7 @@ Graphical line or bar charts were deliberately not used: with few, uneven observ
 | Independent exports: transcript, prompts, responses, interventions, evaluations, analysis, claims, metadata, checkpoints | Implemented |
 | Stable identifiers; redacted copies | Implemented |
 
-## §22 Methods report
+## §22 Methods Report
 
 | Requirement | Status |
 |---|---|

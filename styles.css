@@ -1378,6 +1378,11 @@ button.cs-backup:hover { text-decoration: underline; }
   :root .tabs button::before { content: counter(tab); width: 18px; margin-right: 8px; font: 600 var(--fs-caption)/1 var(--serif); color: var(--rubric); }
   :root .tabs button:hover { background: var(--accent-soft); color: var(--ink); }
   :root .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
+  /* long area names wrap instead of being cut off; secondary areas are set apart and not numbered (they are not steps) */
+  :root .tabs button { white-space: normal; line-height: 1.3; align-items: baseline; }
+  :root .tabs button.tab-secondary, :root .tm-nav button.tm-secondary { counter-increment: none; font-size: var(--fs-label); }
+  :root .tabs button.tab-secondary::before, :root .tm-nav button.tm-secondary::before { content: ""; }
+  :root .tabs button.tab-secondary-first, :root .tm-nav button.tm-secondary-first { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--line); border-radius: 0; }
 
   :root main, :root .footer { margin-left: var(--rail); max-width: none; }
   :root main { padding: 0 28px 56px; background: var(--surface); min-height: calc(100vh - var(--bar)); border-right: 0; }
@@ -1445,3 +1450,18 @@ button.cs-backup:hover { text-decoration: underline; }
   :root .footer { padding-bottom: 90px; }
   :root #panel-build aside.sheet { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); border-radius: 0; }
 }
+
+/* ---------- consolidated navigation (1.12.0): secondary areas sit after the main ones, quieter ---------- */
+.tabs button.tab-secondary { font-size: var(--fs-label); color: var(--muted); }
+.tabs button.tab-secondary[aria-selected="true"] { color: var(--ink); }
+@media (max-width: 959px) { .tabs button.tab-secondary { font-size: var(--fs-hint); } }
+.method-status { border-left-color: var(--line); }
+/* project-level Claim History */
+.pc-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; align-items: end; margin: 8px 0; }
+.pc-filters .pc-check { grid-column: 1 / -1; display: flex; gap: 6px; align-items: baseline; }
+.pc-table td, .pc-table th { vertical-align: top; }
+.pc-devs { margin: 0; padding-left: 1.2em; }
+.pc-group { margin: 10px 0; }
+.pc-group ul { margin: 4px 0; padding-left: 1.2em; }
+.prompt-gap { display: block; color: var(--muted); font-style: italic; }
+.theory-add { margin: 6px 0 0; font-size: var(--fs-hint); }

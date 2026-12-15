@@ -17,8 +17,8 @@ T.setIdSource(seeded());
 
 function workspaceWithActivity() {
   const ws = T.emptyWorkspace("genuine", AT);
-  const course = T.addCourse(ws, { code: "WRIT 1000", title: "Introduction to Academic Writing", term: "Spring 2027" }, AT);
-  const a = T.addActivity(ws, { title: "Tracing a knowledge claim", courseId: course.id, courseCode: "WRIT 1000", instructor: "Instructor", question: "How does DOC-02 rework DOC-01?",
+  const course = T.addCourse(ws, { code: "WRIT 100", title: "Introduction to Academic Writing", term: "Spring 2027" }, AT);
+  const a = T.addActivity(ws, { title: "Tracing a knowledge claim", courseId: course.id, courseCode: "WRIT 100", instructor: "Instructor", question: "How does DOC-02 rework DOC-01?",
     instructorNotes: "SECRET-NOTE: look for the scope correction.", keyConcepts: "“men”",
     components: { baseline: true, conversation: true, claimHistory: true, defence: true, transfer: true },
     baseline: { questions: [{ text: "What is your initial interpretation of the two passages?", type: "interpretation" }, { text: "Which assumptions does your reading rely on?", type: "assumptions" }], timeLimitMinutes: 20 },

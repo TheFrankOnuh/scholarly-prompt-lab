@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
   // research-mode keyboard: tab arrows still work
   await p.focus('#tab-build'); await p.keyboard.press('ArrowRight');
   console.log('research arrow ->', await p.evaluate(() => document.activeElement.id));
-  await p.screenshot({ path: require('path').join(__dirname, '..', '..', 'docs', 'teaching', 'screenshots', 'desktop-light-research-mode-unchanged.png') });
+  await p.screenshot({ path: require('path').join(__dirname, '..', '..', 'docs', 'teaching', 'screenshots', 'desktop-light-research-mode.png') });
   console.log('errors', errs);
   await b.close();
 })();
