@@ -170,7 +170,7 @@
     var last = s.turns.length ? s.turns[s.turns.length - 1] : null;
     var parentKey = base ? base.parentKey : (last ? last.key : null);
     var nt = addTurn(s, { role: role, citations: o.citations }, text, "manual:" + (s.turns.length + 1) + ":" + fp(text), parentKey, now);
-    nt.via = o.via === "selection" ? "selection" : "paste";
+    nt.via = o.via === "selection" ? "selection" : o.via === "paste-conversation" ? "paste-conversation" : "paste";
     nt.pageUrl = str(o.url); nt.pageTitle = str(o.pageTitle).slice(0, 300);
     if (base && role === "researcher") nt.editedFrom = base.turnId;
     if (base && role === "ai") nt.regeneratedFrom = base.turnId;
@@ -178,6 +178,46 @@
     if (o.pageTitle && !s.conversation.title) s.conversation.title = str(o.pageTitle).slice(0, 300);
     s.updatedAt = now;
     return { ok: true, turn: nt };
+  }
+
+  // A whole conversation the researcher copied themselves (select it all, or use the service's own copy feature) and
+  // pasted: turns are the result of SPL's transcript reader, which the researcher has seen in a preview.
+  function addConversation(s, turns, o, at) {
+    var added = [], duplicates = [], skipped = 0;
+    (turns || []).forEach(function (t) {
+      var r = addManual(s, { role: t.role, text: t.text, via: "paste-conversation", url: o && o.url, pageTitle: o && o.pageTitle }, at);
+      if (r.ok) added.push(r.turn.turnId); else if (r.reason === "duplicate") duplicates.push(r.turnId); else skipped++;
+    });
+    if (added.length) s.events.push({ type: "conversation_pasted", at: at || new Date().toISOString(), detail: added.length + " turns added from a pasted copy of the conversation" + (duplicates.length ? "; " + duplicates.length + " already recorded" : "") + "." });
+    return { added: added, duplicates: duplicates, skipped: skipped };
+  }
+
+  // A conversation from the AI service's own data export (read by SPL's readProviderExport). Every turn, branches
+  // included, keeps the service's own timestamp and, where the export names it, the model. The session is closed:
+  // it documents a past conversation, not a recording.
+  function fromExport(s, pc, at) {
+    var now = at || new Date().toISOString();
+    var byKey = {}; (pc.nodes || []).forEach(function (n) { byKey[n.key] = n; });
+    var active = {}; var k = pc.activeKey, guard = 0; while (k && byKey[k] && guard++ < 100000) { active[k] = true; k = byKey[k].parent; }
+    var keyOf = function (key) { return "export:" + key; };
+    (pc.nodes || []).forEach(function (n) {
+      var text = normal(n.text);
+      if (!text) return;
+      var parentKey = n.parent && byKey[n.parent] ? keyOf(n.parent) : null;
+      var nt = addTurn(s, { role: n.role }, text, keyOf(n.key), parentKey, now);
+      nt.via = "export"; nt.providerTime = str(n.timestamp); nt.onActivePath = !!active[n.key];
+      if (n.model) nt.model = { value: str(n.model), basis: "the service's data export" };
+      if (n.nonText) nt.nonText = n.nonText;
+      var sib = s.turns.filter(function (o) { return o !== nt && o.parentKey === parentKey && o.role === nt.role; })[0];
+      if (sib) { if (nt.role === "researcher") nt.editedFrom = sib.turnId; else nt.regeneratedFrom = sib.turnId; }
+    });
+    s.conversation.title = s.conversation.title || str(pc.title);
+    s.conversation.id = str(pc.id);
+    s.source = { kind: "provider_export", provider: str(pc.provider), created: str(pc.created), updated: str(pc.updated) };
+    s.status = "stopped";
+    s.events.push({ type: "imported_from_export", at: now, detail: str(pc.provider) + ": " + s.turns.length + " turns, branches included." });
+    s.updatedAt = now;
+    return { added: s.turns.length };
   }
 
   // Recording controls. An interruption (a reload, a closed tab, the browser closing) is recorded as such.
@@ -235,5 +275,5 @@
   root.SPLC = root.SPLC || {};
   root.SPLC.session = { SCHEMA: SCHEMA, create: create, merge: merge, counts: counts, pause: pause, resume: resume, stop: stop, interruption: interruption,
     noteExcludedDuringPause: noteExcludedDuringPause, markClaim: markClaim, addDevelopment: addDevelopment, DEVELOPMENTS: DEVELOPMENTS, annotate: annotate,
-    removeTurn: removeTurn, addManual: addManual, newSessionId: newSessionId, fp: fp, normal: normal, keyOf: keyOf };
+    removeTurn: removeTurn, addManual: addManual, addConversation: addConversation, fromExport: fromExport, newSessionId: newSessionId, fp: fp, normal: normal, keyOf: keyOf };
 })(typeof self !== "undefined" ? self : globalThis);

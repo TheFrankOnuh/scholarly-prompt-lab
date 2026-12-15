@@ -8,7 +8,7 @@
 | Requirement (section of the brief) | Status | Where |
 |---|---|---|
 | 5. Repository architecture, MV3, versioning | Done | `extension/`; ARCHITECTURE.md; transfer format 1.0; record schema 0.2 |
-| 6. Platforms | **Changed**: deliberate capture works on any site; automatic adapters not built because of the services' terms | COMPATIBILITY.md |
+| 6. Platforms | **Changed, on the author's instruction to distinguish user-authorised recording from automated extraction**: three compliant ways to record (selection or paste; a whole conversation copied by the researcher; the service's own data export) work for every service. Automatic adapters are not built: each provider whose terms could be verified prohibits software extraction of its content; Microsoft and xAI could not be verified | COMPATIBILITY.md |
 | 7. Recording | Done for deliberate capture: prompts, responses, edits and regenerations as branches, page address and title, times of addition, annotations, interruptions; no duplicates; nothing inferred; nothing unsent | `session.js`, tests |
 | 7. Streaming, reload and branch handling from pages | Logic done and tested (`session.merge`); not connected to any page | COMPATIBILITY.md |
 | 8. Side panel | Done: start, pause, resume, stop, project, review, counts, claims, annotation, redaction, export, transfer, open the Lab; indicator; scope | `sidepanel.*` |
@@ -37,7 +37,7 @@
 
 ## Decisions requiring the author's approval
 
-1. **Platform approach** (COMPATIBILITY.md): deliberate capture only (recommended); or ask providers for permission before any automatic adapter; or build adapters despite the terms (not recommended).
+1. **Automatic adapters** (COMPATIBILITY.md): none can be built within the verified terms. To go further, ask a provider for written permission; Microsoft's and xAI's terms need checking by a person, because their sites refuse automated requests.
 2. **Merging** `consolidation/audit`, then `feature/research-companion`, into `main`. This deploys Lab 1.12.0 with transfer support.
 3. **Chrome Web Store:** register the developer account (a one-time fee; the amount is shown in the dashboard), then submit `dist/spl-research-companion-0.1.0-store.zip` with the prepared listing.
 4. **GoatCounter dashboard:** confirm it is private. Decide whether to keep the opt-in feature counts.

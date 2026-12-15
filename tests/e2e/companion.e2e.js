@@ -150,14 +150,36 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
   const p2 = await ctx.newPage(); await p2.goto(PANEL); await p2.waitForSelector('#indicator.paused');
   if (AXE) { await p2.evaluate(AXE); const v = await p2.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map((x) => x.id + ':' + x.nodes.length)); check('session panel: no axe violations', !v.length, v); }
 
+  /* compliant alternatives: a session from the service's own data export, and a whole conversation copied by the researcher */
+  p2.on('dialog', (d) => d.accept());
+  await p2.click('button:has-text("Stop")'); await p2.waitForTimeout(300);
+  const exp = [{ id: 'synthetic-export-1', title: 'Synthetic exported conversation', create_time: 1765800000, update_time: 1765800300, current_node: 'a2', mapping: {
+    root: { id: 'root', parent: null, children: ['u1'], message: null },
+    u1: { id: 'u1', parent: 'root', children: ['a1', 'a2'], message: { author: { role: 'user' }, create_time: 1765800010, content: { content_type: 'text', parts: ['Synthetic question?'] }, metadata: {} } },
+    a1: { id: 'a1', parent: 'u1', children: [], message: { author: { role: 'assistant' }, create_time: 1765800020, content: { content_type: 'text', parts: ['First synthetic answer.'] }, metadata: { model_slug: 'synthetic-model-a' } } },
+    a2: { id: 'a2', parent: 'u1', children: [], message: { author: { role: 'assistant' }, create_time: 1765800030, content: { content_type: 'text', parts: ['Regenerated synthetic answer.'] }, metadata: { model_slug: 'synthetic-model-a' } } } } }];
+  const expFile = path.join(os.tmpdir(), 'conversations.json'); fs.writeFileSync(expFile, JSON.stringify(exp));
+  await p2.click('summary:has-text("Or start from the AI service")');
+  await p2.setInputFiles('#exFile', expFile); await p2.waitForSelector('#exPick');
+  await p2.click('text=Create a session from this conversation'); await p2.waitForTimeout(400);
+  check('a session is created from the data export, with its branch', /Synthetic exported conversation/.test(await p2.textContent('main')) && /regenerated from T002/.test(await p2.textContent('main')));
+  const ex = await sw.evaluate(async () => { const { activeId } = await chrome.storage.local.get('activeId'); return self.SPLC.record.build(await self.SPLC.db.get(activeId)); });
+  check('its record keeps the service’s timestamps and model, and the Lab accepts it', ex.record_type === 'provider_export' && ex.metadata.model_name.assertions[0].value === 'synthetic-model-a' && P.validateRecord(ex).length === 0);
+  await p2.fill('#stTitle', 'Synthetic pasted conversation'); await p2.click('text=Start recording'); await p2.waitForSelector('#indicator.rec');
+  await p2.click('summary:has-text("Add a whole conversation")');
+  await p2.fill('#convText', 'You said:\nSynthetic prompt one.\nChatGPT said:\nSynthetic answer one.\nYou said:\nSynthetic prompt two.\nChatGPT said:\nSynthetic answer two.');
+  await p2.click('text=Preview the turns');
+  check('a pasted conversation is previewed before anything is added', /4 turns: 2 prompts and 2 responses/.test(await p2.textContent('#convPreview')) && /0 prompts/.test(await p2.textContent('.counts')));
+  await p2.click('text=Add these 4 turns'); await p2.waitForTimeout(400);
+  check('and added only when confirmed', /4 turns added/.test(await p2.textContent('#status')) && /2 prompts · 2 responses/.test(await p2.textContent('.counts')));
+
   /* backup, delete everything, restore */
   const [bk] = await Promise.all([p2.waitForEvent('download'), p2.click('text=Back up all sessions')]);
   const backup = await bk.path();
-  p2.on('dialog', (d) => d.accept());
   await p2.click('text=Delete all sessions'); await p2.waitForTimeout(400);
   check('delete all removes every session', /None yet/.test(await p2.textContent('main')));
-  await p2.locator('input[type=file]').setInputFiles(backup); await p2.waitForTimeout(500);
-  check('a backup restores the sessions', /Restored 1 session/.test(await p2.textContent('#status')));
+  await p2.setInputFiles('#rsFile', backup); await p2.waitForTimeout(500);
+  check('a backup restores the sessions', /Restored 3 sessions/.test(await p2.textContent('#status')), await p2.textContent('#status'));
   check('no errors in the panel', !errs.length, errs);
   await ctx.close();
   console.log(failures ? failures + ' check(s) failed' : 'all checks passed');

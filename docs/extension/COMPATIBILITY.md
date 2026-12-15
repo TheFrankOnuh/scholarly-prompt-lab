@@ -4,24 +4,40 @@
 
 ## Summary
 
-The Companion **works on any website**, including every AI service listed below, because the researcher adds each turn deliberately: they select it and use the right-click menu, or paste it into the side panel. It reads no page by itself. It has no host permissions, no content scripts and no platform adapters.
+The Companion records conversation content that the researcher authorises and adds themselves. It never runs software that reads an AI service's pages. There are three compliant ways to record:
 
-**Automatic recording from AI websites** (adapters that read the conversation from the page after the researcher starts a session) was designed but **not built**. The current terms of several services prohibit extracting their content by automated or programmatic means, as quoted below. Building and publishing such adapters is a decision for the author, ideally with legal advice or the providers' written permission (see "Decision" at the end).
+1. **Turn by turn:** the researcher selects a prompt or response and adds it from the right-click menu, or pastes it.
+2. **A whole conversation, copied by the researcher:** the researcher selects and copies the conversation, or uses the service's own copy feature, then pastes it. Scholarly Prompt Lab's own transcript reader splits it into turns, and the researcher confirms them in a preview.
+3. **The service's own data export:** the researcher downloads their data from the service and chooses a conversation. The record keeps the service's own timestamps, models and branches.
+
+**Automatic capture adapters** (software that reads the displayed conversation from the page, whether continuously or on one click) are **not built**. Every provider whose current terms could be read prohibits that mechanism, or puts it at high risk (below).
+
+## User-authorised recording and prohibited automated extraction
+
+| Mechanism | Who acts | Software reads the service's page? | Status under the terms read |
+|---|---|---|---|
+| Select and add, or paste a turn (1) | The researcher, for each turn | No. Chrome passes only the selected text when the researcher uses the menu. | **Compliant**: the user copying their own displayed conversation, which the terms assign to them (see below) |
+| Copy and paste a whole conversation (2) | The researcher | No. The researcher copies; the Companion reads only what is pasted into its own panel. | **Compliant**, as above |
+| Official data export (3) | The researcher and the service | No. The file is supplied by the service. | **Compliant**: a provider-sanctioned feature |
+| One-click "capture this conversation" adapter | The researcher starts it; a script reads the page | **Yes** | **Prohibited or high-risk**: OpenAI ("programmatically extract … Output"), Anthropic ("scrape, or otherwise harvest"), Perplexity ("software … that … extracts"), DeepSeek ("capturing, copying any content … using … automatic setups") |
+| Continuous automatic recording | A script, after the researcher starts it | **Yes** | **Prohibited**, as above |
+
+The line is drawn at **whether software extracts content from the service**, not at whether the user started it. A user's consent does not change what the services' terms prohibit, so being user-initiated is not enough.
 
 ## Matrix
 
-| Service | Address | Deliberate capture (selection or paste) | Automatic adapter | Terms on automated extraction (checked 15 Dec 2026) |
-|---|---|---|---|---|
-| ChatGPT (OpenAI) | chatgpt.com | **Works**: tested with synthetic text in Chromium, through the context-menu path and by pasting | Not built | **Prohibited**: "Automatically or programmatically extract data or Output." |
-| Claude (Anthropic) | claude.ai | **Works** (as above) | Not built | **Prohibited**: "To crawl, scrape, or otherwise harvest data or information from our Services…"; and access "through automated or non-human means, whether through a bot, script, or otherwise" except with an API key or explicit permission. |
-| Gemini (Google) | gemini.google.com | **Works** (as above) | Not built | Google Terms: no "using automated means to access content from any of our services in violation of the machine-readable instructions on our web pages". The Gemini Apps help page was fetched, and no clause on automated extraction was found in the text extracted from it. |
-| Perplexity | perplexity.ai | **Works** (as above) | Not built | **Prohibited**: "use any robot, spider, crawler, scraper, or other automatic device, process, software or query that intercepts, 'mines,' scrapes, extracts, or otherwise accesses the Services to monitor, extract, copy or collect information or data…" |
-| Microsoft Copilot | copilot.microsoft.com | **Works** (as above) | Not built | Not verified here: microsoft.com refused automated requests (HTTP 403). An earlier reading found "Don't circumvent any restrictions on access to, usage, or availability of the Services", with "impermissible scraping" as an example. |
-| DeepSeek | chat.deepseek.com | **Works** (as above) | Not built | The terms read describe the robots exclusion protocol and protection of shared links against crawlers. No clause on extensions was found in the part read. Not reviewed in full. |
-| Grok (xAI) | grok.com | **Works** (as above) | Not built | Not verified: x.ai refused automated requests (HTTP 403). |
-| Any other AI service or website | any | **Works** (as above) | — | Check that service's terms. |
+| Service | Address | Compliant capture (1, 2) | Data export (3) | Automatic adapter | Terms on automated extraction (checked 15 Dec 2026) |
+|---|---|---|---|---|---|
+| ChatGPT (OpenAI) | chatgpt.com | **Works** | **Works**: reads ChatGPT export format (SPL's reader) | Not built: prohibited | **Prohibited**: "Automatically or programmatically extract data or Output." |
+| Claude (Anthropic) | claude.ai | **Works** | **Works**: reads Claude export format (SPL's reader) | Not built: prohibited | **Prohibited**: "To crawl, scrape, or otherwise harvest data or information from our Services…"; and access "through automated or non-human means, whether through a bot, script, or otherwise" except with an API key or explicit permission. |
+| Gemini (Google) | gemini.google.com | **Works** | Not read (Google Takeout format not supported yet) | Not built: depends on robots.txt and Gemini's own terms, not fully reviewed; cannot be tested on the live service from here | Google Terms: no "using automated means to access content from any of our services in violation of the machine-readable instructions on our web pages". The Gemini Apps help page was fetched, and no clause on automated extraction was found in the text extracted from it. |
+| Perplexity | perplexity.ai | **Works** | No export format known to the Lab | Not built: prohibited | **Prohibited**: "use any robot, spider, crawler, scraper, or other automatic device, process, software or query that intercepts, 'mines,' scrapes, extracts, or otherwise accesses the Services to monitor, extract, copy or collect information or data…" |
+| Microsoft Copilot | copilot.microsoft.com | **Works** | — | Not built: terms not verifiable here | Not verified: microsoft.com refuses automated requests (HTTP 403), and that refusal was not bypassed. An earlier reading found "Don't circumvent any restrictions on access to, usage, or availability of the Services", with "impermissible scraping" as an example. |
+| DeepSeek | chat.deepseek.com | **Works** | — | Not built: prohibited | **Prohibited** (Terms of Use, last updated 27 March 2026, §3.5(3)): "capturing, copying any content of the Services, including but not limited to using any robots, spiders, or other automatic setups, setting mirrors." Users keep their Inputs; DeepSeek assigns its rights in Outputs to them. |
+| Grok (xAI) | grok.com | **Works** | — | Not built: terms not verifiable here | Not verified: x.ai refuses automated requests (HTTP 403), and that refusal was not bypassed. |
+| Any other AI service or website | any | **Works** | — | — | Check that service's terms. |
 
-"Works" means the Companion records the text the researcher adds, with the page's address and title, from any page. It was tested on synthetic pages. It does not mean the Companion has been tested on, or is endorsed by, these services.
+"Works" for (1) and (2) means the Companion records what the researcher adds or pastes, with the page's address and title, whatever the page; it was tested with synthetic text. (3) was tested with a synthetic export in the ChatGPT format, read by SPL's own `readProviderExport`. It does not mean the Companion has been tested on, or is endorsed by, these services.
 
 **What the researcher owns.** OpenAI's terms say that users "(a) retain your ownership rights in Input and (b) own the Output". Anthropic's say that users retain their rights in Inputs and that Anthropic assigns "all of our right, title, and interest—if any—in Outputs". A researcher copying their own conversation by hand for their records is ordinary use. Whether a browser extension that copies it **automatically** falls under the prohibitions above is a legal question, not a technical one.
 
@@ -36,6 +52,14 @@ The Companion **works on any website**, including every AI service listed below,
 - xAI Terms of Service: https://x.ai/legal/terms-of-service (refused from this environment)
 
 Terms change. Check them again before publication and before any decision on adapters.
+
+## Verifying a provider before any adapter
+
+Before an adapter for a service is built:
+- read its current terms, usage policies and robots.txt, and quote the relevant clauses here with the date;
+- build it only if they permit software to read the displayed conversation for the user's own records, or if the provider gives written permission;
+- never get around a site's refusal of automated access to its terms or pages, whether by disguising the client or by any other means;
+- keep it within Chrome Web Store policy: an optional host permission for that service only, disclosed in the listing, with no remote code.
 
 ## The adapter design, kept for the author's decision
 

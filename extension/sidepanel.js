@@ -1,7 +1,7 @@
 /* SPL Research Companion: the side panel. Everything shown here is set as text, never as markup. */
 (function () {
   "use strict";
-  const S = self.SPLC.session, R = self.SPLC.record;
+  const S = self.SPLC.session, R = self.SPLC.record, P = self.LAB_PROTOCOL, Z = self.SPLC.zip;
   const $ = (id) => document.getElementById(id);
   const main = $("main");
   let state = null, cur = null, msg = { text: "", err: false };
@@ -72,7 +72,7 @@
     return [h("h2", { text: "Before you record" }),
       h("ul", { class: "plain" },
         h("li", { text: "The Companion documents conversations with AI systems that you choose to record, for research or teaching in Scholarly Prompt Lab." }),
-        h("li", { text: "It adds only what you deliberately add: text you select and add from the right-click menu, or paste here. It does not read web pages, keystrokes, unsent text, passwords or your browsing." }),
+        h("li", { text: "It adds only what you deliberately add: text you select and add from the right-click menu, text or a whole conversation you copy and paste here, or a conversation from a data export file you choose. It does not read web pages, keystrokes, unsent text, passwords or your browsing." }),
         h("li", { text: "Your sessions stay in this browser profile. Nothing is sent anywhere unless you export a file or transfer a session you have approved to Scholarly Prompt Lab." }),
         h("li", { text: "Browser storage is not encrypted. Anyone with access to this browser profile can read it. Do not record what you are not permitted to record." }),
         h("li", { text: "Check that recording is allowed: by the AI service's terms, by your institution, and by anyone else whose words appear in the conversation." })),
@@ -101,13 +101,36 @@
     const teach = h("div", { hidden: true }, ...field("Teaching activity identifier", act1), ...field("Your student identifier", stud, "Students: your instructor sees nothing until you export or transfer an approved record and submit it yourself."));
     purpose.addEventListener("change", () => { teach.hidden = purpose.value !== "teaching"; });
     currentTab().then((t) => { if (t.title && !title.value) title.value = t.title.slice(0, 120); });
+    const exportBox = exportView(() => ({ purpose: purpose.value, projectLabel: proj.value.trim(), activityId: act1.value.trim(), studentIdentifier: stud.value.trim() }));
     return [h("h2", { text: cur ? "Start another session" : "Start a session" }),
       h("p", { class: "hint", text: "A session documents one conversation. While it is recording, add each prompt and response as it happens." }),
       ...field("Purpose", purpose), ...field("Name of the session", title), ...field("Project (optional)", proj, "A label to find it by, for example the name of your Scholarly Prompt Lab project."), teach,
       h("div", { class: "actions" }, btn("Start recording", act(async () => {
         const t = await currentTab();
         await call("start", { title: title.value.trim(), projectLabel: proj.value.trim(), purpose: purpose.value, activityId: act1.value.trim(), studentIdentifier: stud.value.trim(), url: t.url || "" });
-      }, "Recording. Select text on the page, right-click and choose SPL Research Companion, or paste below.")))];
+      }, "Recording. Select text on the page, right-click and choose SPL Research Companion, or paste below."))), exportBox];
+  }
+  // A conversation from the AI service's own data export: the service's timestamps and models, every branch kept.
+  function exportView(opts) {
+    const file = h("input", { type: "file", id: "exFile", accept: ".zip,.json,application/zip,application/json" });
+    const out = h("div", {});
+    file.addEventListener("change", async () => {
+      out.textContent = "";
+      const f = file.files[0]; if (!f) return;
+      try {
+        const json = JSON.parse(await Z.conversationsJson(f));
+        const r = P.readProviderExport(json);
+        if (r.error) throw new Error(r.error);
+        const sel = h("select", { id: "exPick" }, r.conversations.map((c, i) => h("option", { value: String(i), text: (c.title || "Untitled") + (c.created ? " · " + c.created.slice(0, 10) : "") + " · " + c.nodes.length + " messages" })));
+        out.append(h("p", { class: "hint", text: r.conversations.length + " conversation" + (r.conversations.length === 1 ? "" : "s") + " found in the " + r.provider + ". Read on this computer; nothing was uploaded." }),
+          ...field("Conversation", sel),
+          h("div", { class: "actions" }, btn("Create a session from this conversation", act(() => call("startFromExport", Object.assign({ conversation: r.conversations[Number(sel.value)] }, opts())), "Session created from the data export. Review it below."))));
+      } catch (e) { out.append(h("p", { class: "status err", text: e.message })); }
+      file.value = "";
+    });
+    return h("details", {}, h("summary", { text: "Or start from the AI service's data export" }),
+      h("p", { class: "hint", text: "ChatGPT and Claude let you download all your conversations from their settings, as a ZIP file. Choose that file (or its conversations.json) and one conversation. The session keeps the service's own timestamps and models, and every edited or regenerated branch." }),
+      ...field("Data export file", file), out);
   }
 
   function sessionView(s) {
@@ -118,7 +141,7 @@
         s.status === "recording" ? btn("Pause", act(() => call("control", { id: s.id, action: "pause" }), "Paused."), "ghost") : null,
         s.status === "paused" ? btn("Resume", act(() => call("control", { id: s.id, action: "resume" }), "Recording again."), "") : null,
         s.status !== "stopped" ? btn("Stop", act(() => call("control", { id: s.id, action: "stop" }), "Stopped. Review the session, then export or transfer it."), "ghost") : null)];
-    if (s.status === "recording") out.push(addView(s));
+    if (s.status === "recording") out.push(...addView(s));
     out.push(h("h3", { text: "Recorded turns" }));
     if (!s.turns.length) out.push(h("p", { class: "hint", text: "Nothing recorded yet." }));
     else out.push(h("ol", { class: "turns" }, s.turns.map((t) => turnView(s, t))));
@@ -135,10 +158,35 @@
       const t = await currentTab();
       await call("add", { id: s.id, item: { role, text: ta.value, via: "paste", url: t.url || "", pageTitle: t.title || "", editedFrom: role === "researcher" ? rel.value : "", regeneratedFrom: role === "ai" ? rel.value : "" } });
     }, "Added.");
-    return h("details", { open: !s.turns.length },
+    return [h("details", { open: !s.turns.length },
       h("summary", { text: "Add by pasting" }),
       ...field("Text", ta, "Add only prompts you have submitted and responses that are complete."), ...field("It is", rel),
-      h("div", { class: "actions" }, btn("Add as my prompt", add("researcher")), btn("Add as the AI's response", add("ai"), "ghost")));
+      h("div", { class: "actions" }, btn("Add as my prompt", add("researcher")), btn("Add as the AI's response", add("ai"), "ghost"))),
+      pasteConversationView(s)];
+  }
+  // A whole conversation the researcher has copied: read with Scholarly Prompt Lab's own transcript reader, shown in a
+  // preview, and added only when the researcher confirms.
+  function pasteConversationView(s) {
+    const ta = h("textarea", { id: "convText", rows: "6", placeholder: "You said:\n…\nChatGPT said:\n…" });
+    const out = h("div", { id: "convPreview" });
+    const preview = () => {
+      out.textContent = "";
+      const r = P.parseTranscript(ta.value);
+      if (!r.turns.length) { out.append(h("p", { class: "status err", text: "No turns were found. The copy needs speaker labels such as “You said:” and “ChatGPT said:”, or “User:” and “Assistant:”, each at the start of a line." })); return; }
+      const np = r.turns.filter((t) => t.role === "researcher").length;
+      out.append(h("p", { text: r.turns.length + " turns: " + np + " prompt" + (np === 1 ? "" : "s") + " and " + (r.turns.length - np) + " response" + (r.turns.length - np === 1 ? "" : "s") + ". Check them before adding." }),
+        r.warnings.length ? h("ul", { class: "plain hint" }, r.warnings.slice(0, 5).map((w) => h("li", { text: w }))) : null,
+        h("ol", { class: "plain" }, r.turns.slice(0, 60).map((t) => h("li", { text: (t.role === "ai" ? "AI: " : "You: ") + t.text.replace(/\s+/g, " ").slice(0, 90) + (t.text.length > 90 ? "…" : "") }))),
+        r.turns.length > 60 ? h("p", { class: "hint", text: "…and " + (r.turns.length - 60) + " more." }) : null,
+        h("div", { class: "actions" }, btn("Add these " + r.turns.length + " turns", act(async () => {
+          const t = await currentTab();
+          const res = await call("addConversation", { id: s.id, turns: r.turns, url: t.url || "", pageTitle: t.title || "" });
+          return res;
+        }, (res) => res.added.length + " turns added" + (res.duplicates.length ? "; " + res.duplicates.length + " were already recorded and were not added again" : "") + "."))));
+    };
+    return h("details", {}, h("summary", { text: "Add a whole conversation (copied and pasted)" }),
+      h("p", { class: "hint", text: "In the AI service, select the conversation and copy it, or use the service's own copy feature, then paste it here. You copy it; the Companion does not read the page. Speakers are found from labels such as “You said:” and “ChatGPT said:”." }),
+      ...field("Copied conversation", ta), h("div", { class: "actions" }, btn("Preview the turns", preview, "small-btn")), out);
   }
 
   function turnView(s, t) {
@@ -226,7 +274,7 @@
   }
 
   function sessionsView() {
-    const file = h("input", { type: "file", accept: ".json,application/json", hidden: true });
+    const file = h("input", { type: "file", id: "rsFile", accept: ".json,application/json", hidden: true });
     file.addEventListener("change", () => { const f = file.files[0]; if (!f) return; f.text().then((t) => call("restore", { file: JSON.parse(t) })).then((r) => { say("Restored " + r.added + " session" + (r.added === 1 ? "" : "s") + (r.kept ? "; " + r.kept + " already here were kept as they are." : ".")); load(); }, (e) => say(e.message, true)); file.value = ""; });
     const rows = state.sessions.map((x) => h("tr", {}, h("td", { text: x.title || "Untitled" }), h("td", { text: x.status }), h("td", { text: x.counts.prompts + " / " + x.counts.responses }),
       h("td", {}, x.id === state.activeId ? h("span", { class: "hint", text: "open" }) : btn("Open", act(() => call("control", { id: x.id, action: "resume" }).catch(() => null).then(() => chrome.storage.local.set({ activeId: x.id })), "Opened."), "ghost small-btn"),

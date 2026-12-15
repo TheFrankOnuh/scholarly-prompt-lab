@@ -9,7 +9,8 @@ The Research Companion keeps everything in your browser. It has no server, no ac
 ## What the Companion handles
 
 When you add text to a recording session, the Companion stores:
-- the text you added (your prompt or the AI's response), which may include personal information or the words of others if you add them;
+- the text you added (your prompt or the AI's response, or a whole conversation you copied and pasted), which may include personal information or the words of others if you add them;
+- when you start a session from an AI service's data export file: the one conversation you choose from it, with the service's timestamps and model names. The file is read on your computer, and the other conversations in it are not kept;
 - the address and title of the page it came from, and the time you added it;
 - what you write in the Companion: session names, a project label, a declared AI model, notes, marked claims and their developments, annotations, redaction terms;
 - for teaching use, the activity identifier and student identifier you enter.

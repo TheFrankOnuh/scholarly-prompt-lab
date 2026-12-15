@@ -21,6 +21,8 @@ The published Lab must be at version 1.12.0 or later to receive transfers; befor
 1. **Accept** how the Companion works (once).
 2. **Start a session**: name it, and optionally give your Scholarly Prompt Lab project.
 3. **Record as you go.** After you submit a prompt in your AI service, select it, right-click, and choose *SPL Research Companion → Add selection as my prompt*. When the response is complete, select it and choose *Add selection as the AI's response*. Or paste either into *Add by pasting*. For an edited prompt or a regenerated response, paste it and choose "An edited version of…" or "A regenerated version of…", so it is kept as a branch.
+   - **A whole conversation at once:** in the AI service, select the conversation and copy it (or use its own copy feature), then paste it under *Add a whole conversation*. Check the preview of the turns, then add them. Pasting the same conversation again adds nothing.
+   - **From the service's data export:** if you download your data from ChatGPT or Claude, choose *Or start from the AI service's data export*, select the ZIP file (or its `conversations.json`) and the conversation. The session keeps the service's own times, models and every branch.
 4. **Pause** when you are not recording. Nothing can be added while paused. **Stop** at the end.
 5. **Mark claims.** In a recorded response, select the passage and choose *Mark* (with a comparable label if you will compare it across conversations). Record later developments: challenged, evidence added, narrowed, qualified, retracted and so on.
 6. **Declare** the model only if you know it, for example from the service's model menu. Add notes and annotations.

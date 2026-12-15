@@ -96,6 +96,26 @@ const handlers = {
     return save(s);
   },
   async add({ id, item }) { const s = await DB.get(id); const r = S.addManual(s, item); if (!r.ok) throw new Error(r.reason === "duplicate" ? "Already recorded as " + r.turnId + "." : r.reason === "empty" ? "There is no text to add." : "Not added: the session is " + r.reason + "."); return save(s); },
+  async addConversation({ id, turns, url, pageTitle }) {
+    const s = await DB.get(id);
+    if (!s || s.status !== "recording") throw new Error("Start or resume a session first.");
+    const list = (Array.isArray(turns) ? turns : []).filter((t) => t && (t.role === "researcher" || t.role === "ai") && typeof t.text === "string").slice(0, 5000);
+    if (!list.length) throw new Error("No turns were found in the pasted text.");
+    const r = S.addConversation(s, list, { url: /^https?:/i.test(url || "") ? url : "", pageTitle });
+    await save(s);
+    return r;
+  },
+  // a conversation from the service's own data export becomes a closed session; nothing is recorded from any page
+  async startFromExport({ conversation, purpose, projectLabel, activityId, studentIdentifier }) {
+    const { consent } = await local.get("consent");
+    if (!consent) throw new Error("Read and accept how the Companion works first.");
+    const pc = conversation;
+    if (!pc || !Array.isArray(pc.nodes) || !pc.nodes.length) throw new Error("That conversation has no turns.");
+    const s = S.create({ companionVersion: VERSION, title: String(pc.title || "").slice(0, 300), purpose, projectLabel, activityId, studentIdentifier });
+    S.fromExport(s, { nodes: pc.nodes.filter((n) => n && (n.role === "researcher" || n.role === "ai") && typeof n.text === "string").slice(0, 20000), activeKey: pc.activeKey, title: pc.title, id: pc.id, provider: pc.provider, created: pc.created, updated: pc.updated });
+    await DB.put(s); await local.set({ activeId: s.id }); await badge(); notify();
+    return s;
+  },
   async update({ id, fields }) {
     const s = await DB.get(id);
     const allow = { title: (v) => (s.conversation.title = String(v).slice(0, 300)), projectLabel: (v) => (s.project.label = String(v).slice(0, 200)), splProjectId: (v) => (s.project.splProjectId = String(v).slice(0, 80)),

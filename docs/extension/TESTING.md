@@ -4,7 +4,10 @@ Run on 15 December 2026, on the branch `feature/research-companion`, in Chromium
 
 ## Automated, in CI (`node --test`)
 
-`tests/companion.test.js`, 11 tests, all passing:
+`tests/companion.test.js`, 14 tests, all passing:
+- a whole pasted conversation read with SPL's transcript reader; pasting it again adds nothing; valid record;
+- a session from a synthetic data export: the service's timestamps and model (`provider_recorded`), a regenerated branch, the active path, `record_type: provider_export`; valid record;
+- the extension's `protocol.js` is byte-identical to the Lab's;
 - session identifiers in the Lab's format; turns numbered and linked; duplicates refused;
 - pause and stop block additions; the events and the pause gap are recorded;
 - edited prompts and regenerated responses kept as branches beside the originals;
@@ -16,11 +19,11 @@ Run on 15 December 2026, on the branch `feature/research-companion`, in Chromium
 - the package: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, `externally_connectable` limited to the Lab, no `eval`, no remote scripts, no network requests;
 - the Lab reads Companion files in Research Mode and Teaching Mode, and refuses a newer format.
 
-Whole suite: **252 tests, 252 passing** (the 240 of the consolidation branch, these 11, and 1 test of the opt-in feature counts).
+Whole suite: **255 tests, 255 passing** (the 240 of the consolidation branch, these 11, and 1 test of the opt-in feature counts).
 
 ## Browser integration (`tests/e2e/companion.e2e.js`; needs Playwright and a local server)
 
-**35 checks, all passing:**
+**39 checks, all passing** (including a session from a synthetic data export file, and a pasted whole conversation previewed and then added):
 - the explanation opens on install; nothing can start before consent;
 - the recording indicator in the panel (red bar) and on the toolbar (REC; "II" while paused);
 - capture by pasting; duplicates refused; a regenerated response kept as a branch; counts;

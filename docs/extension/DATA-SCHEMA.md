@@ -12,7 +12,8 @@
 | `project` | `{ label, splProjectId }` |
 | `teaching` | `{ activityId, studentIdentifier }` (teaching only) |
 | `status` | `recording`, `paused` or `stopped` |
-| `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste), pageUrl, pageTitle, observedAt, status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
+| `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste, paste-conversation, export), pageUrl, pageTitle, observedAt, providerTime (export), onActivePath (export), model (export), status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
+| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }` |
 | `gaps[]` | `{ after_turn, missing, reason, reported_by, resolved }` |
 | `events[]` | `recording_started`, `recording_paused`, `recording_resumed`, `recording_stopped`, `recording_interrupted`, `turn_removed_by_researcher`, `transferred`, … |
 | `marks[]` | Claims: `{ id (CL-001…), turnId, text, exact, key, note, at, developments[{ type, turnId, note }] }` |
@@ -39,7 +40,7 @@
 
 | Record field | From the session |
 |---|---|
-| `record_type` | `transcript` (a copy of the conversation as the researcher added it) |
+| `record_type` | `transcript` (a copy of the conversation as the researcher added it), or `provider_export` for a session from a data export: then turns carry the service's timestamps and `provenance.origin: provider_recorded`, `model_name` is the export's model names, and `coverage.basis` is `provider_export` |
 | `protocol_version` | `null` (the SPL protocol is not assumed) |
 | `turns[]` | `turn_id`, `position`, `parent_id`, `role`, `kind: substantive`, `text` (redacted where accepted), `text_status: original`, `timestamp` (time added), `edited_from`, `regenerated_from`, `references`; `provenance: { origin: system_recorded, verification: unreviewed, source_ref: "SPL Research Companion 0.1.0; selected on the page and added by the researcher; <page>" }` |
 | `metadata.ai_provider`, `ai_product` | From the page address (`system_recorded`), or `unknown` with a reason |

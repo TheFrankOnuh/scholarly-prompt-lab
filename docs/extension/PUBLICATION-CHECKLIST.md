@@ -41,7 +41,7 @@
 >
 > How it works
 > • Start a recording session in the side panel. While it records, the toolbar shows REC.
-> • Add each prompt and each complete response deliberately: select it and choose "Add selection" from the right-click menu, or paste it. The Companion does not read web pages by itself.
+> • Add each prompt and each complete response deliberately: select it and choose "Add selection" from the right-click menu, or paste it. Or paste a whole conversation you have copied, or choose one from the data export the AI service lets you download. The Companion does not read web pages by itself.
 > • Mark knowledge claims for Claim History and record how they were challenged, revised or supported. The Companion never marks a claim as accepted, rejected or verified.
 > • Add annotations, declare the AI model if you know it (it is never guessed), and redact sensitive terms.
 > • Review and approve a session, then download it as an SPL Research Session Record or transfer it to Scholarly Prompt Lab, where you review it again before it is added.

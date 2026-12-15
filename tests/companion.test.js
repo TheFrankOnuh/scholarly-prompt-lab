@@ -179,3 +179,45 @@ test("Scholarly Prompt Lab reads a Companion file in Research Mode and Teaching 
   const conv = fs.readFileSync(path.join(root, "conversations.js"), "utf8"), teach = fs.readFileSync(path.join(root, "teaching.js"), "utf8");
   assert.ok(/P\.unwrapCompanion\(o\)/.test(conv) && /P\.unwrapCompanion\(p\.value\)/.test(teach), "both import paths unwrap Companion files");
 });
+
+test("compliant capture 1: a whole conversation the researcher copied is read with SPL's own transcript reader", () => {
+  const s = fresh();
+  const r = P.parseTranscript("You said:\nSynthetic prompt one.\nChatGPT said:\nSynthetic answer one (illustrative).\nYou said:\nSynthetic prompt two.\nChatGPT said:\nSynthetic answer two.");
+  assert.equal(r.turns.length, 4);
+  const a = S.addConversation(s, r.turns, { url: "https://chatgpt.com/c/synthetic" }, at(1));
+  assert.deepEqual(a.added, ["T001", "T002", "T003", "T004"]);
+  assert.equal(s.turns[0].via, "paste-conversation");
+  const again = S.addConversation(s, r.turns, {}, at(2));
+  assert.equal(again.added.length, 0); assert.equal(again.duplicates.length, 4, "pasting the same conversation again adds nothing");
+  const rec = R.build(s);
+  assert.deepEqual(P.validateRecord(rec), []);
+  assert.match(rec.turns[0].provenance.source_ref, /copy of the conversation pasted by the researcher/);
+});
+
+test("compliant capture 2: a conversation from the service's own data export keeps its timestamps, models and branches", () => {
+  const exp = [{ id: "synthetic-export-1", title: "Synthetic exported conversation", create_time: 1765800000, update_time: 1765800300, current_node: "a2", mapping: {
+    root: { id: "root", parent: null, children: ["u1"], message: null },
+    u1: { id: "u1", parent: "root", children: ["a1", "a2"], message: { author: { role: "user" }, create_time: 1765800010, content: { content_type: "text", parts: ["Synthetic question?"] }, metadata: {} } },
+    a1: { id: "a1", parent: "u1", children: [], message: { author: { role: "assistant" }, create_time: 1765800020, content: { content_type: "text", parts: ["First synthetic answer."] }, metadata: { model_slug: "synthetic-model-a" } } },
+    a2: { id: "a2", parent: "u1", children: [], message: { author: { role: "assistant" }, create_time: 1765800030, content: { content_type: "text", parts: ["Regenerated synthetic answer."] }, metadata: { model_slug: "synthetic-model-a" } } } } }];
+  const px = P.readProviderExport(exp);
+  assert.ok(!px.error, px.error);
+  const s = fresh(); s.conversation.url = "";
+  S.fromExport(s, px.conversations[0], at(1));
+  assert.equal(s.turns.length, 3); assert.equal(s.status, "stopped");
+  assert.equal(s.turns[2].regeneratedFrom, "T002", "the regenerated answer is a branch beside the first");
+  assert.equal(s.turns[2].onActivePath, true); assert.equal(s.turns[1].onActivePath, false);
+  const rec = R.build(s);
+  assert.deepEqual(P.validateRecord(rec), []);
+  assert.equal(rec.record_type, "provider_export");
+  assert.equal(rec.coverage.basis, "provider_export");
+  assert.equal(rec.turns[0].provenance.origin, "provider_recorded");
+  assert.ok(rec.turns[1].timestamp && rec.turns[1].timestamp.startsWith("2025-12-15"), rec.turns[1].timestamp);
+  assert.equal(rec.metadata.model_name.assertions[0].value, "synthetic-model-a");
+  assert.equal(rec.metadata.model_name.assertions[0].provenance.origin, "provider_recorded");
+});
+
+test("the extension's copy of protocol.js is the Lab's own file", () => {
+  assert.equal(fs.readFileSync(path.join(root, "extension", "src", "shared", "protocol.js"), "utf8"), fs.readFileSync(path.join(root, "protocol.js"), "utf8"),
+    "run node tools/sync-extension-shared.mjs");
+});

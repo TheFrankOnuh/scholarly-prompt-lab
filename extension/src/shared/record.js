@@ -43,7 +43,19 @@
     var svc = serviceOf(s.conversation.url) || { provider: "", product: "", host: "" };
     var ids = {}; s.turns.forEach(function (t) { ids[t.key] = t.turnId; });
     var turns = s.turns.map(function (t, i) {
-      var how = t.via === "selection" ? "selected on the page and added by the researcher" : t.via === "paste" ? "pasted by the researcher" : "recorded from the page";
+      var how = t.via === "selection" ? "selected on the page and added by the researcher" : t.via === "paste" ? "pasted by the researcher"
+        : t.via === "paste-conversation" ? "from a copy of the conversation pasted by the researcher" : t.via === "export" ? "from the AI service's data export" : "recorded from the page";
+      if (t.via === "export") {
+        var ex = {
+          turn_id: t.turnId, position: i + 1, parent_id: t.parentKey && ids[t.parentKey] ? ids[t.parentKey] : null,
+          role: t.role, kind: "substantive", text: red(t.text), text_status: "original", timestamp: t.providerTime || null, on_active_path: t.onActivePath !== false,
+          provenance: prov("provider_recorded", { source_ref: src + "; " + how + " (" + str(s.source && s.source.provider) + ")", recorded_at: t.observedAt })
+        };
+        if (t.model) ex.model = known(t.model.value, "provider_recorded", "the service's data export", t.observedAt);
+        if (t.editedFrom) ex.edited_from = t.editedFrom;
+        if (t.regeneratedFrom) ex.regenerated_from = t.regeneratedFrom;
+        return ex;
+      }
       var out = {
         turn_id: t.turnId, position: i + 1, parent_id: t.parentKey && ids[t.parentKey] ? ids[t.parentKey] : null,
         role: t.role, kind: "substantive", text: red(t.text), text_status: "original",
@@ -55,14 +67,17 @@
       if (t.citations && t.citations.length) out.references = t.citations.map(function (c) { return c.url; });
       return out;
     });
+    var fromExport = s.source && s.source.kind === "provider_export";
+    var exportModels = fromExport ? s.turns.filter(function (t) { return t.model; }).map(function (t) { return t.model.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) : [];
     var meta = {
       ai_provider: svc.provider ? known(svc.provider, "system_recorded", "page address " + svc.host, s.createdAt) : unknown("The page address does not identify the AI service."),
       ai_product: svc.product ? known(svc.product, "system_recorded", "page address " + svc.host, s.createdAt) : unknown("The page address does not identify the AI service."),
-      model_name: s.declared.model
+      model_name: exportModels.length ? known(exportModels.join("; "), "provider_recorded", "the service's data export", s.createdAt) : s.declared.model
         ? { assertions: [{ value: s.declared.model, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.updatedAt }), reason: "Declared by the researcher in the Research Companion." }] }
         : (s.observedModel ? known(s.observedModel.value, "system_recorded", "shown on the page (" + s.observedModel.basis + ")", s.observedModel.at)
           : unknown("Not established: the Research Companion records a model only when the researcher declares it or the page itself names it, and never infers it.")),
-      message_timestamps: known("Times at which each turn was added to the Research Companion, not the AI service's own timestamps.", "system_recorded", src, s.createdAt),
+      message_timestamps: fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
+        : known("Times at which each turn was added to the Research Companion, not the AI service's own timestamps.", "system_recorded", src, s.createdAt),
       access_method: known("Web interface" + (svc.host ? " (" + svc.host + ")" : "") + ", documented with the SPL Research Companion browser extension.", "system_recorded", src, s.createdAt),
       session_start: known(s.createdAt, "system_recorded", src + "; start of recording, not of the conversation", s.createdAt)
     };
@@ -70,7 +85,8 @@
     if (stopped) meta.session_end = known(stopped.at, "system_recorded", src + "; end of recording", stopped.at);
     var interrupted = s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) || s.gaps.length;
     var notes = [
-      "Recorded with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + "). The researcher added each turn deliberately, by selecting it on the page or pasting it; the Companion did not read the page automatically.",
+      fromExport ? "Taken with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from the AI service's own data export (" + str(s.source.provider) + "), chosen by the researcher. Timestamps and models are the service's."
+        : "Recorded with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + "). The researcher added each turn deliberately, by selecting it on the page, or by pasting a turn or a copy of the conversation; the Companion did not read the page automatically.",
       "The record documents the interaction. It does not establish who wrote a prompt, what the AI system is, or whether the conversation shown is complete.",
       s.declared.notes ? "Researcher's note: " + s.declared.notes : "",
       terms.length ? "Redacted before export: " + terms.length + " term" + (terms.length === 1 ? "" : "s") + " (" + terms.map(function (t) { return t.reason || "redacted"; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(", ") + "). The originals stay in the researcher's browser." : "",
@@ -85,11 +101,11 @@
     return {
       format: RECORD_FORMAT, schema_version: RECORD_SCHEMA, protocol_version: null,
       session_id: s.sessionId, conversation_id: s.conversation.id || "", project_id: s.project.splProjectId || "",
-      record_type: "transcript", title: red(s.conversation.title || "Research Companion session"), created_at: s.createdAt, lab_version: "",
+      record_type: fromExport ? "provider_export" : "transcript", title: red(s.conversation.title || "Research Companion session"), created_at: s.createdAt, lab_version: "",
       metadata: meta, turns: turns,
       gaps: s.gaps.map(function (g) { return { after_turn: g.after_turn, missing: g.missing, reason: g.reason, reported_by: g.reported_by, resolved: false }; }),
       counts: c,
-      coverage: { status: interrupted ? "partial" : "unknown", basis: "none", prompts_missing: null, responses_missing: null },
+      coverage: { status: interrupted ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none", prompts_missing: null, responses_missing: null },
       notes: notes,
       events: s.events.map(function (e) { return { type: "companion_" + e.type, at: e.at, detail: red(str(e.detail)) }; })
         .concat(s.annotations.map(function (a) { return { type: "companion_annotation", at: a.at, detail: (a.turnId ? a.turnId + ": " : "") + red(a.text) }; })),
