@@ -160,7 +160,7 @@ const handlers = {
   async develop({ id, claimId, turnId, development, note }) { const s = await DB.get(id); if (!S.addDevelopment(s, claimId, turnId, development, note)) throw new Error("That development could not be recorded."); s.reviewed = false; return save(s); },
   async annotate({ id, turnId, text }) { const s = await DB.get(id); if (!S.annotate(s, turnId, text)) throw new Error("Write the annotation first."); s.reviewed = false; return save(s); },
   async removeTurn({ id, turnId }) { const s = await DB.get(id); S.removeTurn(s, turnId); s.reviewed = false; return save(s); },
-  async suggest({ id }) { const s = await DB.get(id); const have = new Set(s.redaction.terms.map((t) => t.text)); return X.suggest(s.turns.map((t) => t.text).concat([s.conversation.title])).filter((x) => !have.has(x.text)); },
+  async suggest({ id }) { const s = await DB.get(id); const have = new Set(s.redaction.terms.map((t) => t.text)); return X.suggest(s.turns.map((t) => t.text).concat([s.conversation.title], s.source && s.source.link ? [s.source.link.url] : [])).filter((x) => !have.has(x.text)); },
   async redact({ id, term, reason, remove }) {
     const s = await DB.get(id);
     if (remove) s.redaction.terms = s.redaction.terms.filter((t) => t.text !== term);

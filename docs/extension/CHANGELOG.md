@@ -1,5 +1,13 @@
 # Research Companion: version history
 
+## 0.3.0 (prepared for review, not published)
+
+- **Import Saved Conversation File**, under Import Entire Conversation: HTML ("Webpage, Complete"), MHTML ("Webpage, Single File"), plain text and Markdown files saved by the researcher. Read on the device as inert data: scripts never run, nothing the file refers to is loaded. Menus and side panels of a saved page are left out; the rest is read as a paste is (speaker markers, then labels), with the same preview, flags, corrections, duplicate refusal and local copy for comparison. No length limit beyond 20,000 turns per import.
+- **Link to the conversation (optional)**: kept in the record as provenance (`metadata.shared_link`), described as a public shared link or a private conversation page, taken from the saved file where it records one. Never opened, never sent anywhere.
+- **Import from Shared Link investigated and not implemented**: no provider permits or offers programmatic retrieval of shared conversations (SHARED-LINKS.md).
+- Records of pasted or saved conversations state the access method accordingly.
+
+
 ## 0.2.0 (prepared for review, not published)
 
 - **Import Entire Conversation**, now the main way in and the first in the panel: copy a whole conversation, paste it once, check the preview (title, service, prompt and response totals, sections to check, destination project), and import every turn with one confirmation. Tested with synthetic copies of 10, 100, 500 and 1,000 interactions.

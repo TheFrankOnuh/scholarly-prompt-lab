@@ -2,11 +2,12 @@
 
 *The prompt as method.*
 
-Open-source scholarly software (a Chrome extension, Manifest V3) for documenting AI-assisted inquiry and preserving its research provenance, for examination in Scholarly Prompt Lab. Researchers paste an entire conversation they copied and import every turn with one confirmation, import conversations from an official ChatGPT or Claude export, or add individual turns. Nothing is captured automatically. It documents; the Lab examines. Free; local-first.
+Open-source scholarly software (a Chrome extension, Manifest V3) for documenting AI-assisted inquiry and preserving its research provenance, for examination in Scholarly Prompt Lab. Researchers paste an entire conversation they copied, or choose a conversation file they saved, and import every turn with one confirmation; import conversations from an official ChatGPT or Claude export, or add individual turns. Nothing is captured automatically. It documents; the Lab examines. Free; local-first.
 
 | Document | Contents |
 |---|---|
 | [STATUS.md](STATUS.md) | What is done, what is outstanding, decisions for the author |
+| [SHARED-LINKS.md](SHARED-LINKS.md) | Import from Shared Link: providers' permissions (none permits it), and the saved-file import implemented instead |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | AI services, their terms on automated extraction, and why capture is deliberate |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, data flow, versioning, storage |
 | [PERMISSIONS.md](PERMISSIONS.md) | Each permission and its justification |

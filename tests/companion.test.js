@@ -317,3 +317,77 @@ test("1,000 interactions with long responses are read quickly, and stay valid", 
   assert.deepEqual(P.validateRecord(R.build(s)), []);
   assert.ok(text.length > 4e6, "about " + Math.round(text.length / 1e6) + " million characters");
 });
+
+/* ---------- 0.3.0: Import Saved Conversation File ---------- */
+const enc = (s) => new TextEncoder().encode(s);
+test("a Markdown file with heading or bold speaker labels is read, and a shared link written in it is kept", () => {
+  const md = "# Synthetic conversation\n\nShared at https://chatgpt.com/share/synthetic-0000\n\n## User\n\nSynthetic question one?\n\n## Assistant\n\nSynthetic answer one, with `code` and a [link](https://example.org).\n\n## User\n\nSynthetic question two?\n\n**Assistant:**\n\nSynthetic answer two.\n";
+  const r = PR.fromFile("synthetic.md", enc(md));
+  assert.equal(r.counts.prompts, 2); assert.equal(r.counts.responses, 2);
+  assert.equal(r.method, "Markdown file (text labels)");
+  assert.equal(r.file.type, "Markdown");
+  assert.equal(r.file.link.url, "https://chatgpt.com/share/synthetic-0000");
+  assert.equal(r.file.link.kind, "shared link"); assert.equal(r.platform, "ChatGPT"); assert.ok(r.platformFromLink);
+  assert.ok(r.turns.some((t) => t.text.includes("[link](https://example.org)")));
+  assert.equal(r.original, md);
+  assert.deepEqual(r.flagged, [0]);   // the title and link line before the first speaker: kept and flagged
+});
+test("a plain text file is read with no length limit, and without labels it is flagged, not discarded", () => {
+  const long = "Synthetic text. ".repeat(200000);
+  const r = PR.fromFile("long.txt", enc("You said:\nSynthetic prompt.\nChatGPT said:\n" + long));
+  assert.equal(r.counts.responses, 1); assert.ok(r.turns[1].text.length > 3e6);
+  const u = PR.fromFile("notes.txt", enc("Synthetic notes without speakers."));
+  assert.equal(u.counts.unknown, 1); assert.deepEqual(u.flagged, [0]);
+  assert.ok(PR.fromFile("x.pdf", enc("%PDF")).error);
+});
+test("an MHTML file (Webpage, Single File) is decoded locally, with the address it was saved from", () => {
+  const html = '<!DOCTYPE html><html><head><title>Synthetic chat</title><script>window.bad = 1</script></head><body><div data-message-author-role="user">Synthetic prompt — café</div><div data-message-author-role="assistant">Synthetic answer.</div></body></html>';
+  const qp = Buffer.from(html, "utf8").toString("binary").replace(/[^\x20-\x3c\x3e-\x7e]/g, (c) => "=" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).replace(/(.{70})/g, "$1=\r\n");
+  const mht = "From: <Saved by Blink>\r\nSnapshot-Content-Location: https://claude.ai/share/synthetic-1111\r\nSubject: Synthetic chat\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype=\"text/html\";\r\n\tboundary=\"----MultipartBoundary--synthetic----\"\r\n\r\n\r\n------MultipartBoundary--synthetic----\r\nContent-Type: text/html\r\nContent-ID: <frame-1@mhtml.blink>\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Location: https://claude.ai/share/synthetic-1111\r\n\r\n" + qp + "\r\n------MultipartBoundary--synthetic----\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\nContent-Location: https://example.org/x.png\r\n\r\niVBORw0KGgo=\r\n------MultipartBoundary--synthetic------\r\n";
+  const m = PR.fromMhtml(enc(mht));
+  assert.equal(m.html, html); assert.equal(m.url, "https://claude.ai/share/synthetic-1111");
+  const b64 = mht.replace("quoted-printable", "base64").replace(qp, Buffer.from(html, "utf8").toString("base64").replace(/(.{76})/g, "$1\r\n"));
+  assert.equal(PR.fromMhtml(enc(b64)).html, html);
+});
+test("links are described, never opened: shared links and private conversation pages are told apart", () => {
+  const d = (u) => { const x = PR.describeLink(u); return x && [x.platform, x.kind]; };
+  assert.deepEqual(d("https://chatgpt.com/share/abc"), ["ChatGPT", "shared link"]);
+  assert.deepEqual(d("https://chatgpt.com/c/abc"), ["ChatGPT", "conversation page"]);
+  assert.deepEqual(d("https://claude.ai/share/abc"), ["Claude", "shared link"]);
+  assert.deepEqual(d("https://claude.ai/chat/abc"), ["Claude", "conversation page"]);
+  assert.deepEqual(d("https://g.co/gemini/share/abc"), ["Gemini", "shared link"]);
+  assert.deepEqual(d("https://gemini.google.com/app/abc"), ["Gemini", "conversation page"]);
+  assert.deepEqual(d("https://example.org/share/abc"), ["", "shared link"]);
+  assert.equal(PR.describeLink("javascript:alert(1)"), null);
+  assert.equal(PR.describeLink("chatgpt.com/share/abc"), null);
+});
+test("a saved file's record says how it was made, keeps the link as provenance only, and validates", () => {
+  const r = PR.fromFile("synthetic.md", enc("## User\nSynthetic question?\n## Assistant\nSynthetic answer.\n## User\nAgain?\n## Assistant\nYes."));
+  const s = fresh();
+  S.fromPaste(s, r.turns, { platform: "Claude", platformBasis: "link", method: r.method, original: r.original, fingerprint: PR.fingerprint(r.original), input: "file", fileName: "synthetic.md", fileType: "Markdown",
+    link: Object.assign(PR.describeLink("https://claude.ai/share/synthetic-2222"), { basis: "researcher" }) }, at(1));
+  const rec = R.build(s);
+  assert.deepEqual(P.validateRecord(rec), []);
+  assert.equal(rec.metadata.shared_link.assertions[0].value, "https://claude.ai/share/synthetic-2222");
+  assert.equal(rec.metadata.shared_link.assertions[0].provenance.origin, "researcher_reported");
+  assert.match(rec.metadata.shared_link.assertions[0].provenance.source_ref, /not opened or retrieved/);
+  assert.match(rec.notes, /saved as a file \(Markdown, “synthetic\.md”\)/);
+  assert.match(rec.metadata.access_method.assertions[0].value, /saved as a file/);
+  assert.equal(rec.metadata.message_timestamps.assertions[0].status, "not_exposed");
+  assert.equal(s.turns.length, 4);
+  const bad = fresh(); S.fromPaste(bad, r.turns, { input: "file", link: { url: "javascript:alert(1)" } }, at(1));
+  assert.equal(bad.source.link, null);
+});
+test("a link to the conversation can be redacted before export like any other term", () => {
+  const s = fresh();
+  S.fromPaste(s, [{ role: "researcher", text: "Q?" }, { role: "ai", text: "A." }], { input: "paste", link: Object.assign(PR.describeLink("https://claude.ai/share/synthetic-3333"), { basis: "researcher" }) }, at(1));
+  s.redaction.terms.push({ text: "https://claude.ai/share/synthetic-3333", reason: "link" });
+  const rec = R.build(s);
+  assert.ok(!JSON.stringify(rec).includes("synthetic-3333"));
+  assert.deepEqual(P.validateRecord(rec), []);
+});
+test("a shared conversation link is suggested for redaction", () => {
+  const X2 = global.self.SPLC.redact;
+  const sug = X2.suggest(["See https://chatgpt.com/share/synthetic-4444 and https://g.co/gemini/share/abc_5."]);
+  assert.deepEqual(sug.filter((x) => x.kind === "shared-link").map((x) => x.text), ["https://chatgpt.com/share/synthetic-4444", "https://g.co/gemini/share/abc_5"]);
+});

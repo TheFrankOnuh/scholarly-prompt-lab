@@ -8,7 +8,8 @@
    2. The plain text, with speaker labels found anywhere (for example "You said:" and "ChatGPT said:", or "User:" and
       "Assistant:").
    Nothing is summarised, rewritten or invented: no timestamps, models or branches are added. Text that cannot be
-   attributed to a speaker is kept and flagged, never dropped silently. The original paste is kept with the session. */
+   attributed to a speaker is kept and flagged, never dropped silently. The original paste is kept with the session.
+   A conversation saved by the researcher as a file (HTML, MHTML, TXT, Markdown) is read the same way (fromFile). */
 (function (root) {
   "use strict";
   var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
@@ -75,7 +76,7 @@
       if (n.nodeType === 3) { out.push(ctx.pre ? n.nodeValue : n.nodeValue.replace(/\s+/g, " ")); return; }
       if (n.nodeType !== 1) return;
       var tag = n.tagName.toLowerCase();
-      if (["script", "style", "button", "svg", "noscript", "template", "img", "input", "select", "textarea"].indexOf(tag) !== -1) return;
+      if (["script", "style", "button", "svg", "noscript", "template", "img", "input", "select", "textarea", "iframe", "frame", "object", "embed", "link", "meta", "video", "audio", "canvas", "picture", "source", "head", "title"].indexOf(tag) !== -1) return;
       if (n.getAttribute("aria-hidden") === "true" && !n.querySelector("annotation")) return;
       // mathematics: KaTeX and MathJax keep the TeX source in an annotation
       var tex = n.querySelector && (tag === "math" ? n.querySelector('annotation[encoding="application/x-tex"]') : null);
@@ -118,7 +119,14 @@
     return tidy(out.join("").replace(/\*\*\s*\*\*/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n"))
       .replace(/\uE000(\d+)\uE001/g, function (m, i) { return kept[Number(i)]; });
   }
-  function fromHtml(html, DP) {
+  // The smallest element that contains every marked turn: the conversation, without menus or a list of other chats.
+  function common(nodes) {
+    var a = nodes[0];
+    while (a && !nodes.every(function (n) { return a.contains(n); })) a = a.parentNode;
+    return a && a.nodeType === 1 ? a : null;
+  }
+  // opts.file: a saved page. Its menus, headers and side panels are not part of the conversation.
+  function fromHtml(html, DP, opts) {
     var doc;
     try { doc = new (DP || DOMParser)().parseFromString(String(html || ""), "text/html"); } catch (e) { return null; }
     var body = doc.body;
@@ -128,19 +136,109 @@
     var marked = all.filter(function (el) { return !all.some(function (o) { return o !== el && o.contains(el); }); });
     var roles = marked.map(function (el) { return el.matches(USER_SEL) ? "researcher" : "ai"; });
     var platform = /data-message-author-role/.test(html) ? "ChatGPT" : /font-claude-response|data-testid="user-message"/.test(html) ? "Claude" : /model-response|user-query/.test(html) ? "Gemini" : "";
+    var how = opts && opts.file ? "saved page" : "formatted copy";
     if (marked.length >= 2 && roles.indexOf("researcher") !== -1 && roles.indexOf("ai") !== -1) {
-      var turns = [], covered = body.cloneNode(true);
+      var turns = [], area = common(marked) || body, covered = area.cloneNode(true);
       marked.forEach(function (el, i) { var t = toMarkdown(el); if (t.trim()) turns.push({ role: roles[i], text: t, reason: "" }); });
-      // anything outside the marked turns is kept and flagged
+      // anything else inside the conversation is kept and flagged
       Array.prototype.slice.call(covered.querySelectorAll(USER_SEL + ", " + AI_SEL)).forEach(function (el) { el.remove(); });
       var rest = toMarkdown(covered).replace(/^(you said:?|chatgpt said:?|\s)+$/gim, "").trim();
       if (rest && rest.length > 40) turns.unshift({ role: "unknown", text: rest, reason: "Text outside the marked prompts and responses" });
-      return finish(turns, "formatted copy (speaker markers)", platform);
+      var r1 = finish(turns, how + " (speaker markers)", platform);
+      r1.original = toMarkdown(area);
+      return r1;
     }
-    // no markers: the structure of the formatted copy, read with the speaker labels in its text
-    var r = fromText(toMarkdown(body));
-    r.method = "formatted copy (text labels)";
+    // no markers: the structure of the copy, read with the speaker labels in its text
+    var main = body;
+    if (opts && opts.file) {
+      main = body.cloneNode(true);
+      Array.prototype.slice.call(main.querySelectorAll("nav, header, footer, aside, form, [role=navigation], [role=banner], [role=contentinfo], [aria-hidden=true]")).forEach(function (el) { el.remove(); });
+    }
+    var text = toMarkdown(main);
+    var r = fromText(text);
+    r.method = how + " (text labels)";
     if (!r.platform && platform) r.platform = platform;
+    r.original = text;
+    return r;
+  }
+
+  /* ---------- a conversation file saved by the researcher ---------- */
+  // Read on this device only. A saved page is parsed as inert data: its scripts never run, and nothing it refers to
+  // (images, styles, fonts, links) is loaded. A link to the conversation is only recorded, never opened.
+  var HOSTS = [[/(^|\.)(chatgpt\.com|chat\.openai\.com)$/, "ChatGPT"], [/(^|\.)claude\.ai$/, "Claude"], [/^gemini\.google\.com$|^g\.co$/, "Gemini"], [/^copilot\.microsoft\.com$/, "Microsoft Copilot"],
+    [/(^|\.)perplexity\.ai$/, "Perplexity"], [/^chat\.deepseek\.com$/, "DeepSeek"], [/(^|\.)grok\.com$/, "Grok"], [/^chat\.mistral\.ai$/, "Le Chat"]];
+  // What a link says about itself: the service, and whether it is a public shared link or the address of a private page.
+  function describeLink(u) {
+    var m = /^https?:\/\/([^/?#:]+)(\/[^?#]*)?/i.exec(String(u || "").trim());
+    if (!m) return null;
+    var host = m[1].toLowerCase(), path = m[2] || "/", platform = "";
+    HOSTS.forEach(function (h) { if (!platform && h[0].test(host) && (host !== "g.co" || /^\/gemini\//.test(path))) platform = h[1]; });
+    var shared = /^\/(share|s)\//.test(path) || /^\/gemini\/share\//.test(path) || (/perplexity\.ai$/.test(host) && /^\/search\//.test(path));
+    return { url: String(u).trim(), host: host, platform: platform, kind: shared ? "shared link" : "conversation page" };
+  }
+  function savedUrl(html) {
+    var m = /<!--\s*saved from url=\(\d+\)(https?:\/\/[^\s>]+?)\s*-->/i.exec(html) ||
+      /<link[^>]+rel=["']canonical["'][^>]+href=["'](https?:\/\/[^"']+)["']/i.exec(html) || /<link[^>]+href=["'](https?:\/\/[^"']+)["'][^>]+rel=["']canonical["']/i.exec(html) ||
+      /<meta[^>]+property=["']og:url["'][^>]+content=["'](https?:\/\/[^"']+)["']/i.exec(html);
+    return m ? m[1].replace(/&amp;/g, "&") : "";
+  }
+  function decodeBytes(bytes, label) {
+    try { return new TextDecoder(label || "utf-8").decode(bytes); } catch (e) { return new TextDecoder("utf-8").decode(bytes); }
+  }
+  function latin1(bytes) { var s = ""; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return s; }
+  // MHTML ("Webpage, Single File"): the HTML part, decoded from quoted-printable or base64.
+  function fromMhtml(bytes) {
+    var raw = latin1(bytes), headEnd = raw.search(/\r?\n\r?\n/);
+    var head = raw.slice(0, headEnd), b = /boundary="?([^";\r\n]+)"?/i.exec(head);
+    var url = (/^Snapshot-Content-Location:\s*(\S+)/im.exec(head) || [])[1] || "";
+    if (!b) return null;
+    var parts = raw.split("--" + b[1]);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i], e = p.search(/\r?\n\r?\n/);
+      if (e < 0) continue;
+      var ph = p.slice(0, e), body = p.slice(e).replace(/^\r?\n\r?\n/, "").replace(/\r?\n$/, "");   // the line break before a boundary belongs to it
+      if (!/^Content-Type:\s*text\/html/im.test(ph)) continue;
+      var cs = (/charset="?([\w-]+)/i.exec(ph) || [])[1] || "utf-8", enc = ((/^Content-Transfer-Encoding:\s*(\S+)/im.exec(ph) || [])[1] || "").toLowerCase(), bin;
+      if (enc === "quoted-printable") bin = body.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); });
+      else if (enc === "base64") { try { bin = atob(body.replace(/\s+/g, "")); } catch (x) { return null; } }
+      else bin = body;
+      var arr = new Uint8Array(bin.length); for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k) & 255;
+      if (!url) url = (/^Content-Location:\s*(https?:\S+)/im.exec(ph) || [])[1] || "";
+      return { html: decodeBytes(arr, cs), url: url };
+    }
+    return null;
+  }
+  // name: the file's name; bytes: its contents (Uint8Array). Returns the reading, with what the file says about itself.
+  function fromFile(name, bytes, DP) {
+    var ext = (/\.([a-z0-9]+)$/i.exec(String(name || "")) || [])[1] || "";
+    ext = ext.toLowerCase();
+    var r, type, url = "", title = "";
+    if (ext === "mhtml" || ext === "mht") {
+      var m = fromMhtml(bytes);
+      if (!m) return { error: "This MHTML file could not be read: no web page was found in it." };
+      type = "MHTML"; url = m.url;
+      r = fromHtml(m.html, DP, { file: true });
+      title = (/<title[^>]*>([^<]*)<\/title>/i.exec(m.html) || [])[1] || "";
+    } else if (ext === "html" || ext === "htm") {
+      var html = decodeBytes(bytes, (/<meta[^>]+charset=["']?([\w-]+)/i.exec(latin1(bytes.subarray(0, 2048))) || [])[1]);
+      type = "HTML"; url = savedUrl(html);
+      r = fromHtml(html, DP, { file: true });
+      title = (/<title[^>]*>([^<]*)<\/title>/i.exec(html) || [])[1] || "";
+    } else if (ext === "txt" || ext === "md" || ext === "markdown" || ext === "text") {
+      var text = decodeBytes(bytes).replace(/^\uFEFF/, "");
+      type = ext === "txt" || ext === "text" ? "plain text" : "Markdown";
+      r = fromText(text);
+      r.method = (type === "Markdown" ? "Markdown file" : "text file") + " (text labels)";
+      r.original = text;
+      var u = /https?:\/\/[^\s)>\]]+\/(?:share|s)\/[^\s)>\]]+/i.exec(text);   // a shared link written in the file
+      if (u) url = u[0];
+    } else return { error: "Choose an HTML, MHTML, TXT or Markdown file." };
+    if (!r) return { error: "The file could not be read." };
+    var link = url ? describeLink(url) : null;
+    if (link && link.platform && !r.platform) { r.platform = link.platform; r.platformFromLink = true; }
+    r.file = { name: String(name || ""), type: type, link: link, title: title.replace(/&amp;/g, "&").replace(/\s+/g, " ").trim() };
+    if ((type === "HTML" || type === "MHTML") && !r.counts.prompts && !r.counts.responses)
+      r.notes.push("If this page was saved as \"HTML only\", the conversation may not be in it: save it again as \"Webpage, Complete\" or \"Webpage, Single File\".");
     return r;
   }
 
@@ -176,5 +274,5 @@
   }
 
   root.SPLC = root.SPLC || {};
-  root.SPLC.paste = { fromText: fromText, fromHtml: fromHtml, toMarkdown: toMarkdown, applyCorrections: applyCorrections, fingerprint: fingerprint };
+  root.SPLC.paste = { fromText: fromText, fromHtml: fromHtml, fromFile: fromFile, fromMhtml: fromMhtml, describeLink: describeLink, toMarkdown: toMarkdown, applyCorrections: applyCorrections, fingerprint: fingerprint };
 })(typeof self !== "undefined" ? self : globalThis);

@@ -162,6 +162,60 @@ function fixture(n, tag) {
   check('the same conversation is recognised in that project, and not added twice', /already in/.test(await spl.textContent('#ciBody')), (await spl.textContent('#ciBody')).slice(0, 400));
   await spl.close();
 
+  /* saved conversation files: read as inert data, scripts never run, nothing external loaded */
+  const fdir = fs.mkdtempSync(path.join(os.tmpdir(), 'splc-files-'));
+  const outside = []; ctx.on('request', (r) => { if (/example\.(org|com)|beacon|tracker/.test(r.url())) outside.push(r.url()); });
+  const savedPage = '<!DOCTYPE html>\n<!-- saved from url=(0043)https://chatgpt.com/share/synthetic-saved-01 -->\n<html><head><meta charset="utf-8"><title>Synthetic saved conversation</title>' +
+    '<link rel="stylesheet" href="https://example.org/style.css"><script>window.parent.postMessage("ran","*"); fetch("https://example.org/beacon")</script></head><body>' +
+    '<nav><a href="/c/other-1">Another private chat title (synthetic)</a><a href="/c/other-2">Second other chat (synthetic)</a></nav>' +
+    '<main><div class="thread"><div data-message-author-role="user"><div>Synthetic saved prompt 1 — with “quotes”.</div></div>' +
+    '<div data-message-author-role="assistant"><div class="markdown"><p>Synthetic saved answer 1 <img src="https://example.org/tracker.png" alt=""> with <a href="https://example.org/s1">a source</a>.</p><pre><code class="language-js">if (x) {\n  y();\n}</code></pre></div></div>' +
+    '<div data-message-author-role="user"><div>Synthetic saved prompt 2</div></div><div data-message-author-role="assistant"><div class="markdown"><p>Synthetic saved answer 2.</p></div></div></div></main>' +
+    '<iframe src="https://example.org/frame"></iframe><footer>Synthetic footer</footer></body></html>';
+  fs.writeFileSync(path.join(fdir, 'synthetic-saved.html'), savedPage);
+  await panel.bringToFront(); await panel.reload(); await panel.waitForSelector('#pasteBox');
+  await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic-saved.html')); await panel.waitForSelector(importBtn);
+  const pf = await panel.textContent('#pastePreview');
+  check('a saved page (Webpage, Complete) is read from its speaker markers', /2 prompts and 2 responses found \(saved page \(speaker markers\)\) in “synthetic-saved\.html”/.test(pf), pf.slice(0, 200));
+  check('the address it was saved from is offered as the link, described as a public shared link', (await panel.inputValue('#pvLink')) === 'https://chatgpt.com/share/synthetic-saved-01' && /A public shared link, found in the saved file/.test(pf) && /never opens it/.test(pf));
+  check('the page title is used as the title', (await panel.inputValue('#pvTitle')) === 'Synthetic saved conversation');
+  await panel.click(importBtn); await panel.waitForTimeout(500);
+  const sv = (await all()).find((x) => x.conversation.title === 'Synthetic saved conversation');
+  const svRec = await sw.evaluate(async (sid) => self.SPLC.record.build(await self.SPLC.db.get(sid)), sv.id);
+  check('every turn is imported, with formatting, and the menu of other chats is left out', sv.turns.length === 4 && sv.turns[1].text.includes('[a source](https://example.org/s1)') && sv.turns[1].text.includes('```js\nif (x) {\n  y();\n}\n```') && !JSON.stringify(sv).includes('Another private chat title'), sv.turns.map((t) => t.text.slice(0, 80)));
+  check('the record keeps the link as provenance only, and validates', svRec.metadata.shared_link.assertions[0].value === 'https://chatgpt.com/share/synthetic-saved-01' && svRec.metadata.shared_link.assertions[0].provenance.origin === 'system_recorded' && svRec.metadata.ai_product.assertions[0].value === 'ChatGPT' && P.validateRecord(svRec).length === 0 && sv.source.input === 'file');
+  check('its scripts did not run and nothing it refers to was loaded', outside.length === 0, outside);
+
+  // a saved page without markers: read from the labels in its text, with page furniture removed
+  fs.writeFileSync(path.join(fdir, 'labels.htm'), '<html><head><title>Claude</title></head><body><header>Synthetic header</header><aside>Recent chats: synthetic list</aside><div><p><b>User:</b> Synthetic labelled prompt?</p><p><b>Assistant:</b> Synthetic labelled answer.</p><p><b>User:</b> Second?</p><p><b>Assistant:</b> Second answer.</p></div></body></html>');
+  await panel.setInputFiles('#convFile', path.join(fdir, 'labels.htm')); await panel.waitForTimeout(300);
+  const pl = await panel.textContent('#pastePreview');
+  check('a saved page with text labels only is read from them, without its header or side panel', /2 prompts and 2 responses found \(saved page \(text labels\)\)/.test(pl) && !/Recent chats/.test(pl.replace(/Synthetic labelled[\s\S]*/, '')) && (await panel.inputValue('#pvTitle')) === 'Synthetic labelled prompt?', pl.slice(0, 200));
+  // a page saved as "HTML only", where the conversation was never in the file
+  fs.writeFileSync(path.join(fdir, 'empty.html'), '<html><head><title>ChatGPT</title><script src="/app.js"></script></head><body><div id="root"></div></body></html>');
+  await panel.setInputFiles('#convFile', path.join(fdir, 'empty.html')); await panel.waitForTimeout(300);
+  check('a page saved without its conversation says so, and suggests saving it as a complete page', /Webpage, Complete/.test(await panel.textContent('#pastePreview')) && !(await panel.isVisible(importBtn)));
+  // MHTML (Webpage, Single File)
+  const mhtHtml = savedPage.replace('<!-- saved from url=(0043)https://chatgpt.com/share/synthetic-saved-01 -->', '').replace(/synthetic-saved/g, 'synthetic-mhtml').replace(/Synthetic saved/g, 'Synthetic MHTML');
+  const b64 = Buffer.from(mhtHtml, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
+  fs.writeFileSync(path.join(fdir, 'synthetic.mhtml'), 'From: <Saved by Blink>\r\nSnapshot-Content-Location: https://claude.ai/share/synthetic-mhtml-02\r\nSubject: Synthetic\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype="text/html";\r\n\tboundary="----MultipartBoundary--x----"\r\n\r\n------MultipartBoundary--x----\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: base64\r\nContent-Location: https://claude.ai/share/synthetic-mhtml-02\r\n\r\n' + b64 + '\r\n------MultipartBoundary--x------\r\n');
+  await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.mhtml')); await panel.waitForSelector(importBtn);
+  check('an MHTML file is read, with its saved address', /2 prompts and 2 responses found \(saved page/.test(await panel.textContent('#pastePreview')) && (await panel.inputValue('#pvLink')) === 'https://claude.ai/share/synthetic-mhtml-02');
+  await panel.fill('#pvLink', 'javascript:alert(1)'); await panel.click(importBtn); await panel.waitForTimeout(300);
+  check('a link that is not a web address is refused, and nothing is imported', /must start with https/.test(await panel.textContent('#status')));
+  await panel.fill('#pvLink', ''); await panel.click(importBtn); await panel.waitForTimeout(400);
+  const mh = (await all()).find((x) => x.source && x.source.fileType === 'MHTML');
+  check('the link can be left out', mh && mh.source.link === null && mh.turns.length === 4);
+  // a Markdown file
+  fs.writeFileSync(path.join(fdir, 'synthetic.md'), '## You\n\nSynthetic markdown prompt?\n\n## Gemini\n\nSynthetic **markdown** answer.\n\n## You\n\nSecond?\n\n## Gemini\n\nSecond answer.\n');
+  await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.md')); await panel.waitForSelector(importBtn);
+  check('a Markdown file is read, and the service identified from its labels', /2 prompts and 2 responses found \(Markdown file/.test(await panel.textContent('#pastePreview')) && (await panel.inputValue('#pvPlatform')) === 'Gemini');
+  await panel.click(importBtn); await panel.waitForTimeout(400);
+  await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.md')); await panel.waitForSelector(importBtn); await panel.click(importBtn); await panel.waitForTimeout(300);
+  check('the same file imported twice is refused', /already imported/.test(await panel.textContent('#status')));
+  await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.md')); await panel.waitForTimeout(200);
+  await panel.fill('#pasteBox', ''); await panel.waitForTimeout(600);
+
   /* bulk import from an official data export: select all, import all, cancel, resume, no duplicates */
   const exp = [];
   for (let i = 1; i <= 35; i++) exp.push({ id: 'synthetic-bulk-' + i, title: 'Synthetic bulk conversation ' + i, create_time: 1765800000 + i, update_time: 1765800100 + i, current_node: 'a' + i, mapping: {

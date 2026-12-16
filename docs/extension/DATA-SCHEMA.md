@@ -1,4 +1,4 @@
-# Data schema: SPL Research Companion 0.2.0
+# Data schema: SPL Research Companion 0.3.0
 
 ## 1. Session (inside the extension; `session.SCHEMA` = 1)
 
@@ -13,7 +13,7 @@
 | `teaching` | `{ activityId, studentIdentifier }` (teaching only) |
 | `status` | `recording` (shown as "open": the session accepts what the researcher adds), `paused` or `stopped` (shown as "closed", or "imported") |
 | `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste, paste-conversation, export), pageUrl, pageTitle, observedAt, providerTime (export), onActivePath (export), model (export), status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
-| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }`. For an entire conversation pasted by the researcher (0.2.0): `{ kind: pasted_conversation, platform, platformBasis (markers, labels or declared), method, original (the paste, unchanged), fingerprint (to refuse the same paste twice), flagged, corrected, notes[] }`. Its turns have `via: paste-conversation` and no time of their own. |
+| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }`. For an entire conversation pasted by the researcher (0.2.0): `{ kind: pasted_conversation, platform, platformBasis (markers, labels or declared), method, original (the paste, unchanged), fingerprint (to refuse the same paste twice), flagged, corrected, notes[], input (paste or file, 0.3.0), fileName, fileType (HTML, MHTML, plain text, Markdown), link: { url, host, kind (shared link or conversation page), basis (file or researcher) } or null }`. Its turns have `via: paste-conversation` and no time of their own. |
 | `gaps[]` | `{ after_turn, missing, reason, reported_by, resolved }` |
 | `events[]` | `conversation_imported` (0.2.0), `recording_started`, `recording_paused`, `recording_resumed`, `recording_stopped`, `recording_interrupted`, `turn_removed_by_researcher`, `transferred`, … |
 | `marks[]` | Claims: `{ id (CL-001…), turnId, text, exact, key, note, at, developments[{ type, turnId, note }] }` |
@@ -31,7 +31,7 @@ Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purp
 ```json
 {
   "format": "spl-companion-transfer", "format_version": "1.0",
-  "companion_version": "0.2.0", "record_schema": "0.2", "exported_at": "…",
+  "companion_version": "0.3.0", "record_schema": "0.2", "exported_at": "…",
   "purpose": "research | teaching", "project_label": "…", "spl_project_id": "…",
   "teaching": { "activity_id": "…", "student_identifier": "…" } | null,
   "redacted": true, "reviewed_by_researcher": true, "approved_at": "…",
@@ -45,9 +45,10 @@ Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purp
 |---|---|
 | `record_type` | `transcript` (a copy of the conversation as the researcher added or pasted it), or `provider_export` for a session from a data export: then turns carry the service's timestamps and `provenance.origin: provider_recorded`, `model_name` is the export's model names, and `coverage.basis` is `provider_export` |
 | `protocol_version` | `null` (the SPL protocol is not assumed) |
-| `turns[]` | `turn_id`, `position`, `parent_id`, `role`, `kind: substantive`, `text` (redacted where accepted), `text_status: original`, `timestamp` (time added), `edited_from`, `regenerated_from`, `references`; `provenance: { origin: system_recorded, verification: unreviewed, source_ref: "SPL Research Companion 0.2.0; selected on the page and added by the researcher; <page>" }` (for a pasted conversation: "from a copy of the conversation pasted by the researcher", and `timestamp: null`) |
+| `turns[]` | `turn_id`, `position`, `parent_id`, `role`, `kind: substantive`, `text` (redacted where accepted), `text_status: original`, `timestamp` (time added), `edited_from`, `regenerated_from`, `references`; `provenance: { origin: system_recorded, verification: unreviewed, source_ref: "SPL Research Companion 0.3.0; selected on the page and added by the researcher; <page>" }` (for a pasted conversation: "from a copy of the conversation pasted by the researcher", and `timestamp: null`) |
 | `metadata.ai_provider`, `ai_product` | From the page address (`system_recorded`), or `unknown` with a reason. For a pasted conversation: `ai_product` from the copy's speaker markers or labels (`system_recorded`), or as declared by the researcher (`researcher_reported`, `confirmation_required`); `ai_provider` is `unknown` |
 | `metadata.model_name` | Declared: `researcher_reported`, `confirmation_required`. Otherwise `unknown`: "never infers it" |
+| `metadata.shared_link` | 0.3.0, only when a link was given or found in the saved file: the address of the conversation, as provenance only (`researcher_reported` when typed, `system_recorded` when taken from the file); `source_ref` says it was not opened or retrieved |
 | `metadata.message_timestamps` | States that times are when turns were added, not the service's own. For a pasted conversation: `unknown`, status `not_exposed` (a copy has none, and none are invented) |
 | `metadata.access_method`, `session_start`, `session_end` | Recorded by the Companion |
 | `gaps[]` | From pauses during which new turns appeared |

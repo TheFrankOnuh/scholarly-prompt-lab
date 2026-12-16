@@ -73,27 +73,34 @@
     var fromExport = s.source && s.source.kind === "provider_export";
     var fromPaste = s.source && s.source.kind === "pasted_conversation";
     var pastedPlatform = fromPaste && s.source.platform ? s.source.platform : "";
+    var fileIn = fromPaste && s.source.input === "file";
     var exportModels = fromExport ? s.turns.filter(function (t) { return t.model; }).map(function (t) { return t.model.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) : [];
     var meta = {
       ai_provider: svc.provider ? known(svc.provider, "system_recorded", "page address " + svc.host, s.createdAt) : unknown(fromPaste ? "Not established from the pasted copy." : "The page address does not identify the AI service."),
       ai_product: pastedPlatform ? (s.source.platformBasis === "declared"
-          ? { assertions: [{ value: pastedPlatform, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.createdAt }), reason: "Declared by the researcher when importing the pasted conversation." }] }
-          : known(pastedPlatform, "system_recorded", "identified from the speaker " + (s.source.platformBasis === "markers" ? "markers" : "labels") + " in the pasted copy", s.createdAt))
+          ? { assertions: [{ value: pastedPlatform, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.createdAt }), reason: "Declared by the researcher when importing the " + (fileIn ? "saved file." : "pasted conversation.") }] }
+          : s.source.platformBasis === "link"
+          ? known(pastedPlatform, "system_recorded", "identified from the address of the conversation (" + str(s.source.link && s.source.link.host) + ")" + (s.source.link && s.source.link.basis === "file" ? ", recorded in the saved file" : ", supplied by the researcher"), s.createdAt)
+          : known(pastedPlatform, "system_recorded", "identified from the speaker " + (s.source.platformBasis === "markers" ? "markers" : "labels") + " in the " + (fileIn ? "saved file" : "pasted copy"), s.createdAt))
         : svc.product ? known(svc.product, "system_recorded", "page address " + svc.host, s.createdAt) : unknown(fromPaste ? "Not established from the pasted copy." : "The page address does not identify the AI service."),
       model_name: exportModels.length ? known(exportModels.join("; "), "provider_recorded", "the service's data export", s.createdAt) : s.declared.model
         ? { assertions: [{ value: s.declared.model, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.updatedAt }), reason: "Declared by the researcher in the Research Companion." }] }
         : (s.observedModel ? known(s.observedModel.value, "system_recorded", "shown on the page (" + s.observedModel.basis + ")", s.observedModel.at)
           : unknown("Not established: the Research Companion records a model only when the researcher declares it or the page itself names it, and never infers it.")),
-      message_timestamps: fromPaste ? unknown("Not available: a pasted copy of a conversation carries no timestamps, and the Companion does not invent them.", "not_exposed") : fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
+      message_timestamps: fromPaste ? unknown("Not available: a " + (fileIn ? "saved page or file" : "pasted copy") + " of a conversation carries no timestamps the Companion can rely on, and it does not invent them.", "not_exposed") : fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
         : known("Times at which each turn was added to the Research Companion, not the AI service's own timestamps.", "system_recorded", src, s.createdAt),
-      access_method: known("Web interface" + (svc.host ? " (" + svc.host + ")" : "") + ", documented with the SPL Research Companion browser extension.", "system_recorded", src, s.createdAt),
+      access_method: fromPaste ? known(fileIn ? "Conversation saved as a file (" + str(s.source.fileType) + ") by the researcher and imported with the SPL Research Companion; read on the researcher's device." : "Conversation copied by the researcher and pasted into the SPL Research Companion; read on the researcher's device.", "system_recorded", src, s.createdAt)
+        : known("Web interface" + (svc.host ? " (" + svc.host + ")" : "") + ", documented with the SPL Research Companion browser extension.", "system_recorded", src, s.createdAt),
       session_start: known(s.createdAt, "system_recorded", src + "; start of recording, not of the conversation", s.createdAt)
     };
+    // the address of the conversation, as provenance only: supplied by the researcher or recorded in the saved file, never opened
+    if (fromPaste && s.source.link) meta.shared_link = { assertions: [{ value: red(s.source.link.url), status: "known", provenance: prov(s.source.link.basis === "file" ? "system_recorded" : "researcher_reported", { source_ref: (s.source.link.basis === "file" ? "recorded in the saved file " + str(s.source.fileName) : "supplied by the researcher") + "; " + str(s.source.link.kind) + "; not opened or retrieved by the Companion", recorded_at: s.createdAt }) }] };
     var stopped = s.events.filter(function (e) { return e.type === "recording_stopped"; }).pop();
     if (stopped) meta.session_end = known(stopped.at, "system_recorded", src + "; end of recording", stopped.at);
     var interrupted = s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) || s.gaps.length;
     var notes = [
-      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from an entire conversation the researcher copied and pasted (" + str(s.source.method) + "). The wording is as pasted; nothing was summarised or rewritten. No timestamps, models or branches are available from a copy, and none were added." +
+      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from " + (fileIn ? "a conversation the researcher saved as a file (" + str(s.source.fileType) + (s.source.fileName ? ", “" + str(s.source.fileName) + "”" : "") + ")" : "an entire conversation the researcher copied and pasted") + " (" + str(s.source.method) + "). The wording is as " + (fileIn ? "saved" : "pasted") + "; nothing was summarised or rewritten. No timestamps, models or branches are taken from it, and none were added." +
+          (s.source.link ? " Address of the conversation (" + str(s.source.link.kind) + "): " + red(str(s.source.link.url)) + ", recorded as provenance only; the Companion did not open or retrieve it." : "") +
           (s.source.flagged ? " " + s.source.flagged + " section(s) could not be attributed to a speaker automatically; " + (s.source.corrected || 0) + " were corrected by the researcher, and the rest were left out of the turns but kept in the original paste." : "") +
           (s.source.notes && s.source.notes.length ? " " + s.source.notes.join(" ") : "")
         : fromExport ? "Taken with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from the AI service's own data export (" + str(s.source.provider) + "), chosen by the researcher. Timestamps and models are the service's."

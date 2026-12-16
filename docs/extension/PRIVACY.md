@@ -15,6 +15,8 @@ Nothing is captured automatically. When you paste a conversation you copied, add
 - the address and title of the page it came from, and the time you added it;
 - what you write in the Companion: session names, a project label, a declared AI model, notes, marked claims and their developments, annotations, redaction terms;
 - for teaching use, the activity identifier and student identifier you enter;
+- when you import a conversation file you saved: the conversation's turns and the text of the file, kept locally for comparison. The file is read on your computer; its scripts never run and nothing it refers to is loaded;
+- a link to the conversation, if you give one or the saved file records one. It is kept in the session and the exported record as provenance. The Companion never opens it, and never sends it anywhere except in a record you export or transfer;
 - your choices of purpose, project, activity and student identifier, so that you do not have to enter them again. *Delete all sessions* removes them too.
 
 It also stores your acceptance of how the Companion works, which session is open, a selection waiting to be added, and a temporary transfer code.

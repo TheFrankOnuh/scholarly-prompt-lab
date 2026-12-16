@@ -1,11 +1,13 @@
 # Research Companion: implementation status
 
-**Branch:** `feature/research-companion` (built on `consolidation/audit`). Not merged, not published, not submitted. **Version:** 0.2.0.
+**Branch:** `feature/research-companion` (built on `consolidation/audit`). Not merged, not published, not submitted. **Version:** 0.3.0.
 **Updated:** 16 December 2026.
 
 ## Approved direction (author, 15 December 2026)
 
 Compliant capture only: deliberate capture (selection, pasting a turn or a whole conversation) and import from official exports.
+
+**0.3.0 (author's request, 16 December 2026):** Import from Shared Link investigated: not permitted by any provider, not implemented (SHARED-LINKS.md). Import Saved Conversation File (HTML, MHTML, TXT, Markdown) and an optional link kept as provenance, implemented instead.
 
 **0.2.0 (author's request, 16 December 2026):** Import Entire Conversation as the main way in, bulk import from official exports, project choice in the Lab. See CHANGELOG.md. No automatic extraction from AI websites. The inactive automatic-capture logic is kept for the future, outside the package, in case a provider gives written permission.
 
@@ -19,7 +21,9 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 | Bulk export import: Select all, Deselect all, Import selected, Import all with one confirmation and a warning; search; batches with progress and Cancel; no duplicates; resume | Done | `sidepanel.js` (`showExport`), `background.js` (`importConversations`) |
 | Project chosen during the import in the Lab (existing or new); duplicates checked in the chosen project; nothing overwritten | Done | `conversations.js` (`projectPicker`, `saveInto`) |
 | Side panel order: Import Entire Conversation, Import Official Data Export, Add Individual Turns | Done | `sidepanel.js` |
-| Real copies from ChatGPT, Claude, Gemini | **Not tested here** (no accounts or authorised samples); for the author's acceptance test, part 3 | COMPATIBILITY.md, ACCEPTANCE-TEST.md |
+| Import Saved Conversation File: HTML, MHTML, TXT, Markdown, read as inert data; link as provenance only | Done; synthetic files only | `paste-reader.fromFile`, `sidepanel.js`, `record.js` (`metadata.shared_link`) |
+| Import from Shared Link | **Not implemented**: no provider permits programmatic retrieval | SHARED-LINKS.md |
+| Real copies and saved pages from ChatGPT, Claude, Gemini | **Not tested here** (no accounts or authorised samples); for the author's acceptance test, part 3 | COMPATIBILITY.md, ACCEPTANCE-TEST.md |
 | Import of official ChatGPT and Claude exports; local search; selection of one or several conversations; association with a project | Done; only the selected conversations are kept | `sidepanel.js` (import), `background.js` (`importConversations`) |
 | Timestamps, branches, edited prompts, regenerated responses, model metadata from exports | Kept as the export gives them (ChatGPT: models and branches; Claude: branches where linked, otherwise the order as listed, which is flagged) | `session.fromExport`, Lab's `readProviderExport` |
 | Gemini export | Investigated, not implemented (no authentic sample; Google documents no conversation export) | COMPATIBILITY.md |
@@ -31,15 +35,15 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 | Windows installation and an end-to-end workflow with ChatGPT and Claude | Written | GUIDES.md |
 | Submission guide; hosting | Written; GitHub Pages is sufficient | SUBMISSION-GUIDE.md, HOSTING.md |
 | Provider requests (OpenAI, Anthropic) | Drafted, **not sent** | provider-requests/ |
-| Regression | 263 unit tests; browser checks 45 (Companion), 45 (imports), 30, 24 and accessibility (Lab), teaching workflow, offline and accessibility | TESTING.md |
+| Regression | 270 unit tests; browser checks 45 (Companion), 58 (imports and saved files), 30, 24 and accessibility (Lab), teaching workflow, offline and accessibility | TESTING.md |
 
 ## Packages (in `dist/`, not committed)
 
 | File | Use |
 |---|---|
-| `spl-research-companion-0.2.0-store.zip` | The package to submit (transfers only to the published Lab). SHA-256 `219a442b904f0a60cd15ed5db659f60fbcd3b48531f5b3681f533f19be72423a` |
-| `spl-research-companion-0.2.0-unpacked.zip` | One folder to extract and load unpacked for testing on Windows (also allows a Lab served on localhost). SHA-256 `843c550e5cdab6bd60b10e4ffaa970381cf816f647dfad0a3c1aaa5151a8732b`. **Also committed on this branch** at `downloads/`, for direct download (GUIDES.md); remove it before any merge. |
-| `spl-research-companion-0.2.0.zip` | The same test build without the folder level. SHA-256 `fa8193e169f9743f3f9db8c74f1d313679d1ebc7b83b960ff48cb00cba3ccd90` |
+| `spl-research-companion-0.3.0-store.zip` | The package to submit (transfers only to the published Lab). SHA-256 `4efd0753a52780e2e7211b3846695ae1edd1b13732deb7bab5bd2a6f55db2b78` |
+| `spl-research-companion-0.3.0-unpacked.zip` | One folder to extract and load unpacked for testing on Windows (also allows a Lab served on localhost). SHA-256 `5e090b0186801d18ba20d4dc8fee882a7ed63f853d071be8f1d9b2a12497fd1f`. **Also committed on this branch** at `downloads/`, for direct download (GUIDES.md); remove it before any merge. |
+| `spl-research-companion-0.3.0.zip` | The same test build without the folder level. SHA-256 `ee906f589c8053cf37e1f6ddd30b7714cc0c7aec5a47852f82d64d1ad9ddf7fb` |
 
 ## Limits
 
@@ -51,7 +55,7 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 
 ## Decisions for the author
 
-1. **Test 0.2.0** with real copies (ACCEPTANCE-TEST.md, part 3), then **approve the final package**: `dist/spl-research-companion-0.2.0-store.zip`, SHA-256 `219a442b904f0a60cd15ed5db659f60fbcd3b48531f5b3681f533f19be72423a` (the build is reproducible: the same sources give the same hash).
+1. **Test 0.3.0** with real copies and saved pages (ACCEPTANCE-TEST.md, parts 3 and 3b), then **approve the final package**: `dist/spl-research-companion-0.3.0-store.zip`, SHA-256 `4efd0753a52780e2e7211b3846695ae1edd1b13732deb7bab5bd2a6f55db2b78` (the build is reproducible: the same sources give the same hash).
 2. **Merge** `feature/research-companion` into `main` (after removing `downloads/`): this deploys the Lab's import of Companion files and direct transfer, and publishes the privacy policy at its URL.
 3. **Submit** to the Chrome Web Store (SUBMISSION-GUIDE.md), after registering (one-time fee).
 4. **Send or not** the provider requests (provider-requests/), after filling in your details.

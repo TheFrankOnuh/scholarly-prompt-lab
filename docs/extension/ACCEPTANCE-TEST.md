@@ -1,14 +1,14 @@
-# Acceptance test: SPL Research Companion 0.2.0 on Windows
+# Acceptance test: SPL Research Companion 0.3.0 on Windows
 
 Use your own genuine ChatGPT, Claude and Gemini conversations, ones you are entitled to use. Part 3 is the test that matters most: the paste reader has so far been tested only with synthetic copies. Nothing you test leaves your computer, except the files you choose to import into the live Lab, which also runs in your browser. If something fails, report the step number and the exact message shown, but not the conversation's content.
 
-**Package:** `spl-research-companion-0.2.0-unpacked.zip` (direct download: GUIDES.md, "Install the unpacked test version on Windows"), the test build: the store build's files plus localhost addresses for testing transfers.
+**Package:** `spl-research-companion-0.3.0-unpacked.zip` (direct download: GUIDES.md, "Install the unpacked test version on Windows"), the test build: the store build's files plus localhost addresses for testing transfers.
 **Before the merge:** the live Lab (1.12.0) opens the *Research Session Record* file (step 5.4), but not the Companion's own file or a direct transfer. Those are tested after the merge (section 8), or now with a local copy of the Lab (GUIDES.md, "Optional").
 
 | # | Step | Expected | Result |
 |---|---|---|---|
 | **1** | **Install** | | |
-| 1.1 | If 0.1.0 is installed: Back up all sessions, then Remove it. Extract the ZIP (right-click → Extract All). Then `chrome://extensions` → Developer mode on → Load unpacked → the folder `spl-research-companion-0.2.0` | Listed as 0.2.0 without errors; the explanation page opens | |
+| 1.1 | If an earlier version is installed: Back up all sessions, then Remove it. Extract the ZIP (right-click → Extract All). Then `chrome://extensions` → Developer mode on → Load unpacked → the folder `spl-research-companion-0.3.0` | Listed as 0.3.0 without errors; the explanation page opens | |
 | 1.2 | Pin it (puzzle-piece icon), click it | Side panel opens: "Before you begin" | |
 | 1.3 | Look at the panel and the explanation page | Source Serif 4 headings, IBM Plex Sans text, petrol and paper colours, as in the Lab | |
 | 1.4 | Tick the box, Continue | Purpose and project at the top; then "Import Entire Conversation" (open, with a paste box), "Import Official Data Export" and "Add Individual Turns" (closed) | |
@@ -29,6 +29,12 @@ Use your own genuine ChatGPT, Claude and Gemini conversations, ones you are enti
 | 3.7 | Repeat 3.1–3.4 with a Claude conversation | Either the turns are found, or the preview says no speakers were found and points to the official export | Note the method shown |
 | 3.8 | Repeat 3.1–3.4 with a Gemini conversation (and any other service you use) | As above | Note the method shown |
 | 3.9 | Repeat with a conversation of several hundred interactions, if you have one | The preview appears within a few seconds; the import completes | Note roughly how long each took |
+| **3b** | **Saved conversation files (real pages)** | | |
+| 3b.1 | Open the same ChatGPT conversation as in 3.1. Ctrl+S → "Webpage, Complete" → Save. In the panel: *Or choose a saved conversation file* → choose the `.html` file | Preview "… found (saved page (speaker markers))"; the link filled in if the page recorded its address | Note the method and totals, and compare with 3.1: which found the turns more accurately? |
+| 3b.2 | Check that the list of your other chats is not among the turns, then Import | Only this conversation's turns | |
+| 3b.3 | Ctrl+S → "Webpage, Single File" (`.mhtml`) of the same conversation; choose it (the duplicate warning is expected if 3b.2 imported it: delete that session first) | As 3b.1 | |
+| 3b.4 | Repeat 3b.1 for a Claude and a Gemini conversation, and for a shared link opened in your browser (save the shared page) | As 3b.1, or a clear message | Note the method shown for each |
+| 3b.5 | Type a shared link in *Link to the conversation*; import; Review and redact → Suggest terms | The link is suggested for redaction; after export it is in the record only if not redacted | |
 | **4** | **Official exports** | | |
 | 4.1 | ChatGPT: Settings → Data controls → Export data; download the ZIP from the email | | |
 | 4.2 | In the panel: open Import Official Data Export, choose the ZIP | "N conversations in the ChatGPT data export. Nothing has been imported yet." | |

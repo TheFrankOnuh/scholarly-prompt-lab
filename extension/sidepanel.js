@@ -83,7 +83,7 @@
     return [h("h2", { text: "Before you begin" }),
       h("ul", { class: "plain" },
         h("li", { text: "The Companion documents conversations with AI systems for research or teaching in Scholarly Prompt Lab, and keeps their provenance." }),
-        h("li", { text: "Nothing is captured automatically. You add each prompt and response yourself (select it and right-click, or paste it, or paste a whole conversation you copied), or you import conversations you choose from an AI service's official data export." }),
+        h("li", { text: "Nothing is captured automatically. You paste a whole conversation you copied, choose a conversation file you saved, import conversations from an AI service's official data export, or add each prompt and response yourself." }),
         h("li", { text: "It does not read web pages, keystrokes, unsent text, passwords or your browsing." }),
         h("li", { text: "Your sessions stay in this browser profile. Nothing is sent anywhere unless you export a file or transfer sessions you have approved to Scholarly Prompt Lab." }),
         h("li", { text: "Browser storage is not encrypted. Anyone with access to this browser profile can read it." }),
@@ -131,23 +131,36 @@
   function pasteImportView() {
     const ta = h("textarea", { id: "pasteBox", rows: "5", placeholder: "Paste the entire conversation here (Ctrl+V)" });
     const out = h("div", { id: "pastePreview" });
-    const read = (html, text) => {
-      const r = (html && X.fromHtml(html)) || X.fromText(text);
-      pasted = { html: html || "", text, result: r, fixes: {}, title: "", platform: r.platform };
+    const read = (html, text, r0) => {
+      const r = r0 || (html && X.fromHtml(html)) || X.fromText(text);
+      const f = r.file || null;
+      pasted = { html: html || "", text: f ? r.original || "" : text, result: r, fixes: {}, title: "", platform: r.platform, file: f,
+        link: f && f.link ? f.link.url : "", linkFromFile: !!(f && f.link) };
       const firstPrompt = r.turns.find((t) => t.role === "researcher");
-      pasted.title = firstPrompt ? firstPrompt.text.replace(/\s+/g, " ").slice(0, 80) : "";
+      pasted.title = (f && f.title && !/^(chatgpt|claude|gemini|google gemini|copilot|perplexity|deepseek|grok)$/i.test(f.title) ? f.title : "") || (firstPrompt ? firstPrompt.text.replace(/\s+/g, " ").slice(0, 80) : "");
       drawPreview(out);
     };
+    // a conversation the researcher saved from the browser (Ctrl+S) or from another tool: read here, as inert text
+    const file = h("input", { type: "file", id: "convFile", accept: ".html,.htm,.mhtml,.mht,.txt,.md,.markdown,text/html,text/plain,text/markdown,multipart/related" });
+    file.addEventListener("change", async () => {
+      const fl = file.files[0]; if (!fl) return;
+      try {
+        const r = X.fromFile(fl.name, new Uint8Array(await fl.arrayBuffer()));
+        if (r.error) throw new Error(r.error);
+        ta.value = ""; read("", "", r);
+      } catch (e) { pasted = null; out.textContent = ""; out.append(h("p", { class: "status err", text: e.message })); }
+      file.value = "";
+    });
     ta.addEventListener("paste", (e) => {
       const html = e.clipboardData && e.clipboardData.getData("text/html");
       const text = e.clipboardData && e.clipboardData.getData("text/plain");
       if (html || text) { e.preventDefault(); ta.value = text || ""; read(html, text || ""); }
     });
     let tm; ta.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.trim()) read("", ta.value); else { pasted = null; out.textContent = ""; } }, 300); });
-    if (pasted) { ta.value = pasted.text; setTimeout(() => drawPreview(out), 0); }
+    if (pasted) { if (!pasted.file) ta.value = pasted.text; setTimeout(() => drawPreview(out), 0); }
     return h("section", { class: "way primary", "aria-labelledby": "way1" }, h("h2", { id: "way1", text: "Import Entire Conversation" }),
       h("p", { class: "hint", text: "In your AI service, select the whole conversation (click in it, then drag from your first prompt to the last response, or press Ctrl+A), copy it (Ctrl+C) and paste it here. Every prompt and response is imported at once. Nothing is read from the page; you copy it." }),
-      ta, out);
+      ta, ...field("Or choose a saved conversation file", file, "HTML, MHTML, TXT or Markdown. In the AI service, Ctrl+S → “Webpage, Complete”. Read on this computer; nothing in the file runs."), out);
   }
   function drawPreview(out) {
     out.textContent = "";
@@ -160,18 +173,26 @@
     const plat = h("select", { id: "pvPlatform" }, ["", "ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "Perplexity", "DeepSeek", "Grok", "Le Chat", "Other"].map((v) => h("option", { value: v, text: v || "Not identified" })));
     plat.value = pasted.platform || "";
     plat.addEventListener("change", () => { pasted.platform = plat.value; });
+    const link = h("input", { type: "url", id: "pvLink", value: pasted.link || "", placeholder: "https://…/share/…" });
+    link.addEventListener("input", () => { pasted.link = link.value.trim(); pasted.linkFromFile = false; });
+    const lk = pasted.link ? X.describeLink(pasted.link) : null;
     const open = r.flagged.filter((i) => !fixes[i]);
     out.append(h("div", { class: "preview" },
-      h("p", { class: "summary" }, h("strong", { text: plural(np, "prompt") + " and " + plural(na, "response") }), " found (" + r.method + ")."),
-      ...field("Title", title), ...field("AI service" + (r.platform ? " (identified from the copy)" : ""), plat),
+      h("p", { class: "summary" }, h("strong", { text: plural(np, "prompt") + " and " + plural(na, "response") }), " found (" + r.method + ")" + (pasted.file ? " in “" + pasted.file.name + "”" : "") + "."),
+      ...field("Title", title), ...field("AI service" + (r.platform ? (r.platformFromLink ? " (identified from the address in the file)" : " (identified from the " + (pasted.file ? "file" : "copy") + ")") : ""), plat),
+      ...field("Link to the conversation (optional)", link, (lk ? (lk.kind === "shared link" ? "A public shared link" : "The address of a conversation page") + (pasted.linkFromFile ? ", found in the saved file" : "") + ". " : "") + "Kept in the record as provenance only. The Companion never opens it, and it is not sent anywhere."),
       h("p", { class: "hint", text: "Destination: " + (prefs.projectLabel ? "project “" + prefs.projectLabel + "”" : "no project named yet (you choose the project when you add it in Scholarly Prompt Lab)") + "." }),
       r.notes.length ? h("p", { class: "hint", text: r.notes.join(" ") }) : null,
       r.flagged.length ? uncertainView(r, open) : null,
       np + na ? h("div", { class: "actions" }, btn("Import Entire Conversation", act(async () => {
         const final = X.applyCorrections(r.turns, fixes).filter((t) => t.role === "researcher" || t.role === "ai");
         if (pasted.platform === "Other") pasted.platform = "";   // a service not named is recorded as not established
+        const lnk = pasted.link ? X.describeLink(pasted.link) : null;
+        if (pasted.link && !lnk) throw new Error("The link must start with https:// or http://. Correct it or leave it empty.");
         const res = await call("importPasted", Object.assign({}, prefs, { turns: final, title: pasted.title.trim(),
-          meta: { platform: pasted.platform, platformBasis: pasted.platform ? (pasted.platform === r.platform ? (/markers/.test(r.method) ? "markers" : "labels") : "declared") : "", method: r.method,
+          meta: { platform: pasted.platform, platformBasis: pasted.platform ? (pasted.platform === r.platform ? (r.platformFromLink ? "link" : /markers/.test(r.method) ? "markers" : "labels") : "declared") : "", method: r.method,
+            input: pasted.file ? "file" : "paste", fileName: pasted.file ? pasted.file.name : "", fileType: pasted.file ? pasted.file.type : "",
+            link: lnk ? Object.assign(lnk, { basis: pasted.linkFromFile ? "file" : "researcher" }) : null,
             original: pasted.text, fingerprint: X.fingerprint(pasted.text), flagged: r.flagged.length, corrected: r.flagged.filter((i) => fixes[i] && fixes[i] !== "exclude").length, notes: r.notes } }));
         pasted = null;
         return res;
@@ -316,7 +337,7 @@
     const c = S.counts(s);
     const out = [h("h2", { text: s.conversation.title || "Untitled session" }),
       fromExportS(s) ? h("p", { class: "hint", text: "Imported from the " + s.source.provider + (s.source.created ? ", conversation of " + s.source.created.slice(0, 10) : "") + ". Times and models are the service's own." }) : null,
-      s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: "Imported from a conversation you copied and pasted" + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as pasted; a copy carries no timestamps, models or branches." }) : null,
+      s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: (s.source.input === "file" ? "Imported from a conversation you saved (" + s.source.fileType + ", “" + s.source.fileName + "”)" : "Imported from a conversation you copied and pasted") + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as " + (s.source.input === "file" ? "saved" : "pasted") + "; no timestamps, models or branches are taken from it." + (s.source.link ? " Link kept as provenance: " + s.source.link.url : "") }) : null,
       h("p", { class: "counts", text: plural(c.prompts, "prompt") + " · " + plural(c.responses, "response") + (c.branches ? " · " + c.branches + " edited or regenerated" : "") + " · " + plural(c.marks, "claim") + " marked · " + s.sessionId }),
       h("div", { class: "actions" },
         s.status === "recording" ? btn("Pause", act(() => call("control", { id: s.id, action: "pause" }), "Paused."), "ghost") : null,
@@ -328,7 +349,7 @@
     else out.push(turnsList(s));
     if (s.source && s.source.kind === "pasted_conversation" && s.source.original) {
       const pre = h("pre", { class: "turn-text original" });
-      const d = h("details", {}, h("summary", { text: "Compare with the original paste" }), pre);
+      const d = h("details", {}, h("summary", { text: s.source.input === "file" ? "Compare with the text of the saved file" : "Compare with the original paste" }), pre);
       d.addEventListener("toggle", () => { if (d.open && !pre.textContent) pre.textContent = s.source.original; });
       out.push(d);
     }

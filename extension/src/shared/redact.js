@@ -7,7 +7,9 @@
     { kind: "email", label: "Email address", re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
     { kind: "phone", label: "Telephone number", re: /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{3,4}[\s.-]\d{3,4}(?:[\s.-]\d{2,4})?/g },
     { kind: "number", label: "Long identifying number", re: /\b\d{9,}\b/g },
-    { kind: "link-token", label: "Link carrying a token or key", re: /https?:\/\/[^\s)]+[?&](?:token|key|sig|signature|auth|session|code)=[^\s)&]+/gi }
+    { kind: "link-token", label: "Link carrying a token or key", re: /https?:\/\/[^\s)]+[?&](?:token|key|sig|signature|auth|session|code)=[^\s)&]+/gi },
+    // anyone holding a shared conversation link can open the conversation
+    { kind: "shared-link", label: "Shared conversation link", re: /https?:\/\/[^\s)\]>"]+?\/(?:share|s)\/[A-Za-z0-9_-]+/gi }
   ];
   function suggest(texts) {
     var seen = {}, out = [];

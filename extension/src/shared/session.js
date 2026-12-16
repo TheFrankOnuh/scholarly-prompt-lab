@@ -125,7 +125,9 @@
   // An entire conversation the researcher copied and pasted, read by paste-reader.js and confirmed once: every prompt
   // and response becomes a turn, in order, with nothing rewritten. Repeated text is kept (a researcher may ask the same
   // question twice). No timestamps, models or branches are invented. The original paste is kept with the session.
-  // meta: { platform, platformBasis ("labels" | "markers" | "declared" | ""), method, original, fingerprint, flagged, corrected, notes }
+  // meta: { platform, platformBasis ("labels" | "markers" | "link" | "declared" | ""), method, original, fingerprint, flagged, corrected, notes,
+  //         input ("paste" | "file"), fileName, fileType, link: { url, host, kind ("shared link" | "conversation page") } }
+  // The link is provenance supplied by the researcher or found in the saved file. The Companion never opens it.
   function fromPaste(s, turns, meta, at) {
     var now = at || new Date().toISOString(), parentKey = null;
     (turns || []).forEach(function (t, i) {
@@ -136,9 +138,11 @@
       parentKey = nt.key;
     });
     s.source = { kind: "pasted_conversation", platform: str(meta && meta.platform), platformBasis: str(meta && meta.platformBasis), method: str(meta && meta.method),
-      original: str(meta && meta.original), fingerprint: str(meta && meta.fingerprint), flagged: (meta && meta.flagged) || 0, corrected: (meta && meta.corrected) || 0, notes: (meta && meta.notes) || [] };
+      original: str(meta && meta.original), fingerprint: str(meta && meta.fingerprint), flagged: (meta && meta.flagged) || 0, corrected: (meta && meta.corrected) || 0, notes: (meta && meta.notes) || [],
+      input: meta && meta.input === "file" ? "file" : "paste", fileName: str(meta && meta.fileName).slice(0, 260), fileType: str(meta && meta.fileType),
+      link: meta && meta.link && /^https?:\/\//i.test(str(meta.link.url)) ? { url: str(meta.link.url).slice(0, 2000), host: str(meta.link.host), kind: str(meta.link.kind), basis: str(meta.link.basis) } : null };
     s.status = "stopped";
-    s.events.push({ type: "conversation_imported", at: now, detail: "Entire conversation imported from a copy pasted by the researcher: " + s.turns.length + " turns (" + str(meta && meta.method) + ")" +
+    s.events.push({ type: "conversation_imported", at: now, detail: "Entire conversation imported from " + (s.source.input === "file" ? "a file saved by the researcher (" + s.source.fileType + ")" : "a copy pasted by the researcher") + ": " + s.turns.length + " turns (" + str(meta && meta.method) + ")" +
       ((meta && meta.flagged) ? "; " + meta.flagged + " flagged section(s), " + ((meta && meta.corrected) || 0) + " corrected by the researcher" : "") + "." });
     s.updatedAt = now;
     return { added: s.turns.length };

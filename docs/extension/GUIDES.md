@@ -12,13 +12,13 @@ Purpose (research or a teaching activity) and the Scholarly Prompt Lab project a
 
 ## Install the unpacked test version on Windows
 
-1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.2.0-unpacked.zip
-2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.2.0` that contains `manifest.json`.
-3. If an earlier version (0.1.0) is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.2.0, use **Restore from a backup**.
+1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.3.0-unpacked.zip
+2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.3.0` that contains `manifest.json`.
+3. If an earlier version is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.3.0, use **Restore from a backup**.
 4. In Chrome (version 116 or later; see `chrome://settings/help`), type `chrome://extensions` in the address bar and press Enter.
 5. Turn on **Developer mode** (switch at the top right).
-6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.2.0`: the folder itself, not a file inside it.
-7. "Scholarly Prompt Lab — Research Companion" 0.2.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
+6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.3.0`: the folder itself, not a file inside it.
+7. "Scholarly Prompt Lab — Research Companion" 0.3.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
 8. Click the puzzle-piece icon in Chrome's toolbar and pin the Companion. Click its icon to open the side panel.
 9. To remove it later: `chrome://extensions` → **Remove**. Back up your sessions first: removing the extension deletes them.
 
@@ -39,6 +39,10 @@ Before you start, open Scholarly Prompt Lab (https://thefrankonuh.github.io/scho
 5. If **Sections to check** appears, only those sections need you: choose for each whether it is your prompt, the AI's response, part of the turn before, or to be left out. Everything else needs no review. Open **Preview the turns** to look through them, 20 at a time.
 6. Choose **Import Entire Conversation**. Every turn is imported. The session appears below; **Compare with the original paste** shows exactly what you pasted.
 7. Mark claims, redact, approve and export as in B7–B9 below.
+
+**From a saved file instead of a paste.** In the AI service, press **Ctrl+S** and save the page as **Webpage, Complete** (or **Webpage, Single File**). In the panel, under *Or choose a saved conversation file*, choose the `.html` or `.mhtml` file. Text and Markdown files work too. The same preview appears; the file is read on your computer, and nothing in it runs. A saved page may keep speaker roles better than a copy (SHARED-LINKS.md); compare both on your own conversations.
+
+**Shared links.** The Companion cannot fetch a conversation from a shared link: no AI provider permits automated retrieval (SHARED-LINKS.md). Open the link in your browser, then copy the conversation or save the page, and import that. You can enter the link under *Link to the conversation (optional)*: it is kept in the record as provenance, never opened. Anyone with a shared link can open the conversation, so the Companion suggests it for redaction before export.
 
 What each service's copy gives (none yet confirmed with a real copy; please report what you see, ACCEPTANCE-TEST.md part 3):
 

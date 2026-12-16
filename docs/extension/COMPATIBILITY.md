@@ -1,6 +1,6 @@
 # Platform compatibility and terms
 
-**Research Companion 0.2.0. Terms checked on 15 December 2026; paste import added on 16 December 2026.**
+**Research Companion 0.3.0. Shared links: see SHARED-LINKS.md (no provider permits automatic retrieval).  Terms checked on 15 December 2026; paste import added on 16 December 2026.**
 
 ## Summary
 
