@@ -13,7 +13,7 @@
 - When it is ticked, finishing one of these sends its name **once per visit**, as a GoatCounter event (`feature/<name>`), with nothing else:
   - `research-project-created`, `research-conversation-recorded`, `research-conversation-imported`, `claim-history-used`, `sensitivity-study-prepared`, `methods-report-exported`;
   - `teaching-activity-created`, `claim-defence-released`, `teaching-report-exported`;
-  - `companion-record-imported`.
+  - `companion-record-imported`, `pdf-conversation-imported` (the name only: never the file, its name, its address, its text or its counts).
 - Never sent: text, prompts, responses, questions, sources, project names, student identifiers, assessment content, or any identifier of the person or browser. No fingerprinting and no cross-site identifier.
 - The same Do Not Track, offline and local-copy rules apply. `tests/counter.test.js` checks the names, the fields sent, consent and Do Not Track.
 

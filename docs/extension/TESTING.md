@@ -1,6 +1,48 @@
-# Testing: SPL Research Companion 0.3.0
+# Testing: SPL Research Companion 0.4.0
 
 Run on 16 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+
+## 0.4.0: PDF import and the saved-page correction
+
+### Genuine acceptance results (the author's own files, used with authorisation, not committed)
+
+| Source | 0.3.0 | 0.4.0 |
+|---|---|---|
+| Saved ChatGPT page (HTML, 1.1 MB) | 1 prompt, 1 response, 1 unattributed section ("Skip to content"); interface text inside the response; no warning; 36 ms | 1 prompt, 1 response, 0 unattributed; no interface text; **source reported incomplete** (the page held only the first exchange); 24 ms |
+| Printed ChatGPT conversation (PDF, 28 pages) | Not supported | 56 of 56 speaker markers; 25 prompts recovered (2 of them attachment cards); **0 of 28 responses: none is in the PDF**; 31 missing bodies kept as gaps in place (28 responses, 3 image-only prompts); 0 unattributed; record valid and marked partial; preview in 0.41–0.48 s (Companion), 0.51 s (Lab) |
+
+Every speaker boundary was checked against the rendered pages. The recoverable text was compared character by character (letters and digits) with the PDF's own text objects: identical, apart from the two table headers the browser printed again on a new page (kept once). Details and the diagnosis: PDF-IMPORT.md.
+
+**Not production-ready on this evidence alone:** one genuine PDF and one genuine saved page, both from ChatGPT. No genuine printed conversation from Claude, Gemini or any other service was available; their speaker rules are unverified.
+
+### Synthetic tests (`tests/pdf-conversation.test.js`, 8 tests; `tests/fixtures/pdf/synthetic-chatgpt-10.pdf`)
+
+The fixture is printed by Chromium from synthetic HTML laid out like a printed ChatGPT conversation (label column, message column, the browser's header and footer), with a ground-truth file. Checked: every marker and its order across page breaks; missing bodies, attachment cards, unprinted images and a prompt with text and an image, each told apart and kept in place; every paragraph, heading and list item; headers, footers and page numbers removed; code with indentation, tables, links; a speaker label quoted alone on a line inside a message kept as text; separate counts of markers and recovered messages; cancellation; a non-PDF refused; the pinned PDF.js and identical copies in the extension.
+
+### Browser tests
+
+- `tests/e2e/companion.e2e.js`: 45 checks, all passing (updated for "Import Conversation").
+- `tests/e2e/companion-import.e2e.js`: 58 checks, all passing.
+- `tests/e2e/research-pdf-import.e2e.js` (new, **the Lab without the extension**): 11 checks, all passing — PDF offered, read locally, preview with separate counts, speakers correctable, one-confirmation import, page provenance, gaps in place, valid partial record, the original PDF kept and returned byte for byte, no network request, no page error.
+
+### PDF import benchmark (`tools/benchmark-pdf-import.mjs`)
+
+Measured on 16 December 2026 in the Companion (unpacked), **headless Chromium 158.0.8127.88 on Linux, a cloud container with 4 vCPUs (Intel Xeon, 2.3 GHz) and 16 GB of memory — not a laptop**, one run each. Synthetic PDFs, each checked turn by turn against its ground truth. "Preview" is from choosing the file to the preview (PDF.js extraction in its worker plus reconstruction); "import" is from the click to the imported session. Memory is the resident memory of all browser processes (the browser alone uses about 940 MB in this environment; the increase is what the import added). The main-thread pause is the longest delay of a 50 ms timer in the panel.
+
+| Pages | Target | Preview | Import | Peak memory (increase) | Longest pause | Stored session | Turn sequence | Paragraphs | Code blocks | Tables | Links |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 10 | < 1 s | 0.21 s | 9 ms | 993 MB (+52) | 2 ms | 0.03 MB | exact (28) | 52/52 | 2/2 | 2/2 | 2/2 |
+| 28 (genuine) | < 3 s | 0.48 s | 16 ms | 1,015 MB (+80) | 3 ms | 0.08 MB | verified by hand | see above | — | 2/2 | 15 |
+| 50 | < 5 s | 0.40 s | 19 ms | 1,019 MB (+81) | 22 ms | 0.17 MB | exact (148) | 262/262 | 12/12 | 12/12 | 12/12 |
+| 100 | < 10 s | 0.61 s | 25 ms | 1,045 MB (+105) | 33 ms | 0.34 MB | exact (302) | 531/531 | 25/25 | 25/25 | 25/25 |
+| 250 | < 25 s | 1.24 s | 56 ms | 1,066 MB (+122) | 119 ms | 0.86 MB | exact (756) | 1,325/1,325 | 63/63 | 63/63 | 63/63 |
+| 500 | < 60 s | 2.09 s | 96 ms | 1,081 MB (+144) | 167 ms | 1.71 MB | exact (1,510) | 2,651/2,651 | 126/126 | 126/126 | 126/126 |
+
+Every target was met in this environment; a laptop, another browser or a PDF with images may differ. In the Lab (without the extension): 28 genuine pages 0.51 s to the preview and 61 ms to import; 500 synthetic pages 2.17 s and 1.54 s, longest pause 2 ms while reading. Stored size excludes the original PDF, which is kept only on request (its own size again).
+
+Earlier runs of the benchmark found four defects, all fixed and now covered: an image box printed at the top of the next page was missed; repeated lines were mistaken for running headers; a page break added a blank line inside code; a table cell continued across a page break was attached to the repeated header row.
+
+**Not tested:** a real laptop; Chrome on Windows; PDFs printed by other browsers; scanned PDFs; PDFs with many images; genuine PDFs from services other than ChatGPT; printing a shared page instead of the private page (PDF-IMPORT.md, section 2).
 
 ## Automated, in CI (`node --test`)
 
@@ -19,7 +61,7 @@ Run on 16 December 2026, on the branch `feature/research-companion`, in Chromium
 - the manifest: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, transfers limited to the Lab, no `eval`, remote scripts or network requests;
 - the Lab reads Companion files in Research Mode and Teaching Mode.
 
-Whole suite: **270 tests, 270 passing**.
+Whole suite: **278 tests, 278 passing**.
 
 ## Package verification (`tools/verify-extension-package.mjs`)
 

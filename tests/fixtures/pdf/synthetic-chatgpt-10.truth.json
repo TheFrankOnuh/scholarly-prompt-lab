@@ -1,0 +1,375 @@
+{
+ "interactions": 14,
+ "pages": 10,
+ "turns": [
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 1: compare DOC-01 and DOC-02 on clause 1."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 1. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 1. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 1",
+    "Second synthetic point 1"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 1"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 2: compare DOC-01 and DOC-02 on clause 2."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 2. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 2. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 2",
+    "Second synthetic point 2"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 2"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 3: compare DOC-01 and DOC-02 on clause 3."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 3. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 3. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 3",
+    "Second synthetic point 3"
+   ],
+   "code": [
+    "def synthetic_3(x):",
+    "    if x > 3:",
+    "        return x * 2",
+    "    return x"
+   ],
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 3"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 4: compare DOC-01 and DOC-02 on clause 4."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 4. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 4. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 4",
+    "Second synthetic point 4"
+   ],
+   "code": null,
+   "table": null,
+   "link": {
+    "text": "synthetic source 4",
+    "url": "https://example.org/synthetic/4"
+   },
+   "heading": "Synthetic heading 4"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 5: compare DOC-01 and DOC-02 on clause 5."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 5. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 5. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 5",
+    "Second synthetic point 5"
+   ],
+   "code": null,
+   "table": [
+    [
+     "Document",
+     "Clause",
+     "Status"
+    ],
+    [
+     "DOC-01",
+     "P5",
+     "Synthetic"
+    ],
+    [
+     "DOC-02",
+     "P6",
+     "Synthetic, with a longer cell that wraps onto a second line inside its column"
+    ]
+   ],
+   "link": null,
+   "heading": "Synthetic heading 5"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 6: compare DOC-01 and DOC-02 on clause 6."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "missing",
+   "paras": [],
+   "list": null,
+   "code": null,
+   "table": null,
+   "link": null
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 7: compare DOC-01 and DOC-02 on clause 7."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 7. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 7. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Quoted inside the answer, the phrase You said: is ordinary text here, not a speaker change.",
+    "You said:"
+   ],
+   "list": [
+    "First synthetic point 7",
+    "Second synthetic point 7"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 7"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 8: compare DOC-01 and DOC-02 on clause 8."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 8. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 8. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 8",
+    "Second synthetic point 8"
+   ],
+   "code": null,
+   "table": null,
+   "link": {
+    "text": "synthetic source 8",
+    "url": "https://example.org/synthetic/8"
+   },
+   "heading": "Synthetic heading 8"
+  },
+  {
+   "role": "researcher",
+   "kind": "attachment",
+   "paras": [],
+   "file": "Synthetic notes 9.txt"
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 9. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 9. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 9",
+    "Second synthetic point 9"
+   ],
+   "code": [
+    "def synthetic_9(x):",
+    "    if x > 9:",
+    "        return x * 2",
+    "    return x"
+   ],
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 9"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 10: compare DOC-01 and DOC-02 on clause 10."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 3 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 3. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 4 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 4. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 5 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 5. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 6 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 6. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 7 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 7. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 8 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 8. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 9 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 9. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 10 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 10. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 11 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 11. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 12 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 12. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 13 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 13. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 14 of answer 10. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 14. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 10",
+    "Second synthetic point 10"
+   ],
+   "code": null,
+   "table": [
+    [
+     "Document",
+     "Clause",
+     "Status"
+    ],
+    [
+     "DOC-01",
+     "P10",
+     "Synthetic"
+    ],
+    [
+     "DOC-02",
+     "P11",
+     "Synthetic, with a longer cell that wraps onto a second line inside its column"
+    ]
+   ],
+   "link": null,
+   "heading": "Synthetic heading 10"
+  },
+  {
+   "role": "researcher",
+   "kind": "image",
+   "paras": []
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 11. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 11. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 11",
+    "Second synthetic point 11"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 11"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 12: compare DOC-01 and DOC-02 on clause 12."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "missing",
+   "paras": [],
+   "list": null,
+   "code": null,
+   "table": null,
+   "link": null
+  },
+  {
+   "role": "researcher",
+   "kind": "text+image",
+   "paras": [
+    "Synthetic prompt 13: compare DOC-01 and DOC-02 on clause 13."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 13. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 13. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested."
+   ],
+   "list": [
+    "First synthetic point 13",
+    "Second synthetic point 13"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 13"
+  },
+  {
+   "role": "researcher",
+   "kind": "text",
+   "paras": [
+    "Synthetic prompt 14: compare DOC-01 and DOC-02 on clause 14."
+   ]
+  },
+  {
+   "role": "ai",
+   "kind": "text",
+   "paras": [
+    "Synthetic paragraph 1 of answer 14. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 1. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Synthetic paragraph 2 of answer 14. It cites (Doe, 2021) and keeps notation such as E = mc² and x₁ + x₂ ≤ 10. Further synthetic sentence 2. This sentence makes the paragraph wrap across more than one printed line so that wrapped lines are tested.",
+    "Quoted inside the answer, the phrase You said: is ordinary text here, not a speaker change.",
+    "You said:"
+   ],
+   "list": [
+    "First synthetic point 14",
+    "Second synthetic point 14"
+   ],
+   "code": null,
+   "table": null,
+   "link": null,
+   "heading": "Synthetic heading 14"
+  }
+ ]
+}

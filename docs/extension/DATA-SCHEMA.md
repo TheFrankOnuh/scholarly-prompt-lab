@@ -1,4 +1,4 @@
-# Data schema: SPL Research Companion 0.3.0
+# Data schema: SPL Research Companion 0.4.0
 
 ## 1. Session (inside the extension; `session.SCHEMA` = 1)
 
@@ -13,7 +13,7 @@
 | `teaching` | `{ activityId, studentIdentifier }` (teaching only) |
 | `status` | `recording` (shown as "open": the session accepts what the researcher adds), `paused` or `stopped` (shown as "closed", or "imported") |
 | `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste, paste-conversation, export), pageUrl, pageTitle, observedAt, providerTime (export), onActivePath (export), model (export), status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
-| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }`. For an entire conversation pasted by the researcher (0.2.0): `{ kind: pasted_conversation, platform, platformBasis (markers, labels or declared), method, original (the paste, unchanged), fingerprint (to refuse the same paste twice), flagged, corrected, notes[], input (paste or file, 0.3.0), fileName, fileType (HTML, MHTML, plain text, Markdown), link: { url, host, kind (shared link or conversation page), basis (file or researcher) } or null }`. Its turns have `via: paste-conversation` and no time of their own. |
+| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }`. For an entire conversation pasted by the researcher (0.2.0): `{ kind: pasted_conversation, platform, platformBasis (markers, labels or declared), method, original (the paste, unchanged), fingerprint (to refuse the same paste twice), flagged, corrected, notes[], input (paste or file, 0.3.0), fileName, fileType (HTML, MHTML, plain text, Markdown), link: { url, host, kind (shared link or conversation page), basis (file or researcher) } or null, incomplete (the saved page held only part of the conversation), pdf: { pages, chars, markers, printedAt, parser, completeness, extractedAt } or null (0.4.0) }`. Turns from a PDF add `sourcePages: [first, last]`, `attachmentOnly` and `sourceNote`. A speaker marker with no text becomes a gap `{ after_turn, missing, reason (with its page), reported_by: lab_alignment, fromSource: true, count, prompts, responses }`; consecutive ones share a gap. Its turns have `via: paste-conversation` and no time of their own. |
 | `gaps[]` | `{ after_turn, missing, reason, reported_by, resolved }` |
 | `events[]` | `conversation_imported` (0.2.0), `recording_started`, `recording_paused`, `recording_resumed`, `recording_stopped`, `recording_interrupted`, `turn_removed_by_researcher`, `transferred`, … |
 | `marks[]` | Claims: `{ id (CL-001…), turnId, text, exact, key, note, at, developments[{ type, turnId, note }] }` |
@@ -31,7 +31,7 @@ Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purp
 ```json
 {
   "format": "spl-companion-transfer", "format_version": "1.0",
-  "companion_version": "0.3.0", "record_schema": "0.2", "exported_at": "…",
+  "companion_version": "0.4.0", "record_schema": "0.2", "exported_at": "…",
   "purpose": "research | teaching", "project_label": "…", "spl_project_id": "…",
   "teaching": { "activity_id": "…", "student_identifier": "…" } | null,
   "redacted": true, "reviewed_by_researcher": true, "approved_at": "…",

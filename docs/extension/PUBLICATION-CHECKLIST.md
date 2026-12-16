@@ -13,8 +13,8 @@
 ## Package
 
 - [x] Manifest V3 (`extension/manifest.json`); `minimum_chrome_version` 116. The side panel API needs Chrome 114+, and `sidePanel.open()` was introduced in Chrome 116. Source: https://developer.chrome.com/docs/extensions/reference/api/sidePanel
-- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.3.0-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
-- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.3.0-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests, documentation or third-party code, no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
+- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.4.0-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
+- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.4.0-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests or documentation; one third-party library, PDF.js 6.5.438 (legacy build, Apache 2.0), unmodified and checked against its published SHA-256, without its scripting sandbox, viewer or WebAssembly decoders; no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
 - [x] 128×128 icon in the package, with artwork 96×96 and 16 px transparent padding. Source: https://developer.chrome.com/docs/webstore/images
 - [x] No remote code: no `eval`, no remote scripts, CSP `script-src 'self'`; checked by `tests/companion.test.js`. Policy: https://developer.chrome.com/docs/webstore/program-policies/policies (remote hosted code).
 - [x] Narrowest permissions (PERMISSIONS.md). Same policy page: "Request access to the narrowest permissions necessary…".
@@ -41,7 +41,7 @@
 > It is designed for researchers, educators and students in the humanities and social sciences.
 >
 > Three ways to document a conversation
-> 1. Import an entire conversation: copy the whole conversation in your AI service and paste it once, or choose a conversation file you saved (HTML, MHTML, text or Markdown), check the preview, and import every prompt and response with one click. Only sections that cannot be attributed with confidence are shown for you to check. The wording, links, lists, code, tables and formulas are kept as copied, and your original paste is kept for comparison. Timestamps and models are never invented.
+> 1. Import a conversation: print it to PDF, save the page, or copy it, then drop the file (PDF, HTML, MHTML, text or Markdown) or paste, check the preview, and import every recoverable prompt and response with one click. Speaker markers and recovered messages are counted separately; messages the file does not contain are reported as missing, never filled in. The wording, links, lists, code and tables are kept as in the source, and the source text is kept for comparison. Timestamps and models are never invented. Files are read on your computer by the bundled PDF.js; nothing in them runs.
 > 2. From an official export: choose the data export file that ChatGPT or Claude lets you download, search it on your computer, and import the conversations you select, or all of them. Each keeps the service's own timestamps, models where the export gives them, and every edited prompt and regenerated response.
 > 3. Individual turns: open a session and add the prompts and responses you choose, from the right-click menu or by pasting them.
 >
@@ -65,9 +65,9 @@
 
 Fields from https://developer.chrome.com/docs/webstore/cws-dashboard-privacy:
 
-- **Single purpose:** "Documents AI-assisted scholarly inquiry for use within Scholarly Prompt Lab: the user adds prompts and responses to a local research session, or imports conversations they select from an AI service's official data export, then reviews and exports or transfers the record to Scholarly Prompt Lab. Nothing is captured automatically." Policy: "An extension must have a single purpose that is narrow and easy to understand."
+- **Single purpose:** "Documents AI-assisted scholarly inquiry for use within Scholarly Prompt Lab: the user imports a conversation they printed, saved or copied, adds prompts and responses to a local research session, or imports conversations they select from an AI service's official data export, then reviews and exports or transfers the record to Scholarly Prompt Lab. Nothing is captured automatically." Policy: "An extension must have a single purpose that is narrow and easy to understand."
 - **Permission justifications:** PERMISSIONS.md.
-- **Remote code:** "No, I am not using remote code." (The page: "If your extension doesn't need to execute remote code, make sure that it does not and select 'No, I am not using remote code.'")
+- **Remote code:** "No, I am not using remote code." PDF.js is bundled in the package (a third-party library, Apache 2.0, unmodified), loaded only from the package. (The page: "If your extension doesn't need to execute remote code, make sure that it does not and select 'No, I am not using remote code.'")
 - **Data usage disclosure:** the extension stores only what the user adds or imports. The dashboard asks you to tick the kinds of user data handled, and to certify the statements below. The documentation page names the field but does not list the kinds, so match these to the wording the dashboard shows. The extension handles **website content** (the text the user adds and the address and title of its page) and **personally identifiable information only if the user adds it** (for example names in a conversation, a student identifier). It does not collect authentication information, financial or payment information, health information, location, web history, user activity (keystrokes, clicks), or personal communications beyond what the user adds. All of it stays on the device.
 - **Certifications:** not sold to third parties; not used or transferred for purposes unrelated to the single purpose; not used or transferred to determine creditworthiness or for lending.
 - **Privacy policy URL:** https://github.com/TheFrankOnuh/scholarly-prompt-lab/blob/main/docs/extension/PRIVACY.md. Available once merged; until then, the branch URL.
@@ -83,5 +83,5 @@ Fields from https://developer.chrome.com/docs/webstore/cws-dashboard-privacy:
 1. Approve the platform approach (COMPATIBILITY.md: deliberate capture only, recommended).
 2. Merge `feature/research-companion` (with `consolidation/audit`) so the privacy policy URL and the Lab's transfer support are live.
 3. Register the developer account and pay the fee.
-4. Upload `dist/spl-research-companion-0.3.0-store.zip`, the listing text, the images and the privacy answers above.
+4. Upload `dist/spl-research-companion-0.4.0-store.zip`, the listing text, the images and the privacy answers above.
 5. After publication, add the store's extension identifier to the documentation. The Lab does not need it: the Companion passes its identifier when it opens the Lab.

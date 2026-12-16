@@ -47,7 +47,8 @@
     var ids = {}; s.turns.forEach(function (t) { ids[t.key] = t.turnId; });
     var turns = s.turns.map(function (t, i) {
       var how = t.via === "selection" ? "selected on the page and added by the researcher" : t.via === "paste" ? "pasted by the researcher"
-        : t.via === "paste-conversation" ? "from a copy of the conversation pasted by the researcher" : t.via === "export" ? "from the AI service's data export" : "recorded from the page";
+        : t.via === "paste-conversation" ? (s.source && s.source.fileType === "PDF" ? "from the conversation the researcher printed to PDF" + (t.sourcePages ? ", page " + (t.sourcePages[0] === t.sourcePages[1] ? t.sourcePages[0] : t.sourcePages[0] + "–" + t.sourcePages[1]) : "") + (s.source.fileName ? " of “" + s.source.fileName + "”" : "") + (t.attachmentOnly ? "; only an attachment card is printed" : "") + (t.sourceNote ? "; " + t.sourceNote : "")
+          : s.source && s.source.input === "file" ? "from a file of the conversation saved by the researcher" : "from a copy of the conversation pasted by the researcher") : t.via === "export" ? "from the AI service's data export" : "recorded from the page";
       if (t.via === "export") {
         var ex = {
           turn_id: t.turnId, position: i + 1, parent_id: t.parentKey && ids[t.parentKey] ? ids[t.parentKey] : null,
@@ -89,7 +90,7 @@
           : unknown("Not established: the Research Companion records a model only when the researcher declares it or the page itself names it, and never infers it.")),
       message_timestamps: fromPaste ? unknown("Not available: a " + (fileIn ? "saved page or file" : "pasted copy") + " of a conversation carries no timestamps the Companion can rely on, and it does not invent them.", "not_exposed") : fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
         : known("Times at which each turn was added to the Research Companion, not the AI service's own timestamps.", "system_recorded", src, s.createdAt),
-      access_method: fromPaste ? known(fileIn ? "Conversation saved as a file (" + str(s.source.fileType) + ") by the researcher and imported with the SPL Research Companion; read on the researcher's device." : "Conversation copied by the researcher and pasted into the SPL Research Companion; read on the researcher's device.", "system_recorded", src, s.createdAt)
+      access_method: fromPaste ? known(fileIn ? (s.source.fileType === "PDF" ? "Conversation printed to PDF by the researcher from the AI service's page (not an official export) and imported with the SPL Research Companion; read on the researcher's device with " + str(s.source.pdf && s.source.pdf.parser) + "." : "Conversation saved as a file (" + str(s.source.fileType) + ") by the researcher and imported with the SPL Research Companion; read on the researcher's device.") : "Conversation copied by the researcher and pasted into the SPL Research Companion; read on the researcher's device.", "system_recorded", src, s.createdAt)
         : known("Web interface" + (svc.host ? " (" + svc.host + ")" : "") + ", documented with the SPL Research Companion browser extension.", "system_recorded", src, s.createdAt),
       session_start: known(s.createdAt, "system_recorded", src + "; start of recording, not of the conversation", s.createdAt)
     };
@@ -99,7 +100,7 @@
     if (stopped) meta.session_end = known(stopped.at, "system_recorded", src + "; end of recording", stopped.at);
     var interrupted = s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) || s.gaps.length;
     var notes = [
-      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from " + (fileIn ? "a conversation the researcher saved as a file (" + str(s.source.fileType) + (s.source.fileName ? ", “" + str(s.source.fileName) + "”" : "") + ")" : "an entire conversation the researcher copied and pasted") + " (" + str(s.source.method) + "). The wording is as " + (fileIn ? "saved" : "pasted") + "; nothing was summarised or rewritten. No timestamps, models or branches are taken from it, and none were added." +
+      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from " + (fileIn ? (s.source.fileType === "PDF" ? "a conversation the researcher printed to PDF (“" + str(s.source.fileName) + "”, " + (s.source.pdf ? s.source.pdf.pages + " pages, printed " + (s.source.pdf.printedAt || "at an unrecorded time") + ", read on " + str(s.source.pdf.extractedAt).slice(0, 10) + " with " + s.source.pdf.parser : "") + ")" : "a conversation the researcher saved as a file (" + str(s.source.fileType) + (s.source.fileName ? ", “" + str(s.source.fileName) + "”" : "") + ")") : "a conversation the researcher copied and pasted") + " (" + str(s.source.method) + ")." + (s.source.fileType === "PDF" ? " A printed PDF is not an official export: it carries no timestamps, models or other versions of a turn, and contains only what the service showed when it was printed." : "") + (s.gaps.length ? " " + s.gaps.reduce(function (a, g) { return a + (g.count || 1); }, 0) + " speaker marker(s) in the source had no recoverable text; each is recorded as a gap in its place, and nothing was added in its place. This record is partial." : "") + (s.source.incomplete ? " The source itself holds only part of the conversation." : "") + " The wording is as " + (fileIn ? "saved" : "pasted") + "; nothing was summarised or rewritten. No timestamps, models or branches are taken from it, and none were added." +
           (s.source.link ? " Address of the conversation (" + str(s.source.link.kind) + "): " + red(str(s.source.link.url)) + ", recorded as provenance only; the Companion did not open or retrieve it." : "") +
           (s.source.flagged ? " " + s.source.flagged + " section(s) could not be attributed to a speaker automatically; " + (s.source.corrected || 0) + " were corrected by the researcher, and the rest were left out of the turns but kept in the original paste." : "") +
           (s.source.notes && s.source.notes.length ? " " + s.source.notes.join(" ") : "")
@@ -123,7 +124,9 @@
       metadata: meta, turns: turns,
       gaps: s.gaps.map(function (g) { return { after_turn: g.after_turn, missing: g.missing, reason: g.reason, reported_by: g.reported_by, resolved: false }; }),
       counts: c,
-      coverage: { status: interrupted ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none", prompts_missing: null, responses_missing: null },
+      coverage: { status: interrupted || (fromPaste && (s.gaps.length || s.source.incomplete)) ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none",
+        prompts_missing: fromPaste && s.gaps.length ? s.gaps.reduce(function (a, g) { return a + (g.prompts != null ? g.prompts : g.missing === "researcher_prompt" ? 1 : 0); }, 0) : null,
+        responses_missing: fromPaste && s.gaps.length ? s.gaps.reduce(function (a, g) { return a + (g.responses != null ? g.responses : g.missing === "ai_response" ? 1 : 0); }, 0) : null },
       notes: notes,
       events: s.events.map(function (e) { return { type: "companion_" + (EVENT_NAMES[e.type] || e.type), at: e.at, detail: red(str(e.detail)) }; })
         .concat(s.annotations.map(function (a) { return { type: "companion_annotation", at: a.at, detail: (a.turnId ? a.turnId + ": " : "") + red(a.text) }; })),

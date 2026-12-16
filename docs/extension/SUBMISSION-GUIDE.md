@@ -12,7 +12,7 @@ node tools/package-extension.mjs --store
 ```
 
 ```bash
-node tools/verify-extension-package.mjs dist/spl-research-companion-0.3.0-store.zip
+node tools/verify-extension-package.mjs dist/spl-research-companion-0.4.0-store.zip
 ```
 
    Keep the SHA-256 printed; record it in the release notes.
@@ -27,7 +27,7 @@ node tools/verify-extension-package.mjs dist/spl-research-companion-0.3.0-store.
 
 ## 2. Create the item
 
-1. In the dashboard: **Add new item** → upload `dist/spl-research-companion-0.3.0-store.zip`.
+1. In the dashboard: **Add new item** → upload `dist/spl-research-companion-0.4.0-store.zip`.
 2. If the upload is refused, note the message and do not change the package by hand. Fix the source, then rebuild and verify it (step 2 above).
 
 ## 3. Store listing tab

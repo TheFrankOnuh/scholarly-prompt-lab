@@ -66,8 +66,11 @@
 
   /* ---------- the formatted copy ---------- */
   // Markers of speakers that copied web content can carry. They are read from what the researcher pasted, never from a page.
-  var USER_SEL = '[data-message-author-role="user"], [data-testid="user-message"], [data-role="user"], user-query, .user-query, [class*="user-message"]';
-  var AI_SEL = '[data-message-author-role="assistant"], [data-is-streaming], .font-claude-response, [data-role="assistant"], model-response, .model-response, [class*="assistant-message"]';
+  // ChatGPT's page (December 2026, seen in a genuine saved page) marks each message with data-transcript-key
+  // ("user-message-…", "assistant-message-…") and a heading with data-conversation-role; earlier versions used
+  // data-message-author-role.
+  var USER_SEL = '[data-transcript-key^="user-message"], [data-message-author-role="user"], [data-testid="user-message"], [data-role="user"], user-query, .user-query, [class*="user-message"]';
+  var AI_SEL = '[data-transcript-key^="assistant-message"], [data-message-author-role="assistant"], [data-is-streaming], .font-claude-response, [data-role="assistant"], model-response, .model-response, [class*="assistant-message"]';
   function toMarkdown(node) {
     var out = [], kept = [];
     // code is set aside, so that tidying the text around it cannot change its spacing or indentation
@@ -78,6 +81,8 @@
       var tag = n.tagName.toLowerCase();
       if (["script", "style", "button", "svg", "noscript", "template", "img", "input", "select", "textarea", "iframe", "frame", "object", "embed", "link", "meta", "video", "audio", "canvas", "picture", "source", "head", "title"].indexOf(tag) !== -1) return;
       if (n.getAttribute("aria-hidden") === "true" && !n.querySelector("annotation")) return;
+      // the visually hidden speaker heading ("You said:") and parts the page itself excludes from copies
+      if (n.hasAttribute("data-conversation-role") || n.getAttribute("data-markdown-copy") === "exclude" || n.hasAttribute("inert")) return;
       // mathematics: KaTeX and MathJax keep the TeX source in an annotation
       var tex = n.querySelector && (tag === "math" ? n.querySelector('annotation[encoding="application/x-tex"]') : null);
       if ((n.classList && (n.classList.contains("katex") || n.classList.contains("katex-display"))) || tag === "math") {
@@ -135,7 +140,7 @@
     // the outermost marked elements, in document order
     var marked = all.filter(function (el) { return !all.some(function (o) { return o !== el && o.contains(el); }); });
     var roles = marked.map(function (el) { return el.matches(USER_SEL) ? "researcher" : "ai"; });
-    var platform = /data-message-author-role/.test(html) ? "ChatGPT" : /font-claude-response|data-testid="user-message"/.test(html) ? "Claude" : /model-response|user-query/.test(html) ? "Gemini" : "";
+    var platform = /data-message-author-role|data-transcript-key="(user|assistant)-message/.test(html) ? "ChatGPT" : /font-claude-response|data-testid="user-message"/.test(html) ? "Claude" : /model-response|user-query/.test(html) ? "Gemini" : "";
     var how = opts && opts.file ? "saved page" : "formatted copy";
     if (marked.length >= 2 && roles.indexOf("researcher") !== -1 && roles.indexOf("ai") !== -1) {
       var turns = [], area = common(marked) || body, covered = area.cloneNode(true);
@@ -146,6 +151,7 @@
       if (rest && rest.length > 40) turns.unshift({ role: "unknown", text: rest, reason: "Text outside the marked prompts and responses" });
       var r1 = finish(turns, how + " (speaker markers)", platform);
       r1.original = toMarkdown(area);
+      partial(body, r1);
       return r1;
     }
     // no markers: the structure of the copy, read with the speaker labels in its text
@@ -159,7 +165,16 @@
     r.method = how + " (text labels)";
     if (!r.platform && platform) r.platform = platform;
     r.original = text;
+    partial(body, r);
     return r;
+  }
+  // A page that shows only part of a long conversation keeps the rest out of the page: what was not on screen when it
+  // was saved or copied is not in the file. That is a limit of the source, reported as such.
+  function partial(body, r) {
+    if (body.querySelector('[data-virtualized-turns-below="true"], [data-virtualized-turns-above="true"]')) {
+      r.incomplete = true;
+      r.notes.push("Incomplete source: the service had loaded only part of this conversation into the page when it was saved, so the other turns are not in the file. This is a limit of the saved page, not of the reader. Use the service's official data export for the whole conversation, or print it after scrolling through all of it (see the guide).");
+    }
   }
 
   /* ---------- a conversation file saved by the researcher ---------- */
@@ -260,8 +275,9 @@
     turns.forEach(function (t, i) {
       var f = fixes && fixes[i];
       if (f === "exclude") return;
-      if (f === "merge" && out.length) { out[out.length - 1] = Object.assign({}, out[out.length - 1], { text: out[out.length - 1].text + "\n\n" + t.text }); return; }
-      out.push({ role: f === "researcher" || f === "ai" ? f : t.role, text: t.text });
+      if (f === "merge" && out.length) { var pv = out[out.length - 1]; out[out.length - 1] = Object.assign({}, pv, { text: pv.text + (pv.text && t.text ? "\n\n" : "") + t.text, pages: pv.pages && t.pages ? [pv.pages[0], t.pages[1]] : pv.pages }); return; }
+      // page numbers, status (recovered, missing, attachment) and notes travel with the turn
+      out.push(Object.assign({}, t, { role: f === "researcher" || f === "ai" ? f : t.role, text: t.text }));
     });
     return out;
   }

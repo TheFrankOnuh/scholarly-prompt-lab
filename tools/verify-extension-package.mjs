@@ -31,10 +31,18 @@ expect(store ? JSON.stringify(matches) === JSON.stringify(["https://thefrankonuh
 expect(m.minimum_chrome_version && Number(m.minimum_chrome_version) >= 116, "Chrome " + m.minimum_chrome_version + " or later", "minimum Chrome version missing or below 116");
 expect((m.description || "").length <= 132, "description of " + (m.description || "").length + " characters (limit 132)", "description longer than 132 characters");
 
-const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip|paste-reader)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt))$/i;
+const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip|paste-reader|pdf-conversation)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt)|vendor\/pdfjs\/(pdf\.min\.mjs|pdf\.worker\.min\.mjs|LICENSE))$/i;
 const stray = list.filter((f) => !f.endsWith("/") && !allowed.test(f));
 expect(!stray.length, list.length + " files, all expected", "unexpected files: " + stray.join(", "));
-expect(!list.some((f) => /inactive|test|node_modules|vendor|\.md$/i.test(f)), "no inactive capture logic, tests, documentation or third-party code", "package contains inactive, test, documentation or third-party files");
+expect(!list.some((f) => /inactive|test|node_modules|\.md$/i.test(f) || (/vendor/i.test(f) && !/^vendor\/pdfjs\//.test(f))), "no inactive capture logic, tests, documentation or other third-party code", "package contains inactive, test, documentation or third-party files");
+// the one third-party library: PDF.js 6.5.438 (legacy build), unmodified, pinned by its published files' SHA-256
+const PDFJS = { "vendor/pdfjs/pdf.min.mjs": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42", "vendor/pdfjs/pdf.worker.min.mjs": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31" };
+for (const [f, h] of Object.entries(PDFJS)) {
+  const got = list.includes(f) ? crypto.createHash("sha256").update(execFileSync("unzip", ["-p", zip, top + f], { maxBuffer: 64 * 1024 * 1024 })).digest("hex") : "";
+  expect(got === h, f + ": PDF.js 6.5.438, unmodified (SHA-256 matches npm pdfjs-dist)", f + ": missing or modified (" + (got || "absent") + ")");
+}
+expect(list.includes("vendor/pdfjs/LICENSE"), "PDF.js licence included", "PDF.js licence missing");
+expect(!list.some((f) => /\.wasm$|sandbox|quickjs|pdf_viewer|cmaps|standard_fonts/i.test(f)), "no PDF.js scripting sandbox, viewer, WebAssembly decoders or font data", "PDF.js extras included");
 
 for (const f of list.filter((x) => /\.(js|html)$/.test(x))) {
   const t = read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

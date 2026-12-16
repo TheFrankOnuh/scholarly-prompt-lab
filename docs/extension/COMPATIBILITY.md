@@ -1,13 +1,13 @@
 # Platform compatibility and terms
 
-**Research Companion 0.3.0. Shared links: see SHARED-LINKS.md (no provider permits automatic retrieval).  Terms checked on 15 December 2026; paste import added on 16 December 2026.**
+**Research Companion 0.4.0. Printed PDFs: see PDF-IMPORT.md (ChatGPT verified with a genuine PDF; others unverified).  Shared links: see SHARED-LINKS.md (no provider permits automatic retrieval).  Terms checked on 15 December 2026; paste import added on 16 December 2026.**
 
 ## Summary
 
 The Companion records conversation content that the researcher authorises and adds themselves. It never runs software that reads an AI service's pages. There are three compliant ways to record:
 
 1. **Turn by turn:** the researcher selects a prompt or response and adds it from the right-click menu, or pastes it.
-2. **Import Entire Conversation (the main way):** the researcher selects and copies the whole conversation, then pastes it once into the Companion's panel. The Companion's paste reader (`src/shared/paste-reader.js`) separates the turns on the researcher's device, shows a preview, and imports every turn with one confirmation. It reads only what was pasted into its own panel.
+2. **Import Conversation (the main way), from a printed PDF, a saved page or a paste:** the researcher selects and copies the whole conversation, then pastes it once into the Companion's panel. The Companion's paste reader (`src/shared/paste-reader.js`) separates the turns on the researcher's device, shows a preview, and imports every turn with one confirmation. It reads only what was pasted into its own panel.
 3. **The service's own data export:** the researcher downloads their data from the service and chooses a conversation. The record keeps the service's own timestamps, models and branches.
 
 **Automatic capture adapters** (software that reads the displayed conversation from the page, whether continuously or on one click) are **not built**. Every provider whose current terms could be read prohibits that mechanism, or puts it at high risk (below).
@@ -24,7 +24,7 @@ The Companion records conversation content that the researcher authorises and ad
 
 The line is drawn at **whether software extracts content from the service**, not at whether the user started it. A user's consent does not change what the services' terms prohibit, so being user-initiated is not enough.
 
-## Import Entire Conversation: what a copy contains
+## Import Conversation: what a copy contains
 
 The paste reader uses, in this order:
 
@@ -74,7 +74,7 @@ Terms change. Check them again before publication and before any decision on ada
 
 ## Gemini export (investigated, not implemented)
 
-Google's help page "Manage & delete your history in Gemini Apps" (support.google.com/gemini/answer/13278892, read on 15 December 2026) describes Gemini history as activity kept in the user's Google Account, at myactivity.google.com/product/gemini. It describes no conversation-level export like those of ChatGPT and Claude. Such activity can be downloaded through Google Takeout as activity records, but no authentic Gemini export sample was available to build and test a reader against. A reader written from a guessed format could silently produce wrong records. So Gemini import is **not implemented**. For Gemini conversations, use Import Entire Conversation (paste) or add individual turns.
+Google's help page "Manage & delete your history in Gemini Apps" (support.google.com/gemini/answer/13278892, read on 15 December 2026) describes Gemini history as activity kept in the user's Google Account, at myactivity.google.com/product/gemini. It describes no conversation-level export like those of ChatGPT and Claude. Such activity can be downloaded through Google Takeout as activity records, but no authentic Gemini export sample was available to build and test a reader against. A reader written from a guessed format could silently produce wrong records. So Gemini import is **not implemented**. For Gemini conversations, use Import Conversation (a printed PDF or a paste) or add individual turns.
 
 Path forward: export your own Gemini activity through Google Takeout (JSON format), share its structure (not its content), and a reader can then be built and tested against it.
 

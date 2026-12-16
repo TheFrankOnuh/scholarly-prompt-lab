@@ -129,20 +129,34 @@
   //         input ("paste" | "file"), fileName, fileType, link: { url, host, kind ("shared link" | "conversation page") } }
   // The link is provenance supplied by the researcher or found in the saved file. The Companion never opens it.
   function fromPaste(s, turns, meta, at) {
-    var now = at || new Date().toISOString(), parentKey = null;
+    var now = at || new Date().toISOString(), parentKey = null, lastId = null;
     (turns || []).forEach(function (t, i) {
+      if (t.role !== "researcher" && t.role !== "ai") return;
       var text = normal(t.text);
-      if (!text || (t.role !== "researcher" && t.role !== "ai")) return;
+      if (!text) {
+        // a speaker marker whose message the source does not contain: its place is kept as a gap, and nothing is added
+        if (t.status === "missing" || t.status === "attachment-unprinted") {
+          var prevGap = s.gaps[s.gaps.length - 1], missing = t.role === "ai" ? "ai_response" : "researcher_prompt";
+          var why = (t.reason || "No text in the source") + (t.pages ? " (page " + t.pages[0] + ")" : "") + ".";
+          if (prevGap && prevGap.after_turn === lastId && prevGap.fromSource) { prevGap.missing = prevGap.missing === missing ? missing : "both"; prevGap.count++; prevGap[missing === "ai_response" ? "responses" : "prompts"]++; prevGap.reason += " " + why; }
+          else s.gaps.push({ after_turn: lastId, missing: missing, reason: why, reported_by: "lab_alignment", resolved: false, at: now, fromSource: true, count: 1, responses: missing === "ai_response" ? 1 : 0, prompts: missing === "ai_response" ? 0 : 1 });
+        }
+        return;
+      }
       var nt = addTurn(s, { role: t.role }, text, "paste:" + (i + 1), parentKey, now);
       nt.via = "paste-conversation";
-      parentKey = nt.key;
+      if (t.pages) nt.sourcePages = [t.pages[0], t.pages[1]];
+      if (t.status === "attachment") nt.attachmentOnly = true;
+      if (t.note) nt.sourceNote = String(t.note);
+      parentKey = nt.key; lastId = nt.turnId;
     });
     s.source = { kind: "pasted_conversation", platform: str(meta && meta.platform), platformBasis: str(meta && meta.platformBasis), method: str(meta && meta.method),
       original: str(meta && meta.original), fingerprint: str(meta && meta.fingerprint), flagged: (meta && meta.flagged) || 0, corrected: (meta && meta.corrected) || 0, notes: (meta && meta.notes) || [],
-      input: meta && meta.input === "file" ? "file" : "paste", fileName: str(meta && meta.fileName).slice(0, 260), fileType: str(meta && meta.fileType),
+      pdf: meta && meta.pdf ? { pages: meta.pdf.pages || 0, chars: meta.pdf.chars || 0, markers: meta.pdf.markers || 0, printedAt: str(meta.pdf.printedAt), parser: str(meta.pdf.parser), completeness: str(meta.pdf.completeness), extractedAt: str(meta.pdf.extractedAt) || now } : null,
+      input: meta && meta.input === "file" ? "file" : "paste", incomplete: !!(meta && meta.incomplete), fileName: str(meta && meta.fileName).slice(0, 260), fileType: str(meta && meta.fileType),
       link: meta && meta.link && /^https?:\/\//i.test(str(meta.link.url)) ? { url: str(meta.link.url).slice(0, 2000), host: str(meta.link.host), kind: str(meta.link.kind), basis: str(meta.link.basis) } : null };
     s.status = "stopped";
-    s.events.push({ type: "conversation_imported", at: now, detail: "Entire conversation imported from " + (s.source.input === "file" ? "a file saved by the researcher (" + s.source.fileType + ")" : "a copy pasted by the researcher") + ": " + s.turns.length + " turns (" + str(meta && meta.method) + ")" +
+    s.events.push({ type: "conversation_imported", at: now, detail: "Conversation imported from " + (s.source.input === "file" ? "a file " + (s.source.fileType === "PDF" ? "printed to PDF" : "saved") + " by the researcher (" + s.source.fileType + ")" : "a copy pasted by the researcher") + ": " + s.turns.length + " messages" + (s.gaps.length ? ", " + s.gaps.reduce(function (a, g) { return a + (g.count || 1); }, 0) + " with no text in the source, kept as gaps" : "") + " (" + str(meta && meta.method) + (s.source.pdf ? "; " + s.source.pdf.parser : "") + ")" +
       ((meta && meta.flagged) ? "; " + meta.flagged + " flagged section(s), " + ((meta && meta.corrected) || 0) + " corrected by the researcher" : "") + "." });
     s.updatedAt = now;
     return { added: s.turns.length };

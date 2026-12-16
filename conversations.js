@@ -332,7 +332,7 @@
       if (!a || typeof a.text !== "string" || !convMap[str(a.convId)]) return;
       const id = newId("AR-");
       artMap[str(a.id)] = id;
-      arts.push({ id, convId: convMap[a.convId], projectId: pid, kind: str(a.kind), importedAt: str(a.importedAt), size: a.text.length, sha256: str(a.sha256), name: str(a.name), text: a.text });
+      arts.push(Object.assign({ id, convId: convMap[a.convId], projectId: pid, kind: str(a.kind), importedAt: str(a.importedAt), size: a.text.length, sha256: str(a.sha256), name: str(a.name), text: a.text }, artExtras(a)));
     });
     out.forEach((c) => {
       const m = (x) => artMap[x] || x;
@@ -357,7 +357,7 @@
     const r = fromRecord(record, pid);
     if (r.errors) return Promise.reject(new Error(r.errors.join("; ")));
     const c = r.conv;
-    const arts = (artefacts || []).map((a) => ({ id: newId("AR-"), convId: c.id, projectId: pid, kind: str(a.kind), importedAt: now(), size: str(a.text).length, name: str(a.name), text: str(a.text), oldId: a.id }));
+    const arts = (artefacts || []).map((a) => Object.assign({ id: newId("AR-"), convId: c.id, projectId: pid, kind: str(a.kind), importedAt: now(), size: str(a.text).length, name: str(a.name), text: str(a.text), oldId: a.id }, artExtras(a)));
     const m = {}; arts.forEach((a) => { if (a.oldId) m[a.oldId] = a.id; delete a.oldId; });
     const map = (x) => m[x] || x;
     c.artefacts = arts.map((a) => a.id);
@@ -630,7 +630,7 @@
     return box;
   }
   function gapRow(c, g) {
-    const whoBy = { ai: "reported by the AI system", lab_alignment: "found by the Lab in the record's numbering", researcher: "recorded by the researcher" }[g.reported_by] || "";
+    const whoBy = { ai: "reported by the AI system", lab_alignment: "found by SPL when reading the source (a gap in the record's numbering, or a speaker marker with no text in a printed PDF)", researcher: "recorded by the researcher" }[g.reported_by] || "";
     const what = { researcher_prompt: "A researcher prompt is missing", ai_response: "An AI response is missing", both: "A prompt and its response are missing", unknown: "Something is missing" }[g.missing];
     const row = el("div", { class: "cv-gap" + (g.resolved ? " is-done" : ""), role: "note" }, [el("strong", { text: g.resolved ? "Gap filled. " : "Gap. " }), what + (whoBy ? " (" + whoBy + ")" : "") + ". ", g.reason ? el("span", { class: "conv-keep", text: g.reason }) : null]);
     if (!g.resolved) {
@@ -1197,7 +1197,13 @@
       ["The record", [
         ["Research Session Record (JSON)", () => dl(base + ".spl-session.json", rec(), "application/json")],
         ["Checkpoints and imported records (JSON)", () => artefactsOf(c.id).then((as) => dl(base + "-checkpoints.json", P.checkpointsJson(c, as), "application/json"))],
-        ["Metadata with provenance (CSV)", () => dl(base + "-metadata.csv", P.metadataCsv(c), "text/csv;charset=utf-8")]]],
+        ["Metadata with provenance (CSV)", () => dl(base + "-metadata.csv", P.metadataCsv(c), "text/csv;charset=utf-8")],
+        ["Original PDF, if kept when it was imported", () => artefactsOf(c.id).then((as) => {
+          const a = as.find((x) => x.pdf && x.pdf.base64);
+          if (!a) { say("No original PDF was kept with this conversation."); return; }
+          const bin = atob(a.pdf.base64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          const link = el("a", { href: URL.createObjectURL(new Blob([u8], { type: "application/pdf" })), download: a.pdf.name || base + ".pdf" }); add(document.body, link); link.click(); link.remove();
+        })]]],
       ["The complete conversation", [
         ["Transcript (Markdown)", () => dl(base + "-transcript.md", P.toMarkdown(c), "text/markdown;charset=utf-8")],
         ["Transcript (Word)", () => dl(base + "-transcript.doc", wordDoc(c.title, P.toHtml(c)), "application/msword")],
@@ -1279,15 +1285,21 @@
   function openImport(c) {
     const body = $("ciBody"); body.replaceChildren();
     const ta = el("textarea", { id: "ciText", rows: "12", class: "conv-keep", dir: "auto" });
-    const file = el("input", { type: "file", id: "ciFile", accept: ".txt,.md,.json,.zip,text/plain,application/json,application/zip" });
+    const file = el("input", { type: "file", id: "ciFile", accept: ".pdf,.txt,.md,.json,.zip,application/pdf,text/plain,application/json,application/zip" });
     const kind = el("select", { id: "ciKind" });
     [["auto", "Work it out from the content"], ["record", "A record or checkpoint written by the AI system (SPL format)"], ["transcript", "A copy of the conversation itself"]].forEach(([v, l]) => add(kind, el("option", { value: v, text: l })));
     const msg = el("p", { class: "status", role: "status" });
     importFileName = "";
-    file.addEventListener("change", async () => {
-      const f = file.files[0]; if (!f) return;
+    const handle = async (f) => {
+      if (!f) return;
       importFileName = f.name;
       try {
+        // a conversation printed to PDF (Ctrl+P → Save as PDF): read on this device with the bundled PDF.js
+        if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+          if (f.size > MAX_EXPORT_FILE) { msg.textContent = "That file is too large (over 200 MB). Nothing was imported."; return; }
+          reviewPdf(c, f);
+          return;
+        }
         if (/\.zip$/i.test(f.name) || f.type === "application/zip") {
           if (f.size > MAX_EXPORT_FILE) { msg.textContent = "That file is too large (over 200 MB)."; return; }
           msg.textContent = "Reading the ZIP file on this device…";
@@ -1301,7 +1313,12 @@
         if (x.length > MAX_IMPORT && detect(x).kind === "provider") { reviewProvider(c, x); return; }
         ta.value = x; msg.textContent = "File read: " + f.name + ". Nothing was uploaded.";
       } catch (e) { msg.textContent = e && e.message ? e.message : "The file could not be read."; }
-    });
+    };
+    file.addEventListener("change", () => handle(file.files[0]));
+    // a file can also be dropped anywhere on this dialog
+    body.ondragover = (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); body.classList.add("drop-over"); } };
+    body.ondragleave = () => body.classList.remove("drop-over");
+    body.ondrop = (e) => { body.classList.remove("drop-over"); if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); handle(e.dataTransfer.files[0]); } };
     const go = btn("Read it", () => {
       const text = ta.value;
       if (!text.trim()) { msg.textContent = "Paste the text, or choose a file, first."; ta.focus(); return; }
@@ -1317,12 +1334,13 @@
     add(body, el("h2", { id: "ciTitle", text: c ? "Import into “" + c.title + "”" : "Import conversation" }),
       c ? null : el("p", { class: "hint", text: "A new research conversation is created from what you import. To add a later checkpoint or the transcript to a conversation already recorded, open that conversation and use its Import button." }),
       el("ul", { class: "hint" }, [
+        el("li", { text: "A conversation printed to PDF: in the AI application press Ctrl+P, choose Save as PDF, then choose or drop the PDF here. It is read on this device. Speakers are found from their labels and layout; messages the PDF does not contain are reported as missing, never filled in." }),
         el("li", { text: "A copy of the conversation: select it all in the AI application, copy and paste here. Speakers are found from labels such as “You said:” and “ChatGPT said:”, and you can correct them." }),
         el("li", { text: "A record or checkpoint the AI system wrote after an SPL command: paste all its parts together, or import each part in turn." }),
         el("li", { text: "A data export from ChatGPT or Claude: choose the ZIP file or its conversations.json, then the conversation. Its times, models and branches are kept. Support for these formats is new: check the result against the application." }),
         el("li", { text: "A checkpoint or a part of a longer record: import each in turn into the same conversation; turns already recorded are not repeated." }),
         el("li", { text: "A Research Session Record exported from the Lab (JSON): it is added as a new conversation." })]),
-      field("ciText", "Paste here", ta), field("ciFile", "Or choose a file", file), field("ciKind", "What it is", kind), el("div", { class: "actions" }, [go, cancelBtn(dlgImport)]), msg);
+      field("ciText", "Paste here", ta), field("ciFile", "Or choose or drop a file (PDF, text, Markdown, JSON or ZIP)", file), field("ciKind", "What it is", kind), el("div", { class: "actions" }, [go, cancelBtn(dlgImport)]), msg);
     openDialog(dlgImport);
     ta.focus();
   }
@@ -1412,6 +1430,87 @@
         const res = P.mergeImport(copy, { turns: P.markAdministrative(turns.map((t) => ({ role: t.role, text: t.text }))), gaps: [], original: true, origin: "researcher_reported", artefact: art.id, at: now(), sourceRef: "transcript pasted by the researcher" });
         await finishImport(copy, art, res);
       }, "", { disabled: !turns.length }), backBtn(c), cancelBtn(dlgImport)]));
+    };
+    draw();
+  }
+  /* A conversation printed to PDF. Read on this device by the bundled PDF.js (its own worker; no script in the PDF runs,
+     nothing is fetched) and pdf-conversation.js: speaker markers and layout, every recoverable message in order, and
+     each marker without text kept as a gap in its place. Nothing is filled in. */
+  let pdfLibP = null;
+  function pdfLib() {
+    if (!pdfLibP) pdfLibP = import(new URL("vendor/pdfjs/pdf.min.mjs", location.href).href).then((lib) => { lib.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", location.href).href; return lib; }).catch((e) => { pdfLibP = null; throw e; });
+    return pdfLibP;
+  }
+  async function reviewPdf(c, f) {
+    const body = $("ciBody"); body.replaceChildren();
+    const job = { cancelled: false };
+    const prog = el("p", { class: "status", role: "status", id: "ciPdfProgress", text: "Opening " + f.name + " on this device…" });
+    add(body, el("h2", { id: "ciTitle", text: "Reading the PDF" }), prog, el("div", { class: "actions" }, [btn("Cancel", () => { job.cancelled = true; }, "ghost", { id: "ciPdfCancel" })]));
+    let res, bytes;
+    try {
+      const lib = await pdfLib();
+      bytes = new Uint8Array(await f.arrayBuffer());
+      res = await window.SPL_PDF.read(lib, bytes.slice(), { isCancelled: () => job.cancelled, onProgress: (n, N) => { prog.textContent = "Reading page " + n + " of " + N + "…"; } });
+    } catch (e) {
+      body.replaceChildren(el("h2", { id: "ciTitle", text: "The PDF could not be read" }), el("p", { class: "status", text: (e && e.message) || "This file could not be opened as a PDF." }), el("div", { class: "actions" }, [backBtn(c), cancelBtn(dlgImport)]));
+      return;
+    }
+    if (res.pagesRead < res.pages) { body.replaceChildren(el("h2", { id: "ciTitle", text: "Cancelled" }), el("p", { text: "Reading stopped after page " + res.pagesRead + " of " + res.pages + ". Nothing was imported." }), el("div", { class: "actions" }, [backBtn(c), cancelBtn(dlgImport)])); return; }
+    const turns = res.turns.map((t) => ({ role: t.role, text: t.text, status: t.status, pages: t.pages, reason: t.reason || "", note: t.note || "" }));
+    const keep = el("input", { type: "checkbox", id: "ciKeepPdf" });
+    const has = (t) => t.text && t.status !== "missing" && t.status !== "attachment-unprinted";
+    const draw = () => {
+      body.replaceChildren();
+      const rec = turns.filter((t) => has(t) && (t.role === "researcher" || t.role === "ai"));
+      const lost = turns.filter((t) => !has(t) && (t.role === "researcher" || t.role === "ai"));
+      const unk = turns.filter((t) => t.role === "unknown");
+      const facts = [
+        ["Source", "PDF “" + f.name + "”, " + plural(res.pages, "page") + ", " + res.chars.toLocaleString("en") + " characters extracted"],
+        ["AI service", (res.service || "not identified") + (res.service && !res.serviceVerified ? " (speaker markers for this service not yet verified with a genuine PDF)" : "")],
+        ["Title", res.info.title || res.printedTitle || "(none)"],
+        ["Speaker markers", (res.markers.researcher + res.markers.ai) + " (" + plural(res.markers.researcher, "prompt") + ", " + plural(res.markers.ai, "response") + ")"],
+        ["Recovered messages", plural(rec.filter((t) => t.role === "researcher").length, "prompt") + " and " + plural(rec.filter((t) => t.role === "ai").length, "response") + (res.attachments ? "; " + plural(res.attachments, "attachment card") + " among them" : "")],
+        ["Missing message bodies", lost.length ? lost.length + " (" + plural(lost.filter((t) => t.role === "ai").length, "response") + ", " + plural(lost.filter((t) => t.role === "researcher").length, "prompt") + ")" : "None detected"],
+        ["Unattributed sections", String(unk.length)],
+        ["Completeness", lost.length ? "Incomplete: this will be a partial record" : "No missing message bodies detected; completeness cannot be established from a printed copy"]
+      ];
+      add(body, el("h2", { id: "ciTitle", text: "Check the conversation before saving" }),
+        el("dl", { class: "cv-facts", id: "ciPdfFacts" }, facts.map(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]).flat()),
+        res.warnings.length ? el("div", { class: "notice" }, [listOf(res.warnings)]) : null,
+        el("p", { class: "hint", text: "A printed PDF is not an official export: it has no timestamps, models or other versions of a turn, and only what the service showed when it was printed. Check uncertain speakers below; everything else is imported as found." }));
+      const ol = el("ol", { class: "cv-tlist", id: "ciPdfTurns" });
+      turns.forEach((t, i) => {
+        const where = t.pages ? "p. " + (t.pages[0] === t.pages[1] ? t.pages[0] : t.pages.join("–")) : "";
+        if (!has(t) && t.role !== "unknown") { add(ol, el("li", { class: "cv-missing" }, [el("p", { class: "hint", text: (t.role === "ai" ? "AI" : "Researcher") + " · " + where + " · no text recovered: " + t.reason })])); return; }
+        const sel = el("select", { "aria-label": "Speaker of turn " + (i + 1) + " (" + where + ")" });
+        [["researcher", "Researcher"], ["ai", "AI"], ["unknown", "Leave out"]].forEach(([v, l]) => add(sel, el("option", { value: v, text: l })));
+        sel.value = t.role; sel.addEventListener("change", () => { t.role = sel.value; draw(); });
+        add(ol, el("li", {}, [el("div", { class: "row-inline" }, [sel, el("span", { class: "hint", text: where + (t.status === "attachment" ? " · attachment only" : "") + (t.note ? " · " + t.note : "") + (t.role === "unknown" ? " · " + (t.reason || "unattributed") + ": choose a speaker to include it" : "") })]),
+          el("div", { class: "cv-text conv-keep small clamped-s", dir: "auto", text: t.text, tabindex: "0", role: "region", "aria-label": "Text of turn " + (i + 1) })]));
+      });
+      add(body, el("details", { class: "cv-pdf-turns" }, [el("summary", { text: "Transcript preview (" + turns.length + " turns)" }), ol]),
+        el("label", { class: "check" }, [keep, "Keep the original PDF with this conversation (in this browser only)"]),
+        el("div", { class: "actions" }, [btn("Import Conversation", async () => {
+          const target = importTarget(c, { title: res.info.title || res.printedTitle || "Imported conversation: " + short(rec[0] ? rec[0].text : "", 60) });
+          const art = await makeArtefact(target, res.original, "printed_pdf", f.name);
+          if (keep.checked) { let bin = ""; for (let k = 0; k < bytes.length; k += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 32768)); art.pdf = { name: f.name, size: bytes.length, base64: btoa(bin) }; }
+          art.extraction = { parser: res.parser, pages: res.pages, chars: res.chars, markers: res.markers.researcher + res.markers.ai, recovered: rec.length, missing: lost.length, printedAt: res.printedAt, sourceUrl: res.sourceUrl, at: now() };
+          const copy = JSON.parse(JSON.stringify(target));
+          const inc = [], gaps = [];
+          turns.forEach((t) => {
+            if (t.role !== "researcher" && t.role !== "ai") return;
+            if (has(t)) { inc.push({ n: inc.length + 1, role: t.role, text: t.text, sourceRef: t.pages ? "PDF page " + (t.pages[0] === t.pages[1] ? t.pages[0] : t.pages.join("–")) + (t.status === "attachment" ? " (attachment card only)" : "") + (t.note ? " (" + t.note + ")" : "") : "" }); return; }
+            const after = inc.length ? inc.length : null, g = gaps.find((x) => x.after === after), kind = t.role === "ai" ? "ai_response" : "researcher_prompt";
+            if (g) { g.missing = g.missing === kind ? kind : "both"; g.reason += " " + t.reason + "."; } else gaps.push({ after, missing: kind, reason: t.reason + ".", reported_by: "lab_alignment" });
+          });
+          const res2 = P.mergeImport(copy, { turns: P.markAdministrative(inc), gaps, original: true, origin: "researcher_reported", artefact: art.id, at: now(),
+            sourceRef: "conversation printed to PDF by the researcher (“" + f.name + "”), read with " + res.parser + (res.printedAt ? "; printed " + res.printedAt : "") });
+          copy.events = copy.events || [];
+          copy.events.push({ type: "pdf_imported", at: now(), detail: "Imported from a printed PDF (" + res.pages + " pages): " + rec.length + " messages recovered, " + lost.length + " speaker markers without text kept as gaps. Not an official export.", lab_version: A.VERSION });
+          await finishImport(copy, art, res2);
+          window.LAB_USAGE && window.LAB_USAGE("pdf-conversation-imported");
+        }, "", { disabled: !rec.length, id: "ciPdfImport" }), backBtn(c), cancelBtn(dlgImport)]),
+        el("p", { class: "hint", text: "Imports " + plural(rec.length, "message") + (lost.length ? " and records " + lost.length + " missing message bodies as gaps in their places" : "") + "." }));
     };
     draw();
   }
@@ -1604,6 +1703,13 @@
     });
     add(body, el("div", { class: "actions" }, [addBtn, cancelBtn(dlgImport)]), prog);
     await draw(picker.value());
+  }
+  // what a printed PDF artefact adds: how it was read, and the original file if the researcher chose to keep it
+  function artExtras(a) {
+    const o = {};
+    if (a && a.extraction && typeof a.extraction === "object") o.extraction = JSON.parse(JSON.stringify(a.extraction));
+    if (a && a.pdf && typeof a.pdf.base64 === "string" && /^[A-Za-z0-9+/=]*$/.test(a.pdf.base64)) o.pdf = { name: str(a.pdf.name), size: Number(a.pdf.size) || 0, base64: a.pdf.base64 };
+    return o;
   }
   async function makeArtefact(c, raw, kind, name) {
     const art = { id: newId("AR-"), convId: c.id, projectId: projectId(), kind, importedAt: now(), size: raw.length, name: name || importFileName || "", text: raw };

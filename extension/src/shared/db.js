@@ -26,7 +26,30 @@
       });
     });
   }
+  // Original files the researcher chose to keep with a session (for example the printed PDF), in a database of their own,
+  // so that listing sessions never loads them. Written by the side panel, removed with the session.
+  var fdbp = null;
+  function fopen() {
+    if (fdbp) return fdbp;
+    fdbp = new Promise(function (resolve, reject) {
+      var r = indexedDB.open("spl-companion-files", 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains("files")) r.result.createObjectStore("files"); };
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { fdbp = null; reject(r.error); };
+    });
+    return fdbp;
+  }
+  function ftx(mode, fn) {
+    return fopen().then(function (db) { return new Promise(function (resolve, reject) { var t = db.transaction("files", mode), out; t.oncomplete = function () { resolve(out); }; t.onabort = t.onerror = function () { reject(t.error || new Error("transaction failed")); }; fn(t.objectStore("files"), function (v) { out = v; }); }); });
+  }
   root.SPLC = root.SPLC || {};
+  root.SPLC.files = {
+    put: function (id, file) { return ftx("readwrite", function (s) { s.put(file, id); }); },
+    get: function (id) { return ftx("readonly", function (s, set) { var q = s.get(id); q.onsuccess = function () { set(q.result || null); }; }); },
+    has: function (id) { return ftx("readonly", function (s, set) { var q = s.getKey(id); q.onsuccess = function () { set(q.result !== undefined); }; }); },
+    remove: function (id) { return ftx("readwrite", function (s) { s.delete(id); }); },
+    clear: function () { return ftx("readwrite", function (s) { s.clear(); }); }
+  };
   root.SPLC.db = {
     all: function () { return tx("readonly", function (s, set) { var q = s.getAll(); q.onsuccess = function () { set(q.result || []); }; }); },
     get: function (id) { return tx("readonly", function (s, set) { var q = s.get(id); q.onsuccess = function () { set(q.result || null); }; }); },

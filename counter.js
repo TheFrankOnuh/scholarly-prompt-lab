@@ -42,7 +42,7 @@
      not a number of people. Not sent when the browser asks sites not to track it. */
   var EVENTS = ["research-project-created", "research-conversation-recorded", "research-conversation-imported", "claim-history-used",
     "sensitivity-study-prepared", "methods-report-exported", "teaching-activity-created", "claim-defence-released", "teaching-report-exported",
-    "companion-record-imported"];
+    "companion-record-imported", "pdf-conversation-imported"];
   function eventUrl(name, env) {
     if (EVENTS.indexOf(name) === -1) return null;
     var base = visitUrl(env);

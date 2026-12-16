@@ -1,5 +1,14 @@
 # Research Companion: version history
 
+## 0.4.0 (prepared for review, not published)
+
+- **PDF conversation import** (Companion and Scholarly Prompt Lab): print a conversation to PDF (Ctrl+P → Save as PDF) and drop or choose the file. Read on the device by the bundled PDF.js 6.5.438 (legacy build, unmodified, pinned by hash), in its own worker, with code generation, scripting, WebAssembly and external resources off. Speaker markers are found from their labels **and** their position, size and weight, so the same words inside a message stay text. Every recoverable message is imported in order, across page breaks, with paragraphs, lists, code indentation, tables and links; print headers, footers, page numbers and interface lines are removed. A marker with no text is kept as a gap in its place; attachment cards and unprinted images are told apart from missing text. Each message keeps its page numbers; the import method, parser version and reading date are recorded; the original PDF can be kept locally. Progress and Cancel for long PDFs.
+- **One importer**: "Import Conversation" (no longer "Import Entire Conversation": completeness is not assumed) takes a dropped or chosen PDF, HTML, MHTML, TXT or Markdown file, or a paste. The preview reports pages and characters, speaker markers and recovered messages separately, missing bodies, attachment-only turns, unattributed sections, warnings, the service and title, and completeness, with a collapsible transcript preview.
+- **Saved-page correction**: ChatGPT's current page markers are recognised; hidden headings and interface text are left out; a page saved while the service had loaded only part of the conversation is reported as incomplete.
+- **Partial records**: records from a PDF with missing messages carry them as gaps (`reported_by: lab_alignment`) and coverage `partial`, with the numbers missing; a printed PDF is never presented as an official export.
+- Genuine acceptance test on the author's 28-page printed ChatGPT conversation and saved page (not committed); synthetic fixtures and benchmarks of 10–500 pages (PDF-IMPORT.md, TESTING.md).
+
+
 ## 0.3.0 (prepared for review, not published)
 
 - **Import Saved Conversation File**, under Import Entire Conversation: HTML ("Webpage, Complete"), MHTML ("Webpage, Single File"), plain text and Markdown files saved by the researcher. Read on the device as inert data: scripts never run, nothing the file refers to is loaded. Menus and side panels of a saved page are left out; the rest is read as a paste is (speaker markers, then labels), with the same preview, flags, corrections, duplicate refusal and local copy for comparison. No length limit beyond 20,000 turns per import.

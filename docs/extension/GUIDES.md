@@ -2,23 +2,23 @@
 
 ## Three ways in, in the order the panel shows them
 
-| | 1. Import Entire Conversation | 2. Import Official Data Export | 3. Add Individual Turns |
+| | 1. Import Conversation | 2. Import Official Data Export | 3. Add Individual Turns |
 |---|---|---|---|
-| What you do | Copy the whole conversation in your AI service, paste it once, check the preview, choose **Import Entire Conversation**. | Download your data from ChatGPT or Claude, choose the file, and import the conversations you select, or all of them. | Open a session, then add the prompts and responses you choose: select and right-click, or paste each one. |
-| What is kept | Every prompt and response, in order, with the wording, links, headings, lists, code, tables and formulas the copy holds; your original paste, for comparison. No timestamps or model: a copy has none. | The service's own timestamps, models where given, and every edited or regenerated branch. | The text you add; the page's address and title; when you added it. A model only if you declare it. |
+| What you do | Print the conversation to PDF (Ctrl+P), save the page (Ctrl+S) or copy it; drop the file on the panel or paste; check the preview; choose **Import Conversation**. | Download your data from ChatGPT or Claude, choose the file, and import the conversations you select, or all of them. | Open a session, then add the prompts and responses you choose: select and right-click, or paste each one. |
+| What is kept | Every prompt and response the file or copy contains, in order, with the wording, links, headings, lists, code, tables and formulas it holds; for a PDF, the page of each message. What the source does not contain is reported as missing, never filled in. No timestamps or model: a copy has none. | The service's own timestamps, models where given, and every edited or regenerated branch. | The text you add; the page's address and title; when you added it. A model only if you declare it. |
 | Best for | Most conversations, of any length. | Branches, timestamps and models; many conversations at once. | Selective documentation as you go. |
 
 Purpose (research or a teaching activity) and the Scholarly Prompt Lab project are chosen once, at the top of the panel, and apply to every import. The Companion never reads a web page by itself, and never captures anything automatically: you copy, paste, select or choose a file.
 
 ## Install the unpacked test version on Windows
 
-1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.3.0-unpacked.zip
-2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.3.0` that contains `manifest.json`.
-3. If an earlier version is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.3.0, use **Restore from a backup**.
+1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.4.0-unpacked.zip
+2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.4.0` that contains `manifest.json`.
+3. If an earlier version is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.4.0, use **Restore from a backup**.
 4. In Chrome (version 116 or later; see `chrome://settings/help`), type `chrome://extensions` in the address bar and press Enter.
 5. Turn on **Developer mode** (switch at the top right).
-6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.3.0`: the folder itself, not a file inside it.
-7. "Scholarly Prompt Lab — Research Companion" 0.3.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
+6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.4.0`: the folder itself, not a file inside it.
+7. "Scholarly Prompt Lab — Research Companion" 0.4.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
 8. Click the puzzle-piece icon in Chrome's toolbar and pin the Companion. Click its icon to open the side panel.
 9. To remove it later: `chrome://extensions` → **Remove**. Back up your sessions first: removing the extension deletes them.
 
@@ -30,14 +30,20 @@ Before you start, open Scholarly Prompt Lab (https://thefrankonuh.github.io/scho
 
 **Until the extension branch is merged,** the published Lab (1.12.0) can open the **Research Session Record** file (step B9) but not the Companion's own file or a direct transfer. To try those, see "Optional: transfer to a local copy of the Lab" below.
 
-### A. Any service: Import Entire Conversation
+### A. Any service: Import Conversation (PDF, saved page or paste)
+
+**From a printed PDF (simplest for long conversations).** Open the conversation. Scroll slowly from the first message to the last, so that the service shows every response (ChatGPT leaves out responses it has not loaded). Press **Ctrl+P**, choose **Save as PDF**, save. Drop the PDF on the panel's import area, or choose it. The preview shows the pages, the speaker markers found, the messages recovered, and any **missing message bodies**: responses or prompts the PDF does not contain. Check them against the conversation: if many are missing, print again after scrolling, or use the official export. Choose **Import Conversation**. Missing messages are kept as gaps in their places, and the record says it is partial. Tick *Keep the original PDF with this session* to keep the file in this browser.
+
+The same works in Scholarly Prompt Lab itself, without the Companion: Research Interaction → **Import conversation** → choose or drop the PDF.
+
+**From a paste:**
 
 1. Click the Companion's icon. The first time, read the explanation, tick the box and choose **Continue**.
 2. At the top, choose Purpose **Research** and enter your Lab project's name (once; it is remembered).
 3. In your AI service, open the conversation. Click in it, press **Ctrl+A** (or drag from your first prompt to the last response), then **Ctrl+C**.
-4. In the panel, click in the box under **Import Entire Conversation** and press **Ctrl+V**. A preview appears: the number of prompts and responses, how they were found, a title (your first prompt; change it if you like), the AI service, and the destination project.
+4. In the panel, click in the box *Or paste the conversation* under **Import Conversation** and press **Ctrl+V**. A preview appears: the number of prompts and responses, how they were found, a title (your first prompt; change it if you like), the AI service, and the destination project.
 5. If **Sections to check** appears, only those sections need you: choose for each whether it is your prompt, the AI's response, part of the turn before, or to be left out. Everything else needs no review. Open **Preview the turns** to look through them, 20 at a time.
-6. Choose **Import Entire Conversation**. Every turn is imported. The session appears below; **Compare with the original paste** shows exactly what you pasted.
+6. Choose **Import Conversation**. Every turn is imported. The session appears below; **Compare with the original paste** shows exactly what you pasted.
 7. Mark claims, redact, approve and export as in B7–B9 below.
 
 **From a saved file instead of a paste.** In the AI service, press **Ctrl+S** and save the page as **Webpage, Complete** (or **Webpage, Single File**). In the panel, under *Or choose a saved conversation file*, choose the `.html` or `.mhtml` file. Text and Markdown files work too. The same preview appears; the file is read on your computer, and nothing in it runs. A saved page may keep speaker roles better than a copy (SHARED-LINKS.md); compare both on your own conversations.

@@ -486,7 +486,7 @@ test("Research Interaction uses the approved wording, a record-type switch, and 
     "Compare AI-generated session records with the original conversation. Any discrepancies are retained for scholarly examination.",
     "No conversations recorded yet", "Start a research session or import an existing conversation.",
     "<span class=\"ac-title\">New conversation</span><span class=\"ac-desc\">Design a research prompt and initialise a research session.</span>",
-    "<span class=\"ac-title\">Import conversation</span><span class=\"ac-desc\">Add a transcript or an SPL Research Session Record.</span>",
+    "<span class=\"ac-title\">Import conversation</span><span class=\"ac-desc\">Add a printed PDF, a transcript or an SPL Research Session Record.</span>",
     "Starting a new research conversation?", "Documenting an existing conversation?", "Recording and verification guide",
     "Your research records are stored locally in your browser. Export a project backup regularly to protect against data loss.", ">Back up project<", "Estimated storage quota", "Document this as a research conversation."])
     assert.ok(html.includes(s), "missing: " + s);

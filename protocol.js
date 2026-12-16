@@ -778,6 +778,7 @@
         nt.text_status = isOrig ? "original" : y.reconstructed ? "reconstructed" : "ai_reproduced";
         nt.attested_by = incoming.artefact ? [incoming.artefact] : [];
         nt.provenance = prov();
+        if (y.sourceRef) nt.provenance.source_ref += (nt.provenance.source_ref ? "; " : "") + String(y.sourceRef);   // for example the pages of a printed PDF
         enrich(nt, y);
         if (isOrig && inside(k) && base.length && base.some(function (b) { return b.text_status !== "original"; })) note({ turn_id: nt.turn_id, status: "ai_omitted", text: null });
         if (y.n != null) byN[y.n] = nt.turn_id;

@@ -83,7 +83,7 @@
     return [h("h2", { text: "Before you begin" }),
       h("ul", { class: "plain" },
         h("li", { text: "The Companion documents conversations with AI systems for research or teaching in Scholarly Prompt Lab, and keeps their provenance." }),
-        h("li", { text: "Nothing is captured automatically. You paste a whole conversation you copied, choose a conversation file you saved, import conversations from an AI service's official data export, or add each prompt and response yourself." }),
+        h("li", { text: "Nothing is captured automatically. You drop a conversation you printed to PDF or saved, paste one you copied, import conversations from an AI service's official data export, or add each prompt and response yourself." }),
         h("li", { text: "It does not read web pages, keystrokes, unsent text, passwords or your browsing." }),
         h("li", { text: "Your sessions stay in this browser profile. Nothing is sent anywhere unless you export a file or transfer sessions you have approved to Scholarly Prompt Lab." }),
         h("li", { text: "Browser storage is not encrypted. Anyone with access to this browser profile can read it." }),
@@ -126,31 +126,56 @@
     return [prefsView(), pasteImportView(), exportImportView(), individualTurnsView()];
   }
 
-  /* ---------- 1. Import Entire Conversation (the main way in) ---------- */
-  let pasted = null;                 // { html, text, result, fixes, title, platform }
+  /* ---------- 1. Import Conversation (the main way in): paste, or drop or choose a file ---------- */
+  let pasted = null;                 // { html, text, result, fixes, title, platform, file, bytes, keepPdf }
+  let pdfLib = null, pdfJob = null;
+  // PDF.js, bundled with the Companion, runs in its own worker; it is loaded only when a PDF is chosen
+  async function loadPdf() {
+    if (!pdfLib) {
+      pdfLib = await import(chrome.runtime.getURL("vendor/pdfjs/pdf.min.mjs"));
+      pdfLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdfjs/pdf.worker.min.mjs");
+    }
+    return pdfLib;
+  }
+  const FILE_TYPES = ".pdf,.html,.htm,.mhtml,.mht,.txt,.md,.markdown,application/pdf,text/html,text/plain,text/markdown,multipart/related";
   function pasteImportView() {
-    const ta = h("textarea", { id: "pasteBox", rows: "5", placeholder: "Paste the entire conversation here (Ctrl+V)" });
+    const ta = h("textarea", { id: "pasteBox", rows: "4", placeholder: "Paste the conversation here (Ctrl+V)" });
     const out = h("div", { id: "pastePreview" });
-    const read = (html, text, r0) => {
+    const read = (html, text, r0, bytes) => {
       const r = r0 || (html && X.fromHtml(html)) || X.fromText(text);
       const f = r.file || null;
-      pasted = { html: html || "", text: f ? r.original || "" : text, result: r, fixes: {}, title: "", platform: r.platform, file: f,
+      pasted = { html: html || "", text: f ? r.original || "" : text, result: r, fixes: {}, title: "", platform: r.platform, file: f, bytes: bytes || null, keepPdf: false,
         link: f && f.link ? f.link.url : "", linkFromFile: !!(f && f.link) };
-      const firstPrompt = r.turns.find((t) => t.role === "researcher");
+      const firstPrompt = r.turns.find((t) => t.role === "researcher" && t.text);
       pasted.title = (f && f.title && !/^(chatgpt|claude|gemini|google gemini|copilot|perplexity|deepseek|grok)$/i.test(f.title) ? f.title : "") || (firstPrompt ? firstPrompt.text.replace(/\s+/g, " ").slice(0, 80) : "");
       drawPreview(out);
     };
-    // a conversation the researcher saved from the browser (Ctrl+S) or from another tool: read here, as inert text
-    const file = h("input", { type: "file", id: "convFile", accept: ".html,.htm,.mhtml,.mht,.txt,.md,.markdown,text/html,text/plain,text/markdown,multipart/related" });
-    file.addEventListener("change", async () => {
-      const fl = file.files[0]; if (!fl) return;
+    // a file the researcher saved or printed: read here, on this computer, as inert data
+    const openFile = async (fl) => {
+      if (!fl) return;
+      out.textContent = ""; pasted = null;
+      if (pdfJob) pdfJob.cancelled = true;
       try {
-        const r = X.fromFile(fl.name, new Uint8Array(await fl.arrayBuffer()));
+        const bytes = new Uint8Array(await fl.arrayBuffer());
+        if (/\.pdf$/i.test(fl.name) || fl.type === "application/pdf" || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) {
+          const job = pdfJob = { cancelled: false };
+          const prog = h("p", { class: "status", role: "status", id: "pdfProgress", text: "Opening " + fl.name + " on this computer…" });
+          out.append(prog, h("div", { class: "actions" }, btn("Cancel", () => { job.cancelled = true; }, "ghost small-btn", { id: "pdfCancel" })));
+          const lib = await loadPdf();
+          const res = await self.SPL_PDF.read(lib, bytes.slice(), { isCancelled: () => job.cancelled, onProgress: (n, N) => { prog.textContent = "Reading page " + n + " of " + N + "…"; } });
+          if (job !== pdfJob) return;
+          pdfJob = null; out.textContent = "";
+          if (res.pagesRead < res.pages) { out.append(h("p", { class: "status", text: "Cancelled after page " + res.pagesRead + " of " + res.pages + ". Nothing was imported. Choose the file again to read all of it." })); return; }
+          ta.value = ""; read("", "", self.SPL_PDF.toImport(res, fl.name), bytes);
+          return;
+        }
+        const r = X.fromFile(fl.name, bytes);
         if (r.error) throw new Error(r.error);
         ta.value = ""; read("", "", r);
-      } catch (e) { pasted = null; out.textContent = ""; out.append(h("p", { class: "status err", text: e.message })); }
-      file.value = "";
-    });
+      } catch (e) { pdfJob = null; pasted = null; out.textContent = ""; out.append(h("p", { class: "status err", text: e.message })); }
+    };
+    const file = h("input", { type: "file", id: "convFile", accept: FILE_TYPES });
+    file.addEventListener("change", () => { openFile(file.files[0]); file.value = ""; });
     ta.addEventListener("paste", (e) => {
       const html = e.clipboardData && e.clipboardData.getData("text/html");
       const text = e.clipboardData && e.clipboardData.getData("text/plain");
@@ -158,16 +183,25 @@
     });
     let tm; ta.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.trim()) read("", ta.value); else { pasted = null; out.textContent = ""; } }, 300); });
     if (pasted) { if (!pasted.file) ta.value = pasted.text; setTimeout(() => drawPreview(out), 0); }
-    return h("section", { class: "way primary", "aria-labelledby": "way1" }, h("h2", { id: "way1", text: "Import Entire Conversation" }),
-      h("p", { class: "hint", text: "In your AI service, select the whole conversation (click in it, then drag from your first prompt to the last response, or press Ctrl+A), copy it (Ctrl+C) and paste it here. Every prompt and response is imported at once. Nothing is read from the page; you copy it." }),
-      ta, ...field("Or choose a saved conversation file", file, "HTML, MHTML, TXT or Markdown. In the AI service, Ctrl+S → “Webpage, Complete”. Read on this computer; nothing in the file runs."), out);
+    const drop = h("label", { class: "dropzone", for: "convFile" }, h("strong", { text: "Drop a conversation file here" }), " or ", h("span", { class: "linkish", text: "choose a file" }),
+      h("span", { class: "hint", text: "PDF (Ctrl+P → Save as PDF), HTML or MHTML (Ctrl+S), TXT or Markdown. Read on this computer; nothing in the file runs." }));
+    const sec = h("section", { class: "way primary", "aria-labelledby": "way1" }, h("h2", { id: "way1", text: "Import Conversation" }),
+      file, drop, ...field("Or paste the conversation", ta, "Select the whole conversation in your AI service, copy it (Ctrl+C) and paste it here. Nothing is read from the page; you copy or save it."), out);
+    // drag and drop anywhere on this section
+    ["dragenter", "dragover"].forEach((ev) => sec.addEventListener(ev, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); drop.classList.add("over"); } }));
+    ["dragleave", "drop"].forEach((ev) => sec.addEventListener(ev, () => drop.classList.remove("over")));
+    sec.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
+    return sec;
   }
+  const n0 = (n) => Number(n || 0).toLocaleString("en");
   function drawPreview(out) {
     out.textContent = "";
     if (!pasted) return;
-    const r = pasted.result, fixes = pasted.fixes;
+    const r = pasted.result, fixes = pasted.fixes, pdf = r.pdf || null;
     const turns = X.applyCorrections(r.turns, fixes);
-    const np = turns.filter((t) => t.role === "researcher").length, na = turns.filter((t) => t.role === "ai").length;
+    const has = (t) => t.text && t.status !== "missing" && t.status !== "attachment-unprinted";
+    const np = turns.filter((t) => t.role === "researcher" && has(t)).length, na = turns.filter((t) => t.role === "ai" && has(t)).length;
+    const lost = turns.filter((t) => (t.role === "researcher" || t.role === "ai") && !has(t));
     const title = h("input", { type: "text", id: "pvTitle", value: pasted.title });
     title.addEventListener("input", () => { pasted.title = title.value; });
     const plat = h("select", { id: "pvPlatform" }, ["", "ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "Perplexity", "DeepSeek", "Grok", "Le Chat", "Other"].map((v) => h("option", { value: v, text: v || "Not identified" })));
@@ -177,27 +211,47 @@
     link.addEventListener("input", () => { pasted.link = link.value.trim(); pasted.linkFromFile = false; });
     const lk = pasted.link ? X.describeLink(pasted.link) : null;
     const open = r.flagged.filter((i) => !fixes[i]);
+    const chars = pdf ? pdf.chars : (pasted.text || "").length;
+    const completeness = pdf ? (pdf.completeness === "incomplete" ? "Incomplete: " + plural(lost.length, "speaker marker") + " with no recoverable text" : pdf.completeness === "unknown" ? "Unknown" : "No missing message bodies detected; completeness cannot be established from a printed copy")
+      : r.incomplete ? "Incomplete: the saved page holds only part of the conversation" : "Cannot be established from a " + (pasted.file ? "saved file" : "copy");
+    const rows = [
+      ["Source", pasted.file ? pasted.file.type + " “" + pasted.file.name + "”" + (pdf ? ", " + plural(pdf.pages, "page") : "") : "Pasted copy", "pvSource"],
+      ["Extracted", n0(chars) + " characters (" + r.method + ")", "pvChars"],
+      pdf ? ["Speaker markers", n0(pdf.markers.researcher + pdf.markers.ai) + " (" + plural(pdf.markers.researcher, "prompt") + ", " + plural(pdf.markers.ai, "response") + ")", "pvMarkers"] : null,
+      ["Recovered messages", plural(np, "prompt") + " and " + plural(na, "response"), "pvRecovered"],
+      lost.length || pdf ? ["Missing message bodies", lost.length ? lost.length + " (" + plural(lost.filter((t) => t.role === "ai").length, "response") + ", " + plural(lost.filter((t) => t.role === "researcher").length, "prompt") + ")" + (lost.some((t) => t.status === "attachment-unprinted") ? "; " + lost.filter((t) => t.status === "attachment-unprinted").length + " of them only an image or attachment that was not printed" : "") : "None detected", "pvMissing"] : null,
+      pdf && pdf.attachments ? ["Attachment-only turns", plural(pdf.attachments, "attachment card") + " (the attached file's content is not in the PDF)", "pvAttach"] : null,
+      ["Unattributed sections", String(r.flagged.length), "pvUnattributed"],
+      ["Completeness", completeness, "pvComplete"]
+    ].filter(Boolean);
+    const keep = pdf ? h("input", { type: "checkbox", id: "pvKeepPdf" }) : null;
+    if (keep) { keep.checked = pasted.keepPdf; keep.addEventListener("change", () => { pasted.keepPdf = keep.checked; }); }
     out.append(h("div", { class: "preview" },
-      h("p", { class: "summary" }, h("strong", { text: plural(np, "prompt") + " and " + plural(na, "response") }), " found (" + r.method + ")" + (pasted.file ? " in “" + pasted.file.name + "”" : "") + "."),
+      h("dl", { class: "facts" }, rows.map(([k, v, id]) => [h("dt", { text: k }), h("dd", { id, text: v })]).flat()),
       ...field("Title", title), ...field("AI service" + (r.platform ? (r.platformFromLink ? " (identified from the address in the file)" : " (identified from the " + (pasted.file ? "file" : "copy") + ")") : ""), plat),
-      ...field("Link to the conversation (optional)", link, (lk ? (lk.kind === "shared link" ? "A public shared link" : "The address of a conversation page") + (pasted.linkFromFile ? ", found in the saved file" : "") + ". " : "") + "Kept in the record as provenance only. The Companion never opens it, and it is not sent anywhere."),
+      ...field("Link to the conversation (optional)", link, (lk ? (lk.kind === "shared link" ? "A public shared link" : "The address of a conversation page") + (pasted.linkFromFile ? ", found in the file" : "") + ". " : "") + "Kept in the record as provenance only. The Companion never opens it, and it is not sent anywhere."),
       h("p", { class: "hint", text: "Destination: " + (prefs.projectLabel ? "project “" + prefs.projectLabel + "”" : "no project named yet (you choose the project when you add it in Scholarly Prompt Lab)") + "." }),
-      r.notes.length ? h("p", { class: "hint", text: r.notes.join(" ") }) : null,
+      r.notes.length ? h("ul", { class: "plain hint warnings", id: "pvWarnings" }, r.notes.map((w) => h("li", { text: w }))) : null,
+      pdf ? h("p", { class: "hint", text: "A printed PDF is not an official export: it has no timestamps, models or other versions of a turn, and what the service did not show when you printed it is not in it." + (pdf.serviceVerified ? "" : " Speaker markers for this service have not yet been verified against a genuine printed conversation.") }) : null,
       r.flagged.length ? uncertainView(r, open) : null,
-      np + na ? h("div", { class: "actions" }, btn("Import Entire Conversation", act(async () => {
+      keep ? h("label", { class: "check" }, keep, "Keep the original PDF with this session (in this browser only)") : null,
+      np + na ? h("div", { class: "actions" }, btn("Import Conversation", act(async () => {
         const final = X.applyCorrections(r.turns, fixes).filter((t) => t.role === "researcher" || t.role === "ai");
         if (pasted.platform === "Other") pasted.platform = "";   // a service not named is recorded as not established
         const lnk = pasted.link ? X.describeLink(pasted.link) : null;
         if (pasted.link && !lnk) throw new Error("The link must start with https:// or http://. Correct it or leave it empty.");
-        const res = await call("importPasted", Object.assign({}, prefs, { turns: final, title: pasted.title.trim(),
+        const res = await call("importPasted", Object.assign({}, prefs, { turns: final.map((t) => ({ role: t.role, text: t.text || "", status: t.status || "", pages: t.pages || null, reason: t.reason || "", note: t.note || "", marker: t.marker || "" })), title: pasted.title.trim(),
           meta: { platform: pasted.platform, platformBasis: pasted.platform ? (pasted.platform === r.platform ? (r.platformFromLink ? "link" : /markers/.test(r.method) ? "markers" : "labels") : "declared") : "", method: r.method,
             input: pasted.file ? "file" : "paste", fileName: pasted.file ? pasted.file.name : "", fileType: pasted.file ? pasted.file.type : "",
             link: lnk ? Object.assign(lnk, { basis: pasted.linkFromFile ? "file" : "researcher" }) : null,
-            original: pasted.text, fingerprint: X.fingerprint(pasted.text), flagged: r.flagged.length, corrected: r.flagged.filter((i) => fixes[i] && fixes[i] !== "exclude").length, notes: r.notes } }));
+            pdf: pdf ? { pages: pdf.pages, chars: pdf.chars, markers: pdf.markers.researcher + pdf.markers.ai, printedAt: pdf.printedAt, parser: pdf.parser, completeness: pdf.completeness, extractedAt: new Date().toISOString() } : null,
+            incomplete: !!r.incomplete && !pdf, original: pasted.text, fingerprint: X.fingerprint(pasted.text), flagged: r.flagged.length, corrected: r.flagged.filter((i) => fixes[i] && fixes[i] !== "exclude").length, notes: r.notes } }));
+        if (pdf && pasted.keepPdf && pasted.bytes) await self.SPLC.files.put(res.id, { name: pasted.file.name, type: "application/pdf", bytes: pasted.bytes, at: new Date().toISOString() });
         pasted = null;
         return res;
-      }, (v) => "Imported: " + plural(v.turns, "turn") + ". Review the session below, then export or transfer it."), "big")) :
-        h("p", { class: "status err", text: "No prompts or responses could be identified. If your service's copy has no speaker labels, use its official data export (below), or mark the speakers under “Sections to check”." }),
+      }, (v) => "Imported: " + plural(v.turns, "message") + (v.gaps ? "; " + plural(v.gaps, "missing message") + " recorded in place" : "") + ". Review the session below, then export or transfer it."), "big", { id: "importConv" }),
+        h("span", { class: "hint", text: "Imports " + plural(np + na, "message") + (lost.length ? " and records " + plural(lost.length, "missing message body", ) + " in its place" : "") + "." })) :
+        h("p", { class: "status err", text: "No prompts or responses could be recovered. If the source has no speaker labels, use the service's official data export (below), or mark the speakers under “Sections to check”." }),
       expandTurns(turns)));
   }
   // Flagged sections only: everything identified with confidence needs no review.
@@ -220,13 +274,18 @@
     let shown = 0;
     const more = h("div", { class: "actions" });
     const step = () => {
-      turns.slice(shown, shown + 20).forEach((t) => list.append(h("li", { text: (t.role === "ai" ? "AI: " : "You: ") + t.text.replace(/\s+/g, " ").slice(0, 110) + (t.text.length > 110 ? "…" : "") })));
+      turns.slice(shown, shown + 20).forEach((t) => {
+        const who = t.role === "ai" ? "AI" : t.role === "researcher" ? "You" : "Unattributed", where = t.pages ? " (p. " + (t.pages[0] === t.pages[1] ? t.pages[0] : t.pages.join("–")) + ")" : "";
+        const missing = !t.text || t.status === "missing" || t.status === "attachment-unprinted";
+        list.append(h("li", { class: missing ? "missing" : "" }, h("strong", { text: who + where + ": " }), missing ? h("em", { text: "no text recovered: " + (t.reason || "the source has none") }) : (t.text.replace(/\s+/g, " ").slice(0, 160) + (t.text.length > 160 ? "…" : "")),
+          t.status === "attachment" ? h("em", { text: " (attachment only)" }) : null, t.note ? h("em", { text: " (" + t.note + ")" }) : null));
+      });
       shown = Math.min(turns.length, shown + 20);
       more.textContent = "";
       if (shown < turns.length) more.append(btn("Show " + Math.min(20, turns.length - shown) + " more of " + turns.length, step, "ghost small-btn"));
     };
     step();
-    return h("details", {}, h("summary", { text: "Preview the turns" }), list, more);
+    return h("details", { id: "pvTurns" }, h("summary", { text: "Preview the transcript (" + turns.length + " turns)" }), list, more);
   }
 
   /* ---------- 2. Import Official Data Export ---------- */
@@ -337,7 +396,8 @@
     const c = S.counts(s);
     const out = [h("h2", { text: s.conversation.title || "Untitled session" }),
       fromExportS(s) ? h("p", { class: "hint", text: "Imported from the " + s.source.provider + (s.source.created ? ", conversation of " + s.source.created.slice(0, 10) : "") + ". Times and models are the service's own." }) : null,
-      s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: (s.source.input === "file" ? "Imported from a conversation you saved (" + s.source.fileType + ", “" + s.source.fileName + "”)" : "Imported from a conversation you copied and pasted") + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as " + (s.source.input === "file" ? "saved" : "pasted") + "; no timestamps, models or branches are taken from it." + (s.source.link ? " Link kept as provenance: " + s.source.link.url : "") }) : null,
+      s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: (s.source.input === "file" ? "Imported from a conversation you " + (s.source.fileType === "PDF" ? "printed to PDF" : "saved") + " (" + s.source.fileType + ", “" + s.source.fileName + "”)" : "Imported from a conversation you copied and pasted") + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as in the source; no timestamps, models or branches are taken from it." + (s.source.link ? " Link kept as provenance: " + s.source.link.url : "") }) : null,
+      s.gaps && s.gaps.some((g) => g.fromSource) ? h("p", { class: "notice warn", id: "partialNotice", text: "Partial record: " + plural(s.gaps.reduce((a, g) => a + (g.fromSource ? g.count || 1 : 0), 0), "message") + " had no recoverable text in the source. Each is kept as a gap in its place; nothing was added." }) : null,
       h("p", { class: "counts", text: plural(c.prompts, "prompt") + " · " + plural(c.responses, "response") + (c.branches ? " · " + c.branches + " edited or regenerated" : "") + " · " + plural(c.marks, "claim") + " marked · " + s.sessionId }),
       h("div", { class: "actions" },
         s.status === "recording" ? btn("Pause", act(() => call("control", { id: s.id, action: "pause" }), "Paused."), "ghost") : null,
@@ -349,9 +409,14 @@
     else out.push(turnsList(s));
     if (s.source && s.source.kind === "pasted_conversation" && s.source.original) {
       const pre = h("pre", { class: "turn-text original" });
-      const d = h("details", {}, h("summary", { text: s.source.input === "file" ? "Compare with the text of the saved file" : "Compare with the original paste" }), pre);
+      const d = h("details", {}, h("summary", { text: s.source.input === "file" ? "Compare with the text of the " + (s.source.fileType === "PDF" ? "PDF" : "saved file") : "Compare with the original paste" }), pre);
       d.addEventListener("toggle", () => { if (d.open && !pre.textContent) pre.textContent = s.source.original; });
       out.push(d);
+      if (s.source.fileType === "PDF") {
+        const holder = h("div", { class: "actions" });
+        self.SPLC.files.has(s.id).then((yes) => { if (yes) holder.append(btn("Download the original PDF", async () => { const f = await self.SPLC.files.get(s.id); const a = h("a", { href: URL.createObjectURL(new Blob([f.bytes], { type: "application/pdf" })), download: f.name || "conversation.pdf" }); document.body.append(a); a.click(); a.remove(); }, "ghost small-btn", { id: "origPdf" })); }).catch(() => {});
+        out.push(holder);
+      }
     }
     out.push(claimsView(s), annotationsView(s), declaredView(s), redactionView(s), reviewView(s));
     return out;

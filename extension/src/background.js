@@ -114,15 +114,17 @@ const handlers = {
   async importPasted({ turns, meta, title, purpose, projectLabel, splProjectId, activityId, studentIdentifier }) {
     const { consent } = await local.get("consent");
     if (!consent) throw new Error("Read and accept how the Companion works first.");
-    const list = (Array.isArray(turns) ? turns : []).filter((t) => t && (t.role === "researcher" || t.role === "ai") && typeof t.text === "string" && t.text.trim()).slice(0, 20000);
-    if (!list.length) throw new Error("No prompts or responses to import.");
+    // turns with text, and the places of messages the source does not contain (kept as gaps, never filled in)
+    const list = (Array.isArray(turns) ? turns : []).filter((t) => t && (t.role === "researcher" || t.role === "ai") && typeof t.text === "string" && (t.text.trim() || t.status === "missing" || t.status === "attachment-unprinted"));
+    if (list.length > 20000) throw new Error("This conversation has " + list.length + " turns, more than the 20,000 one import can take. Nothing was imported. Split the source (for example print it in parts) and import each part.");
+    if (!list.some((t) => t.text.trim())) throw new Error("No prompts or responses to import.");
     const fp = String(meta && meta.fingerprint || "");
     const twin = fp ? (await DB.all()).find((x) => x.source && x.source.kind === "pasted_conversation" && x.source.fingerprint === fp) : null;
     if (twin) throw new Error("This conversation was already imported, as “" + (twin.conversation.title || "untitled session") + "”. Nothing was added.");
     const s = S.create({ companionVersion: VERSION, title: String(title || "").slice(0, 300), purpose, projectLabel, splProjectId, activityId, studentIdentifier });
     S.fromPaste(s, list, meta || {});
     await DB.put(s); await local.set({ activeId: s.id }); await badge(); notify();
-    return { id: s.id, turns: s.turns.length };
+    return { id: s.id, turns: s.turns.length, gaps: s.gaps.reduce((a, g) => a + (g.count || 1), 0) };
   },
   // Conversations the researcher selected from the service's official data export: each becomes a closed session of its
   // own. Only the selected conversations are kept; the rest of the export is not stored. The same conversation is not
@@ -189,8 +191,8 @@ const handlers = {
     }
     notify(); return { added, kept };
   },
-  async remove({ id }) { await DB.remove(id); const { activeId } = await local.get("activeId"); if (activeId === id) await chrome.storage.local.remove("activeId"); await badge(); notify(); return true; },
-  async removeAll() { await DB.clear(); await chrome.storage.local.remove(["activeId", "pending", "transfer", "prefs"]); await badge(); notify(); return true; },
+  async remove({ id }) { await DB.remove(id); await self.SPLC.files.remove(id).catch(() => {}); const { activeId } = await local.get("activeId"); if (activeId === id) await chrome.storage.local.remove("activeId"); await badge(); notify(); return true; },
+  async removeAll() { await DB.clear(); await self.SPLC.files.clear().catch(() => {}); await chrome.storage.local.remove(["activeId", "pending", "transfer", "prefs"]); await badge(); notify(); return true; },
   // The researcher asks to transfer an approved session: the Lab is opened, and may collect this one record, once,
   // within ten minutes. Any other page, a second request, or a later one gets nothing.
   async prepareTransfer({ id, ids, splUrl }) {

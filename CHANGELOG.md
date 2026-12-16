@@ -38,6 +38,7 @@ To cite the Lab, use the DOI that always opens the latest version: [10.5281/zeno
 
 **SPL Research Companion** (on the branch `feature/research-companion`)
 - Reads files from the Research Companion browser extension (`spl-companion-transfer` 1.0 for one session, 1.1 for several) in Research Interaction and in Teaching Mode, and receives sessions the researcher has approved and chosen to transfer, after review. The same record is never added twice, and nothing is overwritten. See [docs/extension/](docs/extension/README.md).
+- **Import a conversation printed to PDF** in Research Interaction (Import conversation → choose or drop the PDF), without the Companion. Read on this device with the bundled PDF.js (upgraded from 4.10.38 to 6.5.438, legacy build, unmodified; also used for PDF sources). Speaker markers from labels and layout; every recoverable message in order with its page; messages the PDF does not contain kept as gaps, never filled in; the record marked partial; the original PDF kept on request. See docs/extension/PDF-IMPORT.md.
 - Companion records and transfers can be added to the open project, another existing project, or a new project created during the import; duplicates are checked in the chosen project (Research Companion 0.2.0).
 - Optional, off by default: anonymous counts of ten features used, with nothing but the feature's name ([docs/extension/ANALYTICS.md](docs/extension/ANALYTICS.md)).
 

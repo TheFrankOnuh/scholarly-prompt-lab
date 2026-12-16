@@ -1,4 +1,4 @@
-// SPL Research Companion: "Import Entire Conversation" and bulk import from an official data export, in Chromium with the
+// SPL Research Companion: "Import Conversation" (paste, saved files, printed PDF) and bulk import from an official data export, in Chromium with the
 // unpacked extension. Every conversation is synthetic: the formatted copies imitate the structure of a copied page
 // (speaker markers, links, headings, code, mathematics, tables); they are not real copies from any service.
 // Needs: python3 -m http.server 8765 (repository root). Exits non-zero if a check fails.
@@ -53,7 +53,8 @@ function fixture(n, tag) {
     const dt = new DataTransfer(); if (f.html) dt.setData('text/html', f.html); dt.setData('text/plain', f.text);
     ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }, f);
-  const importBtn = '#pastePreview button:has-text("Import Entire Conversation")';
+  const importBtn = '#importConv';
+  const fact = (id) => panel.textContent('#' + id).catch(() => '');
 
   /* the project and purpose chosen once, for every import */
   await panel.fill('#stProj', 'Synthetic import study');
@@ -176,8 +177,8 @@ function fixture(n, tag) {
   await panel.bringToFront(); await panel.reload(); await panel.waitForSelector('#pasteBox');
   await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic-saved.html')); await panel.waitForSelector(importBtn);
   const pf = await panel.textContent('#pastePreview');
-  check('a saved page (Webpage, Complete) is read from its speaker markers', /2 prompts and 2 responses found \(saved page \(speaker markers\)\) in “synthetic-saved\.html”/.test(pf), pf.slice(0, 200));
-  check('the address it was saved from is offered as the link, described as a public shared link', (await panel.inputValue('#pvLink')) === 'https://chatgpt.com/share/synthetic-saved-01' && /A public shared link, found in the saved file/.test(pf) && /never opens it/.test(pf));
+  check('a saved page (Webpage, Complete) is read from its speaker markers', /2 prompts and 2 responses/.test(await fact('pvRecovered')) && /saved page \(speaker markers\)/.test(await fact('pvChars')) && /synthetic-saved\.html/.test(await fact('pvSource')), pf.slice(0, 200));
+  check('the address it was saved from is offered as the link, described as a public shared link', (await panel.inputValue('#pvLink')) === 'https://chatgpt.com/share/synthetic-saved-01' && /A public shared link, found in the file/.test(pf) && /never opens it/.test(pf));
   check('the page title is used as the title', (await panel.inputValue('#pvTitle')) === 'Synthetic saved conversation');
   await panel.click(importBtn); await panel.waitForTimeout(500);
   const sv = (await all()).find((x) => x.conversation.title === 'Synthetic saved conversation');
@@ -190,7 +191,7 @@ function fixture(n, tag) {
   fs.writeFileSync(path.join(fdir, 'labels.htm'), '<html><head><title>Claude</title></head><body><header>Synthetic header</header><aside>Recent chats: synthetic list</aside><div><p><b>User:</b> Synthetic labelled prompt?</p><p><b>Assistant:</b> Synthetic labelled answer.</p><p><b>User:</b> Second?</p><p><b>Assistant:</b> Second answer.</p></div></body></html>');
   await panel.setInputFiles('#convFile', path.join(fdir, 'labels.htm')); await panel.waitForTimeout(300);
   const pl = await panel.textContent('#pastePreview');
-  check('a saved page with text labels only is read from them, without its header or side panel', /2 prompts and 2 responses found \(saved page \(text labels\)\)/.test(pl) && !/Recent chats/.test(pl.replace(/Synthetic labelled[\s\S]*/, '')) && (await panel.inputValue('#pvTitle')) === 'Synthetic labelled prompt?', pl.slice(0, 200));
+  check('a saved page with text labels only is read from them, without its header or side panel', /2 prompts and 2 responses/.test(await fact('pvRecovered')) && /saved page \(text labels\)/.test(await fact('pvChars')) && !/Recent chats/.test(pl.replace(/Synthetic labelled[\s\S]*/, '')) && (await panel.inputValue('#pvTitle')) === 'Synthetic labelled prompt?', pl.slice(0, 200));
   // a page saved as "HTML only", where the conversation was never in the file
   fs.writeFileSync(path.join(fdir, 'empty.html'), '<html><head><title>ChatGPT</title><script src="/app.js"></script></head><body><div id="root"></div></body></html>');
   await panel.setInputFiles('#convFile', path.join(fdir, 'empty.html')); await panel.waitForTimeout(300);
@@ -200,7 +201,7 @@ function fixture(n, tag) {
   const b64 = Buffer.from(mhtHtml, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
   fs.writeFileSync(path.join(fdir, 'synthetic.mhtml'), 'From: <Saved by Blink>\r\nSnapshot-Content-Location: https://claude.ai/share/synthetic-mhtml-02\r\nSubject: Synthetic\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype="text/html";\r\n\tboundary="----MultipartBoundary--x----"\r\n\r\n------MultipartBoundary--x----\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: base64\r\nContent-Location: https://claude.ai/share/synthetic-mhtml-02\r\n\r\n' + b64 + '\r\n------MultipartBoundary--x------\r\n');
   await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.mhtml')); await panel.waitForSelector(importBtn);
-  check('an MHTML file is read, with its saved address', /2 prompts and 2 responses found \(saved page/.test(await panel.textContent('#pastePreview')) && (await panel.inputValue('#pvLink')) === 'https://claude.ai/share/synthetic-mhtml-02');
+  check('an MHTML file is read, with its saved address', /2 prompts and 2 responses/.test(await fact('pvRecovered')) && /saved page/.test(await fact('pvChars')) && (await panel.inputValue('#pvLink')) === 'https://claude.ai/share/synthetic-mhtml-02');
   await panel.fill('#pvLink', 'javascript:alert(1)'); await panel.click(importBtn); await panel.waitForTimeout(300);
   check('a link that is not a web address is refused, and nothing is imported', /must start with https/.test(await panel.textContent('#status')));
   await panel.fill('#pvLink', ''); await panel.click(importBtn); await panel.waitForTimeout(400);
@@ -209,7 +210,7 @@ function fixture(n, tag) {
   // a Markdown file
   fs.writeFileSync(path.join(fdir, 'synthetic.md'), '## You\n\nSynthetic markdown prompt?\n\n## Gemini\n\nSynthetic **markdown** answer.\n\n## You\n\nSecond?\n\n## Gemini\n\nSecond answer.\n');
   await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.md')); await panel.waitForSelector(importBtn);
-  check('a Markdown file is read, and the service identified from its labels', /2 prompts and 2 responses found \(Markdown file/.test(await panel.textContent('#pastePreview')) && (await panel.inputValue('#pvPlatform')) === 'Gemini');
+  check('a Markdown file is read, and the service identified from its labels', /2 prompts and 2 responses/.test(await fact('pvRecovered')) && /Markdown file/.test(await fact('pvChars')) && (await panel.inputValue('#pvPlatform')) === 'Gemini');
   await panel.click(importBtn); await panel.waitForTimeout(400);
   await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.md')); await panel.waitForSelector(importBtn); await panel.click(importBtn); await panel.waitForTimeout(300);
   check('the same file imported twice is refused', /already imported/.test(await panel.textContent('#status')));

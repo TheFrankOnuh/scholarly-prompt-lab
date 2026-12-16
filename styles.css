@@ -1465,3 +1465,10 @@ button.cs-backup:hover { text-decoration: underline; }
 .pc-group ul { margin: 4px 0; padding-left: 1.2em; }
 .prompt-gap { display: block; color: var(--muted); font-style: italic; }
 .theory-add { margin: 6px 0 0; font-size: var(--fs-hint); }
+
+/* Conversation import: a printed PDF (preview of what was found) and dropping a file on the import dialog */
+dl.cv-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 12px; font-size: var(--fs-label); }
+dl.cv-facts dt { font-weight: 600; }
+dl.cv-facts dd { margin: 0; }
+.cv-tlist li.cv-missing { list-style-position: inside; }
+#ciBody.drop-over { outline: 3px dashed var(--accent); outline-offset: 4px; }

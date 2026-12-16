@@ -37,7 +37,7 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
   check('Continue needs the box ticked', /Tick the box first/.test(await panel.textContent('#status')));
   await panel.check('#consentBox'); await panel.click('text=Continue');
   await panel.waitForSelector('#pasteBox');
-  check('the three ways in, in order', (await panel.locator('h2#way1, summary.way-title').allTextContents()).join('|') === 'Import Entire Conversation|Import Official Data Export|Add Individual Turns');
+  check('the three ways in, in order', (await panel.locator('h2#way1, summary.way-title').allTextContents()).join('|') === 'Import Conversation|Import Official Data Export|Add Individual Turns');
 
   /* start: recording indicator */
   await panel.click('summary:has-text("Add Individual Turns")');
@@ -181,8 +181,8 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
   await p2.waitForSelector('#pvTitle');
   check('a pasted conversation is previewed before anything is added', /2 prompts and 2 responses/.test(await p2.textContent('#pastePreview')));
   await p2.fill('#pvTitle', 'Synthetic pasted conversation');
-  await p2.click('#pastePreview button:has-text("Import Entire Conversation")'); await p2.waitForTimeout(400);
-  check('and imported with one confirmation', /Imported: 4 turns/.test(await p2.textContent('#status')) && /2 prompts · 2 responses/.test(await p2.textContent('.counts')));
+  await p2.click('#importConv'); await p2.waitForTimeout(400);
+  check('and imported with one confirmation', /Imported: 4 messages/.test(await p2.textContent('#status')) && /2 prompts · 2 responses/.test(await p2.textContent('.counts')));
 
   /* several selected sessions: exported as one file, and transferred together */
   await p2.check('#rvOk'); await p2.waitForTimeout(250);
