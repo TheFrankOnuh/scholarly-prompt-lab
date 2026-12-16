@@ -1,5 +1,5 @@
 // Makes the Chrome Web Store images for the SPL Research Companion from the real extension, with synthetic content:
-// three 1280x800 screenshots, the 440x280 small promotional tile and the 1400x560 marquee (sizes from
+// four 1280x800 screenshots, the 440x280 small promotional tile and the 1400x560 marquee (sizes from
 // https://developer.chrome.com/docs/webstore/images). No AI provider's interface is shown or imitated.
 // Run (needs Playwright and a local server at the repository root on port 8765):
 //   node tools/companion-store-assets.mjs
@@ -23,15 +23,17 @@ const p = await ctx.newPage(); p.on("dialog", (d) => d.accept());
 await p.setViewportSize({ width: 420, height: 760 });
 await p.goto("chrome-extension://" + id + "/sidepanel.html");
 await p.check("#consentBox"); await p.click("text=Continue");
-await p.fill("#stTitle", "Equality clauses: conversation 1");
-await p.click("text=Open a session"); await p.waitForSelector("#indicator.open");
-const add = async (t, role) => { if (!(await p.isVisible("#addText"))) await p.click('summary:has-text("Add a turn by pasting")'); await p.fill("#addText", t); await p.click(role === "ai" ? "text=Add as the AI's response" : "text=Add as my prompt"); await p.waitForTimeout(200); };
-await add("Compare the equality clause of DOC-01 with DOC-02. Quote each passage you rely on.", "researcher");
-await add("DOC-02 repeats the clause of DOC-01 and extends it: “all men and women are created equal” (DOC-02 P1), against “all men are created equal” (DOC-01 P1). [Synthetic example response]", "ai");
-await add("What does DOC-01 P1 itself say about women? Quote it.", "researcher");
-await add("DOC-01 P1 does not mention women. Its wording is “all men are created equal”. [Synthetic example response]", "ai");
-const shotPanel = async (name) => { await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: path.join(os.tmpdir(), name) }); return path.join(os.tmpdir(), name); };
-const s1 = await shotPanel("splc-1.png");
+// the main way in: an entire conversation, copied by the researcher and pasted once (generic speaker labels: no
+// provider's interface or copy format is shown)
+await p.fill("#stProj", "Declarations study");
+const convo = [["Compare the equality clause of DOC-01 with DOC-02. Quote each passage you rely on.", "DOC-02 repeats the clause of DOC-01 and extends it: “all men and women are created equal” (DOC-02 P1), against “all men are created equal” (DOC-01 P1). [Synthetic example response]"],
+  ["What does DOC-01 P1 itself say about women? Quote it.", "DOC-01 P1 does not mention women. Its wording is “all men are created equal”. [Synthetic example response]"]];
+for (let i = 3; i <= 24; i++) convo.push(["Follow-up question " + i + " on the two declarations. [Synthetic example]", "Synthetic example response " + i + "."]);
+await p.fill("#pasteBox", convo.map(([q, a]) => "User: " + q + "\nAssistant: " + a).join("\n")); await p.waitForTimeout(600);
+await p.fill("#pvTitle", "Equality clauses: conversation 1");
+await p.evaluate(() => window.scrollTo(0, 0));
+const s1 = path.join(os.tmpdir(), "splc-1.png"); await p.screenshot({ path: s1 });
+await p.click('#pastePreview button:has-text("Import Entire Conversation")'); await p.waitForTimeout(800);
 await p.locator("ol.turns > li").nth(1).locator('summary:has-text("Mark a claim")').click();
 await p.locator("ol.turns > li").nth(1).locator('button:has-text("Mark")').click(); await p.waitForTimeout(200);
 await p.click('summary:has-text("Record how it developed")');
@@ -53,10 +55,10 @@ const expFile = path.join(os.tmpdir(), "conversations.json");
 fs.writeFileSync(expFile, JSON.stringify([mk("c1", "Equality clauses in two declarations", "Compare the equality clauses. [Synthetic example]", "Synthetic example response.", 1765800000),
   mk("c2", "Colonial records of the 1929 Women's War", "How do the records name the events? [Synthetic example]", "Synthetic example response.", 1765700000),
   mk("c3", "Travel plans", "Synthetic unrelated conversation.", "Synthetic.", 1765600000)]));
-await p.click('button:has-text("Close session")'); await p.waitForTimeout(300);
+await p.click('summary:has-text("Import Official Data Export")');
 await p.setInputFiles("#exFile", expFile); await p.waitForSelector("#exList");
 await p.fill("#exSearch", "records"); await p.waitForTimeout(150); await p.check("#ex-1");
-await p.evaluate(() => document.getElementById("way2").scrollIntoView());
+await p.evaluate(() => document.querySelector("summary.way-title").scrollIntoView());
 const s4 = path.join(os.tmpdir(), "splc-4.png"); await p.screenshot({ path: s4 });
 const b64 = (f) => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
 const frame = (w, h, title, lines, img, note) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${fontCss}
@@ -66,8 +68,8 @@ p{font-size:21px;line-height:1.5;margin:0 0 12px;color:#33424a}.n{font-size:15px
 img{height:${h - 80}px;border:1px solid #dcd6c8;box-shadow:0 8px 30px rgba(0,0,0,.08);background:#fff}</style></head><body>
 <div class="t"><p class="k">Scholarly Prompt Lab · Research Companion</p><h1>${title}</h1>${lines.map((l) => "<p>" + l + "</p>").join("")}${note ? '<p class="n">' + note + "</p>" : ""}</div>${img ? '<img src="' + b64(img) + '" alt="">' : ""}</body></html>`;
 const render = async (html, w, h, file) => { const q = await ctx.newPage(); await q.setViewportSize({ width: w, height: h }); await q.setContent(html); await q.waitForTimeout(300); await q.screenshot({ path: path.join(OUT, file) }); await q.close(); };
-await render(frame(1280, 800, "Document AI-assisted inquiry, turn by turn.", ["Open a session, then add each prompt and complete response yourself: select it and use the right-click menu, or paste it. Nothing is captured automatically.", "Edited prompts and regenerated responses are kept as branches."], s1, "Synthetic example."), 1280, 800, "screenshot-1-document.png");
-await render(frame(1280, 800, "Import from an official data export.", ["Choose the file ChatGPT or Claude lets you download, search it on your computer, and select the conversations you need.", "Only those are kept, with the service's own timestamps, models and branches."], s4, "Synthetic example file."), 1280, 800, "screenshot-2-import.png");
+await render(frame(1280, 800, "Import an entire conversation at once.", ["Copy the whole conversation in your AI service, paste it once, check the preview, and import every prompt and response with one click.", "Only sections that cannot be attributed with confidence are shown for checking. Nothing is read from the page: you copy it."], s1, "Synthetic example."), 1280, 800, "screenshot-1-import-conversation.png");
+await render(frame(1280, 800, "Import from an official data export.", ["Choose the file ChatGPT or Claude lets you download, search it on your computer, and import the conversations you select, or all of them.", "Each keeps the service's own timestamps, models and branches."], s4, "Synthetic example file."), 1280, 800, "screenshot-2-import.png");
 await render(frame(1280, 800, "Mark knowledge claims for Claim History.", ["Mark a passage in a response and record, in your own words, how it was challenged, revised or supported.", "The Companion never classes a claim as accepted, rejected or verified."], path.join(os.tmpdir(), "splc-2.png"), "Synthetic example."), 1280, 800, "screenshot-3-claims.png");
 await render(frame(1280, 800, "Review, redact, then export or transfer.", ["Nothing leaves your browser until you approve a session and export it, or transfer it to Scholarly Prompt Lab.", "Each record keeps its provenance: how it was obtained, when, and what it cannot establish."], s3, "Synthetic example."), 1280, 800, "screenshot-4-review.png");
 await render(frame(440, 280, "Research Companion", ["The prompt as method."], null).replace("font:600 46px", "font:600 34px").replace("gap:56px;padding:0 72px", "gap:0;padding:0 32px"), 440, 280, "promo-small-440x280.png");

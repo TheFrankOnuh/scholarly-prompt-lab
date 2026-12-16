@@ -1,9 +1,10 @@
 /* SPL Research Companion: the side panel. Everything shown here is set as text, never as markup.
-   Two ways in, kept distinct: documenting a conversation as you go (you add each turn yourself), and importing
-   conversations from an AI service's official data export. The Companion never reads a page by itself. */
+   Three ways in, in this order: importing an entire conversation the researcher copied and pasted (the main one);
+   importing conversations from an AI service's official data export; and adding individual turns. The Companion never
+   reads a page by itself, and every step happens on this device. */
 (function () {
   "use strict";
-  const S = self.SPLC.session, R = self.SPLC.record, P = self.LAB_PROTOCOL, Z = self.SPLC.zip;
+  const S = self.SPLC.session, R = self.SPLC.record, P = self.LAB_PROTOCOL, Z = self.SPLC.zip, X = self.SPLC.paste;
   const $ = (id) => document.getElementById(id);
   const main = $("main");
   let state = null, cur = null, msg = { text: "", err: false };
@@ -40,7 +41,8 @@
   async function currentTab() {
     try { const [t] = await chrome.tabs.query({ active: true, currentWindow: true }); return t && /^https?:/i.test(t.url || "") ? t : {}; } catch (e) { return {}; }
   }
-  const imported = (s) => !!(s && s.source && s.source.kind === "provider_export");
+  const fromExportS = (s) => !!(s && s.source && s.source.kind === "provider_export");
+  const imported = (s) => !!(s && s.source && (s.source.kind === "provider_export" || s.source.kind === "pasted_conversation"));
   const statusText = (x) => x.source === "export" || imported(x) ? "imported" : x.status === "recording" ? "open" : x.status === "paused" ? "paused" : "closed";
 
   async function load() {
@@ -49,7 +51,8 @@
     [...chosen].forEach((x) => { if (!state.sessions.some((s) => s.id === x)) chosen.delete(x); });
     render();
   }
-  chrome.runtime.onMessage.addListener((m) => { if (m && m.type === "changed") load(); });
+  let busy = false;                  // a bulk import is running: the panel is redrawn once, when it ends
+  chrome.runtime.onMessage.addListener((m) => { if (m && m.type === "changed" && !busy) load(); });
 
   // The indicator says whether the open session accepts what you add. It is never a sign of automatic recording.
   function indicator() {
@@ -70,7 +73,7 @@
     main.append(h("p", { id: "status", class: "status" + (msg.err ? " err" : ""), role: "status", text: msg.text }));
     if (!state.consent) { main.append(...consentView()); return; }
     if (state.pending) main.append(pendingView());
-    if (!cur || cur.status === "stopped") main.append(...startView());
+    main.append(...startView());
     if (cur) main.append(...sessionView(cur).filter(Boolean));
     main.append(...sessionsView().filter(Boolean), footer());
   }
@@ -101,81 +104,219 @@
         btn("Discard it", act(() => call("addPending", { id: cur ? cur.id : "", accept: false }), "Discarded."), "ghost")));
   }
 
-  function startView() {
+  // The researcher's choices that apply to every import: purpose, project and, for teaching, the activity.
+  // They are kept in this browser profile, so they are chosen once.
+  const prefs = { purpose: "research", projectLabel: "", activityId: "", studentIdentifier: "" };
+  const keepPrefs = () => chrome.storage.local.set({ prefs }).catch(() => { /* kept for this panel only */ });
+  function prefsView() {
     const purpose = h("select", { id: "stPurpose" }, h("option", { value: "research", text: "Research" }), h("option", { value: "teaching", text: "A teaching activity" }));
-    const proj = h("input", { type: "text", id: "stProj", placeholder: "e.g. Declarations study" });
-    const act1 = h("input", { type: "text", id: "stAct", placeholder: "From your activity package, e.g. TA-…" });
-    const stud = h("input", { type: "text", id: "stStud", placeholder: "The pseudonym your instructor gave you" });
-    const teach = h("div", { hidden: true }, ...field("Teaching activity identifier", act1), ...field("Your student identifier", stud, "Your instructor sees nothing until you export an approved record and submit it yourself."));
-    purpose.addEventListener("change", () => { teach.hidden = purpose.value !== "teaching"; });
-    const opts = () => ({ purpose: purpose.value, projectLabel: proj.value.trim(), activityId: act1.value.trim(), studentIdentifier: stud.value.trim() });
-    const title = h("input", { type: "text", id: "stTitle", placeholder: "e.g. Equality clauses, conversation 1" });
-    currentTab().then((t) => { if (t.title && !title.value) title.value = t.title.slice(0, 120); });
-    return [h("h2", { text: "Document AI-assisted inquiry" }),
-      ...field("Purpose", purpose), ...field("Scholarly Prompt Lab project (optional)", proj, "A label to keep sessions together, for example the name of your project in the Lab."), teach,
-      h("section", { class: "way", "aria-labelledby": "way1" }, h("h3", { id: "way1", text: "1. Document a conversation as you go" }),
-        h("p", { class: "hint", text: "You add each prompt and response yourself: select it on the page and right-click, or paste it. You can also paste a whole conversation you have copied." }),
-        ...field("Name of the session", title),
-        h("div", { class: "actions" }, btn("Open a session", act(async () => {
-          const t = await currentTab();
-          await call("start", Object.assign(opts(), { title: title.value.trim(), url: t.url || "" }));
-        }, "Session open. Select a prompt or response on the page and right-click, or paste below.")))),
-      h("section", { class: "way", "aria-labelledby": "way2" }, h("h3", { id: "way2", text: "2. Import from an official data export" }),
-        importView(opts))];
+    purpose.value = prefs.purpose;
+    const proj = h("input", { type: "text", id: "stProj", placeholder: "e.g. Declarations study", value: prefs.projectLabel });
+    const act1 = h("input", { type: "text", id: "stAct", placeholder: "From your activity package, e.g. TA-…", value: prefs.activityId });
+    const stud = h("input", { type: "text", id: "stStud", placeholder: "The pseudonym your instructor gave you", value: prefs.studentIdentifier });
+    const teach = h("div", { hidden: prefs.purpose !== "teaching" }, ...field("Teaching activity identifier", act1), ...field("Your student identifier", stud, "Your instructor sees nothing until you export an approved record and submit it yourself."));
+    purpose.addEventListener("change", () => { prefs.purpose = purpose.value; teach.hidden = purpose.value !== "teaching"; keepPrefs(); });
+    proj.addEventListener("input", () => { prefs.projectLabel = proj.value.trim(); keepPrefs(); });
+    act1.addEventListener("input", () => { prefs.activityId = act1.value.trim(); keepPrefs(); });
+    stud.addEventListener("input", () => { prefs.studentIdentifier = stud.value.trim(); keepPrefs(); });
+    return h("div", { class: "prefs" }, h("div", { class: "row2" }, h("div", {}, ...field("Purpose", purpose)), h("div", {}, ...field("Scholarly Prompt Lab project", proj))), teach);
   }
 
-  // Conversations from an AI service's own data export: searched on this computer; only those selected are kept.
-  function importView(opts) {
+  function startView() {
+    return [prefsView(), pasteImportView(), exportImportView(), individualTurnsView()];
+  }
+
+  /* ---------- 1. Import Entire Conversation (the main way in) ---------- */
+  let pasted = null;                 // { html, text, result, fixes, title, platform }
+  function pasteImportView() {
+    const ta = h("textarea", { id: "pasteBox", rows: "5", placeholder: "Paste the entire conversation here (Ctrl+V)" });
+    const out = h("div", { id: "pastePreview" });
+    const read = (html, text) => {
+      const r = (html && X.fromHtml(html)) || X.fromText(text);
+      pasted = { html: html || "", text, result: r, fixes: {}, title: "", platform: r.platform };
+      const firstPrompt = r.turns.find((t) => t.role === "researcher");
+      pasted.title = firstPrompt ? firstPrompt.text.replace(/\s+/g, " ").slice(0, 80) : "";
+      drawPreview(out);
+    };
+    ta.addEventListener("paste", (e) => {
+      const html = e.clipboardData && e.clipboardData.getData("text/html");
+      const text = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (html || text) { e.preventDefault(); ta.value = text || ""; read(html, text || ""); }
+    });
+    let tm; ta.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.trim()) read("", ta.value); else { pasted = null; out.textContent = ""; } }, 300); });
+    if (pasted) { ta.value = pasted.text; setTimeout(() => drawPreview(out), 0); }
+    return h("section", { class: "way primary", "aria-labelledby": "way1" }, h("h2", { id: "way1", text: "Import Entire Conversation" }),
+      h("p", { class: "hint", text: "In your AI service, select the whole conversation (click in it, then drag from your first prompt to the last response, or press Ctrl+A), copy it (Ctrl+C) and paste it here. Every prompt and response is imported at once. Nothing is read from the page; you copy it." }),
+      ta, out);
+  }
+  function drawPreview(out) {
+    out.textContent = "";
+    if (!pasted) return;
+    const r = pasted.result, fixes = pasted.fixes;
+    const turns = X.applyCorrections(r.turns, fixes);
+    const np = turns.filter((t) => t.role === "researcher").length, na = turns.filter((t) => t.role === "ai").length;
+    const title = h("input", { type: "text", id: "pvTitle", value: pasted.title });
+    title.addEventListener("input", () => { pasted.title = title.value; });
+    const plat = h("select", { id: "pvPlatform" }, ["", "ChatGPT", "Claude", "Gemini", "Microsoft Copilot", "Perplexity", "DeepSeek", "Grok", "Le Chat", "Other"].map((v) => h("option", { value: v, text: v || "Not identified" })));
+    plat.value = pasted.platform || "";
+    plat.addEventListener("change", () => { pasted.platform = plat.value; });
+    const open = r.flagged.filter((i) => !fixes[i]);
+    out.append(h("div", { class: "preview" },
+      h("p", { class: "summary" }, h("strong", { text: plural(np, "prompt") + " and " + plural(na, "response") }), " found (" + r.method + ")."),
+      ...field("Title", title), ...field("AI service" + (r.platform ? " (identified from the copy)" : ""), plat),
+      h("p", { class: "hint", text: "Destination: " + (prefs.projectLabel ? "project “" + prefs.projectLabel + "”" : "no project named yet (you choose the project when you add it in Scholarly Prompt Lab)") + "." }),
+      r.notes.length ? h("p", { class: "hint", text: r.notes.join(" ") }) : null,
+      r.flagged.length ? uncertainView(r, open) : null,
+      np + na ? h("div", { class: "actions" }, btn("Import Entire Conversation", act(async () => {
+        const final = X.applyCorrections(r.turns, fixes).filter((t) => t.role === "researcher" || t.role === "ai");
+        if (pasted.platform === "Other") pasted.platform = "";   // a service not named is recorded as not established
+        const res = await call("importPasted", Object.assign({}, prefs, { turns: final, title: pasted.title.trim(),
+          meta: { platform: pasted.platform, platformBasis: pasted.platform ? (pasted.platform === r.platform ? (/markers/.test(r.method) ? "markers" : "labels") : "declared") : "", method: r.method,
+            original: pasted.text, fingerprint: X.fingerprint(pasted.text), flagged: r.flagged.length, corrected: r.flagged.filter((i) => fixes[i] && fixes[i] !== "exclude").length, notes: r.notes } }));
+        pasted = null;
+        return res;
+      }, (v) => "Imported: " + plural(v.turns, "turn") + ". Review the session below, then export or transfer it."), "big")) :
+        h("p", { class: "status err", text: "No prompts or responses could be identified. If your service's copy has no speaker labels, use its official data export (below), or mark the speakers under “Sections to check”." }),
+      expandTurns(turns)));
+  }
+  // Flagged sections only: everything identified with confidence needs no review.
+  function uncertainView(r, open) {
+    const box = h("details", { class: "uncertain", open: true }, h("summary", { text: "Sections to check (" + r.flagged.length + ")" }),
+      h("p", { class: "hint", text: "These could not be attributed to a speaker with confidence. Their text is kept. Choose what each is, or leave it out of the turns (it stays in the original paste)." }));
+    r.flagged.forEach((i) => {
+      const t = r.turns[i];
+      const sel = h("select", { id: "fx-" + i, "aria-label": "Section " + (i + 1) + ": what it is" },
+        [["", t.role === "unknown" ? "Leave out of the turns" : "Keep as identified"], ["researcher", "My prompt"], ["ai", "The AI's response"], ["merge", "Part of the turn before"], ["exclude", "Leave out of the turns"]].map(([v, l]) => h("option", { value: v, text: l })));
+      sel.value = pasted.fixes[i] || "";
+      sel.addEventListener("change", () => { if (sel.value) pasted.fixes[i] = sel.value; else delete pasted.fixes[i]; drawPreview($("pastePreview")); const n = $("fx-" + i); if (n) n.focus(); });
+      box.append(h("div", { class: "notice" }, h("p", { class: "hint", text: t.reason + ":" }), h("p", { class: "turn-text", text: t.text.slice(0, 600) + (t.text.length > 600 ? "…" : "") }), sel));
+    });
+    return box;
+  }
+  // A long conversation is previewed a few turns at a time, so the panel stays responsive.
+  function expandTurns(turns) {
+    const list = h("ol", { class: "plain mini" });
+    let shown = 0;
+    const more = h("div", { class: "actions" });
+    const step = () => {
+      turns.slice(shown, shown + 20).forEach((t) => list.append(h("li", { text: (t.role === "ai" ? "AI: " : "You: ") + t.text.replace(/\s+/g, " ").slice(0, 110) + (t.text.length > 110 ? "…" : "") })));
+      shown = Math.min(turns.length, shown + 20);
+      more.textContent = "";
+      if (shown < turns.length) more.append(btn("Show " + Math.min(20, turns.length - shown) + " more of " + turns.length, step, "ghost small-btn"));
+    };
+    step();
+    return h("details", {}, h("summary", { text: "Preview the turns" }), list, more);
+  }
+
+  /* ---------- 2. Import Official Data Export ---------- */
+  let exp = null;                    // the export file being imported from: { r, picked, query }, kept while the panel is redrawn
+  function exportImportView() {
     const file = h("input", { type: "file", id: "exFile", accept: ".zip,.json,application/zip,application/json" });
     const out = h("div", { id: "exOut" });
     file.addEventListener("change", async () => {
       out.textContent = "";
       const f = file.files[0]; if (!f) return;
+      out.append(h("p", { class: "hint", role: "status", text: "Reading " + f.name + " on this computer…" }));
       try {
         const json = JSON.parse(await Z.conversationsJson(f));
         const r = P.readProviderExport(json);
         if (r.error) throw new Error(r.error);
-        showExport(r, out, opts);
-      } catch (e) { out.append(h("p", { class: "status err", text: e.message })); }
+        out.textContent = "";
+        exp = { r, picked: new Set(), query: "" };
+        showExport(out);
+      } catch (e) { out.textContent = ""; out.append(h("p", { class: "status err", text: e.message })); }
       file.value = "";
     });
-    return [h("p", { class: "hint", text: "ChatGPT and Claude let you download your conversations from their settings, as a ZIP file. Choose it (or its conversations.json), find the conversations you need, and select them. Only those are kept, with the service's own timestamps, models where the export gives them, and every edited or regenerated branch. The file is read on this computer." }),
-      ...field("Data export file", file), out];
+    if (exp) setTimeout(() => showExport(out), 0);
+    return h("details", { class: "way", open: !!exp }, h("summary", { class: "way-title", text: "Import Official Data Export" }),
+      h("p", { class: "hint", text: "ChatGPT (Settings → Data controls → Export data) and Claude (Settings → Privacy → Export data) send you a ZIP file. Choose it here, then import one, several or all of its conversations. Each keeps the service's timestamps, models where given, and every branch. The file is read on this computer." }),
+      ...field("Data export file", file), out);
   }
-  function showExport(r, out, opts) {
-    const picked = new Set();
-    const q = h("input", { type: "search", id: "exSearch", placeholder: "Words in a title or a message" });
+  function showExport(out) {
+    const r = exp.r, picked = exp.picked;
+    let cancelled = false;
+    const q = h("input", { type: "search", id: "exSearch", placeholder: "Words in a title or a message", value: exp.query });
     const list = h("ul", { class: "plain pick", id: "exList" });
-    const count = h("p", { class: "hint", role: "status" });
+    const count = h("p", { class: "hint", role: "status", id: "exCount" });
+    const progress = h("p", { class: "status", role: "status", id: "exProgress" });
     const text = r.conversations.map((c) => (c.title + " " + c.nodes.map((n) => n.text).join(" ")).toLowerCase());
+    let shown = [];
+    const tell = () => { count.textContent = (q.value.trim() ? shown.length + " of " + r.conversations.length + " match. " : "") + picked.size + " of " + r.conversations.length + " selected."; };
     const draw = () => {
       list.textContent = "";
       const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      const shown = r.conversations.map((c, i) => i).filter((i) => words.every((w) => text[i].includes(w)));
+      shown = r.conversations.map((c, i) => i).filter((i) => words.every((w) => text[i].includes(w)));
       shown.slice(0, 200).forEach((i) => {
         const c = r.conversations[i];
         const branches = c.nodes.length - P.providerPath(c).length;
         const box = h("input", { type: "checkbox", id: "ex-" + i }); box.checked = picked.has(i);
-        box.addEventListener("change", () => { if (box.checked) picked.add(i); else picked.delete(i); count.textContent = picked.size + " selected."; });
+        box.addEventListener("change", () => { if (box.checked) picked.add(i); else picked.delete(i); tell(); });
         list.append(h("li", {}, h("label", { class: "check", for: "ex-" + i }, box, h("span", {}, h("strong", { text: c.title || "Untitled conversation" }),
           h("span", { class: "hint", text: " · " + (c.created ? c.created.slice(0, 10) + " · " : "") + plural(c.nodes.length, "message") + (branches > 0 ? " · " + plural(branches, "message") + " on other branches" : "") + (c.linearAssumed ? " · order as listed" : "") })))));
       });
-      count.textContent = (words.length ? shown.length + " of " + r.conversations.length + " match. " : "") + (shown.length > 200 ? "The first 200 are shown; refine the search. " : "") + picked.size + " selected.";
+      if (shown.length > 200) list.append(h("li", { class: "hint", text: "The first 200 are listed; Select all includes every match." }));
+      tell();
     };
-    q.addEventListener("input", draw);
-    out.append(h("p", { class: "hint", text: plural(r.conversations.length, "conversation") + " in the " + r.provider + ". Nothing has been imported yet." }),
+    q.addEventListener("input", () => { exp.query = q.value; draw(); });
+    // imports in small batches: progress is shown, it can be cancelled, and every conversation already imported is complete
+    const run = async (indices) => {
+      cancelled = false;
+      const cancel = btn("Cancel", () => { cancelled = true; }, "ghost small-btn", { id: "exCancel" });
+      out.querySelector(".actions").append(cancel);
+      let imported = 0, skipped = 0;
+      busy = true;
+      try {
+        for (let k = 0; k < indices.length && !cancelled; k += 10) {
+          const batch = indices.slice(k, k + 10).map((i) => r.conversations[i]);
+          const v = await call("importConversations", Object.assign({ conversations: batch }, prefs));
+          imported += v.imported; skipped += v.skipped;
+          progress.textContent = "Imported " + Math.min(k + 10, indices.length) + " of " + indices.length + "…";
+        }
+        progress.textContent = (cancelled ? "Cancelled. " : "") + plural(imported, "conversation") + " imported as sessions" + (skipped ? "; " + skipped + " already imported were not added again" : "") + "." + (cancelled ? " Those imported before you cancelled are complete; choose Import again to continue (they will not be added twice)." : " Review them under Your sessions, then export or transfer them.");
+        say(progress.textContent);
+      } catch (e) { say(e.message + " Conversations imported before the error are complete and kept.", true); }
+      cancel.remove();
+      busy = false;
+      exp.done = (exp.done || 0) + imported;
+      const done = progress.textContent;
+      await load();
+      const pr = $("exProgress"); if (pr) pr.textContent = done;
+    };
+    out.append(h("p", { class: "hint", text: plural(r.conversations.length, "conversation") + " in the " + r.provider + ". " + (exp.done ? plural(exp.done, "conversation") + " imported from it so far." : "Nothing has been imported yet.") }),
       ...field("Search", q), count, list,
-      h("div", { class: "actions" }, btn("Import the selected conversations", act(async () => {
-        if (!picked.size) throw new Error("Select at least one conversation.");
-        return call("importConversations", Object.assign({ conversations: [...picked].map((i) => r.conversations[i]) }, opts()));
-      }, (v) => plural(v.imported, "conversation") + " imported as sessions" + (v.skipped ? "; " + v.skipped + " already imported were not added again" : "") + ". Review each one, then export or transfer it."))));
+      h("div", { class: "actions" },
+        btn("Select all", () => { shown.forEach((i) => picked.add(i)); draw(); }, "ghost small-btn"),
+        btn("Deselect all", () => { picked.clear(); draw(); }, "ghost small-btn"),
+        btn("Close this file", () => { exp = null; out.textContent = ""; }, "ghost small-btn")),
+      h("div", { class: "actions" },
+        btn("Import selected conversations", async () => { if (!picked.size) { say("Select at least one conversation.", true); return; } await run([...picked]); }, ""),
+        btn("Import all conversations", async () => {
+          if (!confirm("Import all " + r.conversations.length + " conversations in this file? An export usually contains every conversation in your account, including unrelated or sensitive ones. Each will be kept in this browser until you delete it.")) return;
+          await run(r.conversations.map((c, i) => i));
+        }, "ghost")),
+      progress);
     draw();
+  }
+
+  /* ---------- 3. Add Individual Turns ---------- */
+  function individualTurnsView() {
+    if (cur && cur.status !== "stopped") return null;
+    const title = h("input", { type: "text", id: "stTitle", placeholder: "e.g. Equality clauses, conversation 1" });
+    currentTab().then((t) => { if (t.title && !title.value) title.value = t.title.slice(0, 120); });
+    return h("details", { class: "way" }, h("summary", { class: "way-title", text: "Add Individual Turns" }),
+      h("p", { class: "hint", text: "For selective documentation: open a session, then add the prompts and responses you choose, by selecting them on the page and right-clicking, or by pasting them." }),
+      ...field("Name of the session", title),
+      h("div", { class: "actions" }, btn("Open a session", act(async () => {
+        const t = await currentTab();
+        await call("start", Object.assign({}, prefs, { title: title.value.trim(), url: t.url || "" }));
+      }, "Session open. Select a prompt or response on the page and right-click, or paste below."))));
   }
 
   function sessionView(s) {
     const c = S.counts(s);
     const out = [h("h2", { text: s.conversation.title || "Untitled session" }),
-      imported(s) ? h("p", { class: "hint", text: "Imported from the " + s.source.provider + (s.source.created ? ", conversation of " + s.source.created.slice(0, 10) : "") + ". Times and models are the service's own." }) : null,
+      fromExportS(s) ? h("p", { class: "hint", text: "Imported from the " + s.source.provider + (s.source.created ? ", conversation of " + s.source.created.slice(0, 10) : "") + ". Times and models are the service's own." }) : null,
+      s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: "Imported from a conversation you copied and pasted" + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as pasted; a copy carries no timestamps, models or branches." }) : null,
       h("p", { class: "counts", text: plural(c.prompts, "prompt") + " · " + plural(c.responses, "response") + (c.branches ? " · " + c.branches + " edited or regenerated" : "") + " · " + plural(c.marks, "claim") + " marked · " + s.sessionId }),
       h("div", { class: "actions" },
         s.status === "recording" ? btn("Pause", act(() => call("control", { id: s.id, action: "pause" }), "Paused."), "ghost") : null,
@@ -184,7 +325,13 @@
     if (s.status === "recording") out.push(...addView(s));
     out.push(h("h3", { text: "Turns in this session" }));
     if (!s.turns.length) out.push(h("p", { class: "hint", text: "None yet." }));
-    else out.push(h("ol", { class: "turns" }, s.turns.map((t) => turnView(s, t))));
+    else out.push(turnsList(s));
+    if (s.source && s.source.kind === "pasted_conversation" && s.source.original) {
+      const pre = h("pre", { class: "turn-text original" });
+      const d = h("details", {}, h("summary", { text: "Compare with the original paste" }), pre);
+      d.addEventListener("toggle", () => { if (d.open && !pre.textContent) pre.textContent = s.source.original; });
+      out.push(d);
+    }
     out.push(claimsView(s), annotationsView(s), declaredView(s), redactionView(s), reviewView(s));
     return out;
   }
@@ -201,33 +348,17 @@
     return [h("details", { open: !s.turns.length },
       h("summary", { text: "Add a turn by pasting" }),
       ...field("Text", ta, "Add only prompts you have submitted and responses that are complete."), ...field("It is", rel),
-      h("div", { class: "actions" }, btn("Add as my prompt", add("researcher")), btn("Add as the AI's response", add("ai"), "ghost"))),
-      pasteConversationView(s)];
+      h("div", { class: "actions" }, btn("Add as my prompt", add("researcher")), btn("Add as the AI's response", add("ai"), "ghost")))];
   }
-  // A whole conversation the researcher has copied: read with Scholarly Prompt Lab's own transcript reader, shown in a
-  // preview, and added only when the researcher confirms.
-  function pasteConversationView(s) {
-    const ta = h("textarea", { id: "convText", rows: "6", placeholder: "You said:\n…\nChatGPT said:\n…" });
-    const out = h("div", { id: "convPreview" });
-    const preview = () => {
-      out.textContent = "";
-      const r = P.parseTranscript(ta.value);
-      if (!r.turns.length) { out.append(h("p", { class: "status err", text: "No turns were found. The copy needs speaker labels such as “You said:” and “ChatGPT said:”, or “User:” and “Assistant:”, each at the start of a line." })); return; }
-      const np = r.turns.filter((t) => t.role === "researcher").length;
-      out.append(h("p", { text: r.turns.length + " turns: " + plural(np, "prompt") + " and " + plural(r.turns.length - np, "response") + ". Check them before adding." }),
-        r.warnings.length ? h("ul", { class: "plain hint" }, r.warnings.slice(0, 5).map((w) => h("li", { text: w }))) : null,
-        h("ol", { class: "plain" }, r.turns.slice(0, 60).map((t) => h("li", { text: (t.role === "ai" ? "AI: " : "You: ") + t.text.replace(/\s+/g, " ").slice(0, 90) + (t.text.length > 90 ? "…" : "") }))),
-        r.turns.length > 60 ? h("p", { class: "hint", text: "…and " + (r.turns.length - 60) + " more." }) : null,
-        h("div", { class: "actions" }, btn("Add these " + r.turns.length + " turns", act(async () => {
-          const t = await currentTab();
-          return call("addConversation", { id: s.id, turns: r.turns, url: t.url || "", pageTitle: t.title || "" });
-        }, (res) => res.added.length + " turns added" + (res.duplicates.length ? "; " + res.duplicates.length + " were already in the session and were not added again" : "") + "."))));
-    };
-    return h("details", {}, h("summary", { text: "Paste a whole conversation you copied" }),
-      h("p", { class: "hint", text: "In the AI service, select the conversation and copy it, or use the service's own copy feature, then paste it here. You copy it; the Companion does not read the page. Speakers are found from labels such as “You said:” and “ChatGPT said:”." }),
-      ...field("Copied conversation", ta), h("div", { class: "actions" }, btn("Preview the turns", preview, "small-btn")), out);
+  // Turns are shown 25 at a time, so a conversation of a thousand turns stays responsive.
+  function turnsList(s) {
+    const ol = h("ol", { class: "turns" });
+    const more = h("div", { class: "actions" });
+    let shown = 0;
+    const step = () => { s.turns.slice(shown, shown + 25).forEach((t) => ol.append(turnView(s, t))); shown = Math.min(s.turns.length, shown + 25); more.textContent = ""; if (shown < s.turns.length) more.append(btn("Show " + Math.min(25, s.turns.length - shown) + " more of " + s.turns.length + " turns", step, "ghost small-btn")); };
+    step();
+    return h("div", {}, ol, more);
   }
-
   const VIA = { selection: "selected", paste: "pasted", "paste-conversation": "pasted conversation", export: "data export" };
   function turnView(s, t) {
     const text = h("div", { class: "turn-text", tabindex: "0", text: t.text, "aria-label": t.turnId + " text" });
@@ -243,7 +374,7 @@
     const ann = h("input", { type: "text", placeholder: "Your annotation" });
     const annBox = h("details", {}, h("summary", { text: "Annotate " + t.turnId }), ...field("Annotation", ann),
       h("div", { class: "actions" }, btn("Add annotation", act(() => call("annotate", { id: s.id, turnId: t.turnId, text: ann.value }), "Annotation added."), "small-btn")));
-    const when = t.via === "export" ? (t.providerTime ? new Date(t.providerTime).toLocaleString() : "time not in the export") : new Date(t.observedAt).toLocaleTimeString();
+    const when = t.via === "export" ? (t.providerTime ? new Date(t.providerTime).toLocaleString() : "time not in the export") : t.via === "paste-conversation" ? "no time in a copy" : new Date(t.observedAt).toLocaleTimeString();
     return h("li", {},
       h("div", { class: "turn-head" }, h("span", {}, h("strong", { text: t.turnId + " · " + (t.role === "ai" ? "AI response" : "Your prompt") }),
         t.editedFrom ? h("span", { class: "tag", text: "edited from " + t.editedFrom }) : null, t.regeneratedFrom ? h("span", { class: "tag", text: "regenerated from " + t.regeneratedFrom }) : null,
@@ -278,9 +409,9 @@
     const notes = h("textarea", { rows: "2" }); notes.value = s.declared.notes;
     const proj = h("input", { type: "text", value: s.project.label });
     return h("details", {}, h("summary", { text: "What you declare about this session" }),
-      imported(s) ? null : h("div", {}, ...field("AI model, as you know it", model, "Recorded as declared by you, for confirmation in Scholarly Prompt Lab. The Companion never guesses a model.")),
+      fromExportS(s) ? null : h("div", {}, ...field("AI model, as you know it", model, "Recorded as declared by you, for confirmation in Scholarly Prompt Lab. The Companion never guesses a model.")),
       ...field("Scholarly Prompt Lab project", proj), ...field("Notes", notes),
-      h("div", { class: "actions" }, btn("Save", act(() => call("update", { id: s.id, fields: Object.assign({ notes: notes.value, projectLabel: proj.value }, imported(s) ? {} : { model: model.value }) }), "Saved."), "small-btn")));
+      h("div", { class: "actions" }, btn("Save", act(() => call("update", { id: s.id, fields: Object.assign({ notes: notes.value, projectLabel: proj.value }, fromExportS(s) ? {} : { model: model.value }) }), "Saved."), "small-btn")));
   }
   function redactionView(s) {
     const list = h("div", {});
@@ -346,5 +477,6 @@
         h("a", { href: "welcome.html", target: "_blank", text: "How it works and privacy" })));
   }
 
-  load().catch((e) => { main.textContent = ""; main.append(h("p", { class: "status err", text: "The Companion could not start: " + e.message })); });
+  chrome.storage.local.get("prefs").then((o) => { if (o && o.prefs) Object.keys(prefs).forEach((k) => { if (typeof o.prefs[k] === "string") prefs[k] = o.prefs[k]; }); }).catch(() => {})
+    .then(load).catch((e) => { main.textContent = ""; main.append(h("p", { class: "status err", text: "The Companion could not start: " + e.message })); });
 })();

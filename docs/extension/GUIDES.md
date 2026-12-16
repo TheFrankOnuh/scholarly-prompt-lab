@@ -1,25 +1,26 @@
 # SPL Research Companion: guides
 
-## Two ways to document a conversation
+## Three ways in, in the order the panel shows them
 
-| | 1. Document as you go | 2. Import from an official export |
-|---|---|---|
-| What you do | Open a session, then add each prompt and complete response yourself: select it and right-click, or paste it. You can also paste a whole conversation you copied. | Download your data from ChatGPT or Claude, choose the file in the Companion, search it, and select the conversations you need. |
-| What is kept | The text you add; the page's address and title; when you added it. A model only if you declare it. | Only the conversations you select, with the service's own timestamps, models where the export gives them, and every edited or regenerated branch. |
-| Indicator | The toolbar shows **OPEN** while a session accepts what you add. It never means anything is captured automatically. | None: imported sessions are closed. |
+| | 1. Import Entire Conversation | 2. Import Official Data Export | 3. Add Individual Turns |
+|---|---|---|---|
+| What you do | Copy the whole conversation in your AI service, paste it once, check the preview, choose **Import Entire Conversation**. | Download your data from ChatGPT or Claude, choose the file, and import the conversations you select, or all of them. | Open a session, then add the prompts and responses you choose: select and right-click, or paste each one. |
+| What is kept | Every prompt and response, in order, with the wording, links, headings, lists, code, tables and formulas the copy holds; your original paste, for comparison. No timestamps or model: a copy has none. | The service's own timestamps, models where given, and every edited or regenerated branch. | The text you add; the page's address and title; when you added it. A model only if you declare it. |
+| Best for | Most conversations, of any length. | Branches, timestamps and models; many conversations at once. | Selective documentation as you go. |
 
-The Companion never reads a web page by itself, and never captures anything automatically.
+Purpose (research or a teaching activity) and the Scholarly Prompt Lab project are chosen once, at the top of the panel, and apply to every import. The Companion never reads a web page by itself, and never captures anything automatically: you copy, paste, select or choose a file.
 
 ## Install the unpacked test version on Windows
 
-1. Download `spl-research-companion-0.1.0-unpacked.zip`.
-2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.1.0` that contains `manifest.json`.
-3. In Chrome (version 116 or later; see `chrome://settings/help`), type `chrome://extensions` in the address bar and press Enter.
-4. Turn on **Developer mode** (switch at the top right).
-5. Click **Load unpacked**, and choose the folder `spl-research-companion-0.1.0`: the folder itself, not a file inside it.
-6. "Scholarly Prompt Lab — Research Companion" appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
-7. Click the puzzle-piece icon in Chrome's toolbar and pin the Companion. Click its icon to open the side panel.
-8. To remove it later: `chrome://extensions` → **Remove**. Back up your sessions first: removing the extension deletes them.
+1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.2.0-unpacked.zip
+2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.2.0` that contains `manifest.json`.
+3. If an earlier version (0.1.0) is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.2.0, use **Restore from a backup**.
+4. In Chrome (version 116 or later; see `chrome://settings/help`), type `chrome://extensions` in the address bar and press Enter.
+5. Turn on **Developer mode** (switch at the top right).
+6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.2.0`: the folder itself, not a file inside it.
+7. "Scholarly Prompt Lab — Research Companion" 0.2.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
+8. Click the puzzle-piece icon in Chrome's toolbar and pin the Companion. Click its icon to open the side panel.
+9. To remove it later: `chrome://extensions` → **Remove**. Back up your sessions first: removing the extension deletes them.
 
 Chrome may show "Disable developer mode extensions" on start-up. That is expected for unpacked extensions; choose to keep it. The published version will not show it.
 
@@ -27,13 +28,34 @@ Chrome may show "Disable developer mode extensions" on start-up. That is expecte
 
 Before you start, open Scholarly Prompt Lab (https://thefrankonuh.github.io/scholarly-prompt-lab/) and create or open the project you want to use.
 
-**Until the extension branch is merged,** the published Lab (1.12.0) can open the **Research Session Record** file (step A9) but not the Companion's own file or a direct transfer. To try those, see "Optional: transfer to a local copy of the Lab" below.
+**Until the extension branch is merged,** the published Lab (1.12.0) can open the **Research Session Record** file (step B9) but not the Companion's own file or a direct transfer. To try those, see "Optional: transfer to a local copy of the Lab" below.
 
-### A. ChatGPT, turn by turn
+### A. Any service: Import Entire Conversation
+
+1. Click the Companion's icon. The first time, read the explanation, tick the box and choose **Continue**.
+2. At the top, choose Purpose **Research** and enter your Lab project's name (once; it is remembered).
+3. In your AI service, open the conversation. Click in it, press **Ctrl+A** (or drag from your first prompt to the last response), then **Ctrl+C**.
+4. In the panel, click in the box under **Import Entire Conversation** and press **Ctrl+V**. A preview appears: the number of prompts and responses, how they were found, a title (your first prompt; change it if you like), the AI service, and the destination project.
+5. If **Sections to check** appears, only those sections need you: choose for each whether it is your prompt, the AI's response, part of the turn before, or to be left out. Everything else needs no review. Open **Preview the turns** to look through them, 20 at a time.
+6. Choose **Import Entire Conversation**. Every turn is imported. The session appears below; **Compare with the original paste** shows exactly what you pasted.
+7. Mark claims, redact, approve and export as in B7–B9 below.
+
+What each service's copy gives (none yet confirmed with a real copy; please report what you see, ACCEPTANCE-TEST.md part 3):
+
+| Service | Copy | Notes |
+|---|---|---|
+| ChatGPT | Ctrl+A in the conversation, or drag-select | Copies usually include "You said:" and "ChatGPT said:". |
+| Claude | Drag-select from your first prompt to the last response | A plain-text copy may have no speaker labels. If the preview finds no speakers, mark them under **Sections to check**, or use the official export (C). |
+| Gemini | Drag-select the conversation | Gemini has no conversation export, so pasting is the only way. Check the preview carefully. |
+| Others | Drag-select | Works when the copy has speaker labels such as "User:" and "Assistant:". |
+
+A copy contains only the version of each turn on screen, and no timestamps or model. For edited prompts, regenerated responses, timestamps and models, use the official export (C), or declare the model under *What you declare about this session*.
+
+### B. ChatGPT, turn by turn
 
 1. Open chatgpt.com in a tab and sign in.
 2. Click the Companion's icon. The first time, read the explanation, tick the box and choose **Continue**.
-3. Choose Purpose **Research**, enter your Lab project's name, and under *1. Document a conversation as you go* name the session. Choose **Open a session**. The panel shows "Session open" and the toolbar shows **OPEN**.
+3. Choose Purpose **Research**, enter your Lab project's name, open **Add Individual Turns** and name the session. Choose **Open a session**. The panel shows "Session open" and the toolbar shows **OPEN**.
 4. Send a prompt in ChatGPT. Select your prompt's text on the page, right-click → **SPL Research Companion → Add selection to my session as my prompt**.
 5. When the response has finished, select it, right-click → **Add selection to my session as the AI's response**. (Or use ChatGPT's own Copy button under the response, and paste it in the panel under *Add a turn by pasting* → **Add as the AI's response**.)
 6. Continue the conversation in the same way. If you edit a prompt or regenerate a response, add the new version under *Add a turn by pasting*, choosing "An edited version of…" or "A regenerated version of…".
@@ -42,18 +64,18 @@ Before you start, open Scholarly Prompt Lab (https://thefrankonuh.github.io/scho
 9. Open *Other ways to export* → **Download as a Research Session Record**. In the Lab: **Research Interaction** → *Research conversation* → **Import** → choose the `.spl-record.json` file → **Read it** → **Add as a new conversation**.
 10. In the Lab, open **Claim History**: your claim is listed with its developments. The conversation appears in the Methods Report (section 2.8 and Appendix H), with its provenance.
 
-Shortcut for a finished conversation: select it in ChatGPT and copy it, then, in an open session, use **Paste a whole conversation you copied** → **Preview the turns** → **Add these N turns**. ChatGPT's copies usually include "You said:" and "ChatGPT said:", which the Companion uses to separate the turns.
+For a finished conversation, A is quicker.
 
-### B. Claude, from the official export
+### C. Claude or ChatGPT, from the official export
 
 1. In Claude: **Settings → Privacy → Export data** (the menu names are Anthropic's and may change). Claude emails you a download link. Download the ZIP file.
-2. In the Companion, without an open session, go to **2. Import from an official data export**, choose the ZIP file, type words from the conversation's title or text in **Search**, tick the conversations you need, and choose **Import the selected conversations**. Nothing else in the file is kept.
+2. In the Companion, open **Import Official Data Export** and choose the ZIP file. Type words from a conversation's title or text in **Search**, tick the conversations you need, and choose **Import selected conversations**. Or choose **Select all**, or **Import all conversations**: an export usually contains every conversation in your account, including unrelated or sensitive ones, so you are asked once to confirm. Imports run in batches of ten, with progress; **Cancel** stops after the current batch, and importing again continues without adding any conversation twice. Conversations you do not import are not kept.
 3. Open each imported session from **Your sessions** (**Show**). Its turns carry Claude's own timestamps. Branches are kept where the export links the messages; otherwise the panel says the order was taken as listed.
-4. Mark claims, redact, approve and export as in A7–A9.
+4. Mark claims, redact, approve and export as in B7–B9.
 
 ChatGPT's export works the same way: **Settings → Data controls → Export data**, then choose the ZIP file in the Companion.
 
-For Claude conversations you document as you go, add turns by selecting or pasting them (A4–A6). Copies of a whole Claude conversation may not include speaker labels; if the preview finds no turns, add turns one by one or use the export.
+
 
 ### Optional: transfer to a local copy of the Lab (before the merge)
 
@@ -81,7 +103,7 @@ py -m http.server 8765
 
 ## Students
 
-- Choose **A teaching activity**, enter the activity identifier and your student identifier, and document the conversation either way.
+- Choose **A teaching activity**, enter the activity identifier and your student identifier, and import the entire conversation for the activity (A), or add its turns.
 - Before submitting: review, redact, approve, and download one session's record. In Teaching Mode (Student view): **My research interaction → Research interaction → Import a Research Session Record file**. Then export your submission as your instructor asks.
 - Nothing reaches your instructor unless you submit it.
 
@@ -93,7 +115,10 @@ py -m http.server 8765
 | "Selected text waiting" appears | No session was open. Open or resume a session, then choose **Add it to this session**. |
 | "Already in the session" | The same text with the same role is already there. Nothing is wrong. |
 | A session shows "paused" after reopening Chrome | Chrome was closed while it was open. The interruption is recorded. Choose **Resume**. |
-| The pasted conversation shows "No turns were found" | The copy has no speaker labels. Add turns one by one, or use the export. |
+| The preview says no prompts or responses could be identified | The copy has no speaker labels. Mark each section under **Sections to check**, or use the official export. |
+| "This conversation was already imported" | The same paste is already a session. Nothing was added. |
+| The totals in the preview are wrong | Do not import. Report the service, the method shown and the totals (not the content). Use the export, or Add Individual Turns. |
+| Import all was cancelled or interrupted | Those imported are complete. Choose Import all again: nothing is added twice. |
 | The export shows "No conversations were found" | Choose the ZIP file from ChatGPT or Claude, or the `conversations.json` inside it. Gemini exports are not supported (COMPATIBILITY.md). |
 | The Lab does not open the `.spl-companion.json` file | The published Lab reads it once the extension branch is merged. Until then, use **Download as a Research Session Record**. |
 | Transfer: "The Research Companion did not answer" | Check the session is approved, then choose Transfer again within ten minutes, or export a file. |

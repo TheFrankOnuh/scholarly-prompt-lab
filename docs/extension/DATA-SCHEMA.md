@@ -1,4 +1,4 @@
-# Data schema: SPL Research Companion 0.1.0
+# Data schema: SPL Research Companion 0.2.0
 
 ## 1. Session (inside the extension; `session.SCHEMA` = 1)
 
@@ -13,9 +13,9 @@
 | `teaching` | `{ activityId, studentIdentifier }` (teaching only) |
 | `status` | `recording` (shown as "open": the session accepts what the researcher adds), `paused` or `stopped` (shown as "closed", or "imported") |
 | `turns[]` | `{ turnId (T001…), key, parentKey, role (researcher, ai), text, fp, via (selection, paste, paste-conversation, export), pageUrl, pageTitle, observedAt, providerTime (export), onActivePath (export), model (export), status, editedFrom, regeneratedFrom, citations[], revisionOf, partialTexts[] }` |
-| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }` |
+| `source` | For a session from a data export: `{ kind: provider_export, provider, created, updated }`. For an entire conversation pasted by the researcher (0.2.0): `{ kind: pasted_conversation, platform, platformBasis (markers, labels or declared), method, original (the paste, unchanged), fingerprint (to refuse the same paste twice), flagged, corrected, notes[] }`. Its turns have `via: paste-conversation` and no time of their own. |
 | `gaps[]` | `{ after_turn, missing, reason, reported_by, resolved }` |
-| `events[]` | `recording_started`, `recording_paused`, `recording_resumed`, `recording_stopped`, `recording_interrupted`, `turn_removed_by_researcher`, `transferred`, … |
+| `events[]` | `conversation_imported` (0.2.0), `recording_started`, `recording_paused`, `recording_resumed`, `recording_stopped`, `recording_interrupted`, `turn_removed_by_researcher`, `transferred`, … |
 | `marks[]` | Claims: `{ id (CL-001…), turnId, text, exact, key, note, at, developments[{ type, turnId, note }] }` |
 | `annotations[]` | `{ id (AN-001…), turnId, text, at }` |
 | `declared` | `{ model, product, notes }`, as stated by the researcher |
@@ -31,7 +31,7 @@ Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purp
 ```json
 {
   "format": "spl-companion-transfer", "format_version": "1.0",
-  "companion_version": "0.1.0", "record_schema": "0.2", "exported_at": "…",
+  "companion_version": "0.2.0", "record_schema": "0.2", "exported_at": "…",
   "purpose": "research | teaching", "project_label": "…", "spl_project_id": "…",
   "teaching": { "activity_id": "…", "student_identifier": "…" } | null,
   "redacted": true, "reviewed_by_researcher": true, "approved_at": "…",
@@ -43,17 +43,17 @@ Version 1.1 replaces `record` and the per-session fields with `sessions[]` (purp
 
 | Record field | From the session |
 |---|---|
-| `record_type` | `transcript` (a copy of the conversation as the researcher added it), or `provider_export` for a session from a data export: then turns carry the service's timestamps and `provenance.origin: provider_recorded`, `model_name` is the export's model names, and `coverage.basis` is `provider_export` |
+| `record_type` | `transcript` (a copy of the conversation as the researcher added or pasted it), or `provider_export` for a session from a data export: then turns carry the service's timestamps and `provenance.origin: provider_recorded`, `model_name` is the export's model names, and `coverage.basis` is `provider_export` |
 | `protocol_version` | `null` (the SPL protocol is not assumed) |
-| `turns[]` | `turn_id`, `position`, `parent_id`, `role`, `kind: substantive`, `text` (redacted where accepted), `text_status: original`, `timestamp` (time added), `edited_from`, `regenerated_from`, `references`; `provenance: { origin: system_recorded, verification: unreviewed, source_ref: "SPL Research Companion 0.1.0; selected on the page and added by the researcher; <page>" }` |
-| `metadata.ai_provider`, `ai_product` | From the page address (`system_recorded`), or `unknown` with a reason |
+| `turns[]` | `turn_id`, `position`, `parent_id`, `role`, `kind: substantive`, `text` (redacted where accepted), `text_status: original`, `timestamp` (time added), `edited_from`, `regenerated_from`, `references`; `provenance: { origin: system_recorded, verification: unreviewed, source_ref: "SPL Research Companion 0.2.0; selected on the page and added by the researcher; <page>" }` (for a pasted conversation: "from a copy of the conversation pasted by the researcher", and `timestamp: null`) |
+| `metadata.ai_provider`, `ai_product` | From the page address (`system_recorded`), or `unknown` with a reason. For a pasted conversation: `ai_product` from the copy's speaker markers or labels (`system_recorded`), or as declared by the researcher (`researcher_reported`, `confirmation_required`); `ai_provider` is `unknown` |
 | `metadata.model_name` | Declared: `researcher_reported`, `confirmation_required`. Otherwise `unknown`: "never infers it" |
-| `metadata.message_timestamps` | States that times are when turns were added, not the service's own |
+| `metadata.message_timestamps` | States that times are when turns were added, not the service's own. For a pasted conversation: `unknown`, status `not_exposed` (a copy has none, and none are invented) |
 | `metadata.access_method`, `session_start`, `session_end` | Recorded by the Companion |
 | `gaps[]` | From pauses during which new turns appeared |
 | `coverage` | `partial` after a pause or interruption, otherwise `unknown`; basis `none`. Never `complete`. |
 | `claims[]` | `status: confirmed` (marked by the researcher); events `introduced` and the researcher's developments, origin `researcher_reported` |
-| `events[]` | The session's events and annotations, prefixed `companion_`: `session_opened`, `session_paused`, `session_resumed`, `session_closed`, `session_interrupted`, `conversation_pasted`, `imported_from_export`, `order_assumed`, `transferred`, … |
+| `events[]` | The session's events and annotations, prefixed `companion_`: `session_opened`, `session_paused`, `session_resumed`, `session_closed`, `session_interrupted`, `conversation_pasted`, `conversation_imported`, `imported_from_export`, `order_assumed`, `transferred`, … |
 | `notes` | How the record was made, what it does not establish, redactions, the teaching activity |
 
 `tests/companion.test.js` checks that every record built this way passes the Lab's own `validateRecord`.

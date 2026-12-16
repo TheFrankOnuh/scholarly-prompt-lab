@@ -4,16 +4,18 @@
 
 ## Summary
 
-The Research Companion is open-source scholarly software for documenting AI-assisted inquiry and preserving its provenance. It never captures anything automatically: you add each turn yourself, or import conversations you select from an official export. It keeps everything in your browser. It has no server, no account, no analytics, no advertising and no tracking. Information leaves your browser only when you export a file or transfer a session you have approved to Scholarly Prompt Lab.
+The Research Companion is open-source scholarly software for documenting AI-assisted inquiry and preserving its provenance. It never captures anything automatically: you paste a conversation you copied, add each turn yourself, or import conversations from an official export. It keeps everything in your browser. It has no server, no account, no analytics, no advertising and no tracking. Information leaves your browser only when you export a file or transfer a session you have approved to Scholarly Prompt Lab.
 
 ## What the Companion handles
 
-Nothing is captured automatically. When you add text to an open session, or import conversations you select from an AI service's official export, the Companion stores:
+Nothing is captured automatically. When you paste a conversation you copied, add text to an open session, or import conversations from an AI service's official export, the Companion stores:
 - the text you added (your prompt or the AI's response, or a whole conversation you copied and pasted), which may include personal information or the words of others if you add them;
-- when you import from an AI service's data export file: only the conversations you select in it, with the service's timestamps and model names. The file is read on your computer, and the other conversations in it are not kept;
+- when you import an entire conversation you pasted: the turns, and your original paste, unchanged, so that you can compare the turns with it. The original stays in your browser; it is not part of an exported record. The paste is read on your computer, and is never sent anywhere for parsing;
+- when you import from an AI service's data export file: only the conversations you choose to import from it (some, or all of them), with the service's timestamps and model names. The file is read on your computer, and the conversations you do not import are not kept;
 - the address and title of the page it came from, and the time you added it;
 - what you write in the Companion: session names, a project label, a declared AI model, notes, marked claims and their developments, annotations, redaction terms;
-- for teaching use, the activity identifier and student identifier you enter.
+- for teaching use, the activity identifier and student identifier you enter;
+- your choices of purpose, project, activity and student identifier, so that you do not have to enter them again. *Delete all sessions* removes them too.
 
 It also stores your acceptance of how the Companion works, which session is open, a selection waiting to be added, and a temporary transfer code.
 

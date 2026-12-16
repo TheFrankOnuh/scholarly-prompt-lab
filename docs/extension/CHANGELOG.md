@@ -1,5 +1,18 @@
 # Research Companion: version history
 
+## 0.2.0 (prepared for review, not published)
+
+- **Import Entire Conversation**, now the main way in and the first in the panel: copy a whole conversation, paste it once, check the preview (title, service, prompt and response totals, sections to check, destination project), and import every turn with one confirmation. Tested with synthetic copies of 10, 100, 500 and 1,000 interactions.
+- New paste reader (`src/shared/paste-reader.js`), on the device only: speaker markers in a formatted copy, then speaker labels in the text. Keeps wording, order, paragraphs, headings, lists, links, code (with indentation), tables, and TeX where the copy holds it. Never summarises, never invents timestamps, models or branches.
+- Uncertain sections are kept and flagged, never discarded; the researcher marks, merges or leaves out only those. The original paste is kept locally for comparison. The same paste is refused a second time.
+- **Official data export:** Select all, Deselect all, Import selected conversations, Import all conversations (one confirmation, with a warning about unrelated or sensitive conversations); batches with progress and Cancel; conversations already imported are never added twice, so importing again resumes.
+- Purpose, project and teaching activity are chosen once, above the three ways in, and kept.
+- **Add Individual Turns** is the third way in. The earlier "Paste a whole conversation" inside an open session is replaced by Import Entire Conversation.
+- Long sessions show their turns 25 at a time.
+- Scholarly Prompt Lab: Companion records and transfers can be added to an existing project or a new one, chosen during the import; duplicates are checked in the chosen project.
+- Package verifier reads the unpacked test build. No new permissions, no host permissions, no dependencies.
+
+
 ## 0.1.0 (prepared for review, not published)
 
 - First version. Manifest V3, Chrome 116 or later; side panel; four permissions; no host permissions; nothing captured automatically.

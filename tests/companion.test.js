@@ -8,7 +8,7 @@ const fs = require("node:fs");
 global.self = global.self || global;
 global.window = global.window || global;
 const root = path.join(__dirname, "..");
-for (const f of ["extension/src/shared/session.js", "extension/src/inactive/snapshot-merge.js", "extension/src/shared/redact.js", "extension/src/shared/record.js", "protocol.js"]) require(path.join(root, f));
+for (const f of ["extension/src/shared/paste-reader.js", "extension/src/shared/session.js", "extension/src/inactive/snapshot-merge.js", "extension/src/shared/redact.js", "extension/src/shared/record.js", "protocol.js"]) require(path.join(root, f));
 const S = global.self.SPLC.session, R = global.self.SPLC.record, X = global.self.SPLC.redact, P = global.self.LAB_PROTOCOL;
 const AT = "2026-12-15T10:00:00.000Z";
 const at = (m) => new Date(Date.parse(AT) + m * 60000).toISOString();
@@ -242,4 +242,78 @@ test("the package leaves out the inactive capture logic, and no extension page l
   assert.ok(!/inactive/.test(html) && !/inactive/.test(bg));
   assert.match(fs.readFileSync(path.join(root, "tools", "package-extension.mjs"), "utf8"), /src\/inactive\//);
   assert.equal(global.self.SPLC.session.merge, undefined, "the session module has no page-snapshot merge");
+});
+
+/* ---------- 0.2.0: Import Entire Conversation ---------- */
+const PR = global.self.SPLC.paste;
+// a synthetic conversation in the plain-text shape of a ChatGPT copy, with page clutter before it
+function syntheticCopy(n) {
+  const parts = ["Synthetic sidebar item", "Another synthetic sidebar item"];
+  for (let i = 1; i <= n; i++) {
+    parts.push("You said:", "Synthetic question " + i + ": compare DOC-01 and DOC-02, quoting each.");
+    parts.push("ChatGPT said:", "## Answer:", "Synthetic response " + i + " (illustrative). Question: is this a label? It is not.", "", "- point one", "- point two", "", "See Smith (2020), https://doi.org/10.0000/synthetic." + i);
+  }
+  return parts.join("\n");
+}
+
+test("an entire pasted conversation: every prompt and response, in order, with nothing rewritten; clutter kept and flagged", () => {
+  const r = PR.fromText(syntheticCopy(10));
+  assert.equal(r.counts.prompts, 10); assert.equal(r.counts.responses, 10);
+  assert.equal(r.turns[0].role, "unknown"); assert.deepEqual(r.flagged, [0], "the text before the first label is kept and flagged");
+  assert.equal(r.platform, "ChatGPT");
+  assert.match(r.turns[2].text, /^## Answer:\nSynthetic response 1 \(illustrative\)\. Question: is this a label\? It is not\.\n\n- point one\n- point two\n\nSee Smith \(2020\), https:\/\/doi\.org\/10\.0000\/synthetic\.1$/, "headings, lists, citations and links are kept word for word");
+  const final = PR.applyCorrections(r.turns, {}).filter((t) => t.role !== "unknown");
+  const s = fresh();
+  S.fromPaste(s, final, { platform: r.platform, platformBasis: "labels", method: r.method, original: "x", fingerprint: PR.fingerprint("x"), flagged: 1, corrected: 0 }, at(1));
+  assert.equal(s.turns.length, 20); assert.equal(s.status, "stopped");
+  assert.equal(s.turns[1].parentKey, s.turns[0].key);
+  const rec = R.build(s);
+  assert.deepEqual(P.validateRecord(rec), []);
+  assert.ok(rec.turns.every((t) => t.timestamp === null), "no timestamps are invented");
+  assert.equal(rec.metadata.model_name.assertions[0].status, "unknown", "no model is invented");
+  assert.equal(rec.metadata.ai_product.assertions[0].value, "ChatGPT");
+  assert.match(rec.notes, /nothing was summarised or rewritten/);
+});
+
+test("repeated questions are kept: a conversation may ask the same thing twice", () => {
+  const r = PR.fromText("User: Same question\nAssistant: First answer\nUser: Same question\nAssistant: Second answer");
+  const s = fresh(); S.fromPaste(s, r.turns, {}, at(1));
+  assert.equal(s.turns.length, 4);
+});
+
+test("labels: the strongest kind present is used; headings inside a response are not taken for speakers", () => {
+  const r = PR.fromText("You said:\nWhat is the answer?\nChatGPT said:\nAnswer:\nIt depends.\nUser:\nnot a label in a ChatGPT copy");
+  assert.equal(r.turns.length, 2);
+  assert.match(r.turns[1].text, /Answer:\nIt depends\.\nUser:/);
+  const inline = PR.fromText("Human: first\nAssistant: second\nHuman: third\nAssistant: fourth");
+  assert.deepEqual(inline.turns.map((t) => t.role), ["researcher", "ai", "researcher", "ai"]);
+});
+
+test("uncertain speakers: flagged, never dropped silently, and correctable without reviewing the rest", () => {
+  const none = PR.fromText("A copy with no speaker labels at all.\n\nSecond paragraph.");
+  assert.equal(none.turns.length, 1); assert.equal(none.turns[0].role, "unknown"); assert.match(none.turns[0].reason, /No speaker labels/);
+  const same = PR.fromText("User: one\nUser: two\nAssistant: three");
+  assert.deepEqual(same.flagged, [1], "two turns by the same speaker are flagged");
+  assert.deepEqual(PR.applyCorrections(same.turns, { 1: "merge" }).map((t) => t.text), ["one\n\ntwo", "three"]);
+  assert.deepEqual(PR.applyCorrections(same.turns, { 1: "ai" }).map((t) => t.role), ["researcher", "ai", "ai"]);
+  assert.equal(PR.applyCorrections(same.turns, { 1: "exclude" }).length, 2);
+});
+
+test("version indicators are noted: a copy holds only the version shown, and no branch is invented", () => {
+  const r = PR.fromText("You said:\nQ\nChatGPT said:\n2/2\nA");
+  assert.ok(r.notes.some((n) => /only the version shown/.test(n)));
+});
+
+test("1,000 interactions with long responses are read quickly, and stay valid", () => {
+  const long = "Synthetic paragraph with a citation (Doe 2021, https://example.org/synthetic) and notation $E = mc^2$. ".repeat(40);
+  const parts = [];
+  for (let i = 1; i <= 1000; i++) parts.push("You said:", "Synthetic prompt " + i, "ChatGPT said:", long + i);
+  const text = parts.join("\n");
+  const t0 = Date.now(); const r = PR.fromText(text); const ms = Date.now() - t0;
+  assert.equal(r.counts.prompts, 1000); assert.equal(r.counts.responses, 1000);
+  assert.ok(ms < 3000, "read in " + ms + " ms");
+  const s = fresh(); S.fromPaste(s, r.turns, { original: text, fingerprint: PR.fingerprint(text) }, at(1));
+  assert.equal(s.turns.length, 2000);
+  assert.deepEqual(P.validateRecord(R.build(s)), []);
+  assert.ok(text.length > 4e6, "about " + Math.round(text.length / 1e6) + " million characters");
 });

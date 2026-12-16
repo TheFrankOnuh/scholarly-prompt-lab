@@ -1391,6 +1391,7 @@
     if (!recs.length || recs.some(function (r) { return !r || r.format !== RECORD_FORMAT; })) return { error: "This Research Companion file holds no Research Session Record." };
     var each = Array.isArray(o.sessions) ? o.sessions : [];
     return { record: recs[0], records: recs, meta: { companionVersion: str(o.companion_version), purpose: str(o.purpose || (each[0] && each[0].purpose)), teaching: o.teaching || null,
+      projectLabel: str(o.project_label || (each[0] && each[0].project_label)),
       redacted: o.records ? each.some(function (x) { return x && x.redacted; }) : !!o.redacted, reviewed: o.records ? each.length === recs.length && each.every(function (x) { return x && x.reviewed_by_researcher; }) : !!o.reviewed_by_researcher, exportedAt: str(o.exported_at) } };
   }
   function metadataCsv(conv) {

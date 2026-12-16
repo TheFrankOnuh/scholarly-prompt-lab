@@ -2,7 +2,7 @@
 
 *The prompt as method.*
 
-Open-source scholarly software (a Chrome extension, Manifest V3) for documenting AI-assisted inquiry and preserving its research provenance, for examination in Scholarly Prompt Lab. Researchers add each turn themselves, or import conversations they select from an official ChatGPT or Claude export. Nothing is captured automatically. It documents; the Lab examines. Free; local-first.
+Open-source scholarly software (a Chrome extension, Manifest V3) for documenting AI-assisted inquiry and preserving its research provenance, for examination in Scholarly Prompt Lab. Researchers paste an entire conversation they copied and import every turn with one confirmation, import conversations from an official ChatGPT or Claude export, or add individual turns. Nothing is captured automatically. It documents; the Lab examines. Free; local-first.
 
 | Document | Contents |
 |---|---|
@@ -16,7 +16,7 @@ Open-source scholarly software (a Chrome extension, Manifest V3) for documenting
 | [INTEGRATION.md](INTEGRATION.md) | Into Research Mode and Teaching Mode |
 | [TESTING.md](TESTING.md) | Tests and results, and what was not tested |
 | [ACCEPTANCE-TEST.md](ACCEPTANCE-TEST.md) | Windows acceptance test checklist |
-| [GUIDES.md](GUIDES.md) | Installing on Windows; an end-to-end workflow with ChatGPT and Claude; guides for researchers, instructors and students; troubleshooting |
+| [GUIDES.md](GUIDES.md) | Installing on Windows (direct download of the test package); Import Entire Conversation; workflows with ChatGPT and Claude; guides for researchers, instructors and students; troubleshooting |
 | [SUBMISSION-GUIDE.md](SUBMISSION-GUIDE.md) | Step-by-step Chrome Web Store submission |
 | [HOSTING.md](HOSTING.md) | Why GitHub Pages is sufficient, and what it costs |
 | [provider-requests/](provider-requests/README.md) | Draft requests to OpenAI and Anthropic (not sent) |

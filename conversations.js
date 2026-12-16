@@ -1466,6 +1466,41 @@
       return list.find((x) => (x.conversation_id || x.id || x.uuid) === pc.id && (x.title || x.name || "Untitled conversation") === pc.title) || null;
     } catch (e) { return null; }
   }
+  // Where Companion records go: the open project (the default), another existing project, or a new one. The project
+  // named in the Companion is suggested when one of that name exists. Nothing in any project is overwritten.
+  function projectPicker(label, onChange) {
+    const PJ = window.LAB_PROJECTS, store = window.LAB_STORE;
+    let list = [];
+    try { list = PJ && store ? PJ.make(store).list() : []; } catch (e) { list = []; }
+    const here = projectId();
+    const match = label ? list.find((p) => p.name.trim().toLowerCase() === label.trim().toLowerCase()) : null;
+    const sel = el("select", { id: "ciProject" });
+    list.forEach((p) => add(sel, el("option", { value: p.id, text: p.name + (p.id === here ? " (open now)" : "") })));
+    add(sel, el("option", { value: "__new", text: "A new project…" }));
+    sel.value = match ? match.id : here;
+    const name = el("input", { id: "ciProjectName", value: label || "", placeholder: "Name of the new project" });
+    const nameRow = field("ciProjectName", "Name of the new project", name);
+    nameRow.hidden = true;
+    sel.addEventListener("change", () => { nameRow.hidden = sel.value !== "__new"; if (onChange) onChange(sel.value); });
+    return {
+      value: () => sel.value,
+      el: el("div", {}, [field("ciProject", "Add to project", sel, "Your existing projects and their records are never changed by an import."), nameRow]),
+      async target() {
+        if (sel.value !== "__new") return { id: sel.value, name: (list.find((p) => p.id === sel.value) || {}).name || "", isNew: false };
+        const r = PJ.make(store).create(name.value.trim() || label || "Imported conversations", {});
+        if (!r.ok) throw new Error("The new project could not be created: browser storage refused it.");
+        return { id: r.id, name: name.value.trim() || label || "Imported conversations", isNew: true };
+      }
+    };
+  }
+  // saves a conversation into the chosen project; a project that is not open keeps it out of the open list
+  async function saveInto(c, art, pid) {
+    c.projectId = pid; if (art) art.projectId = pid;
+    await save(c, art);
+    if (pid !== projectId()) convs = convs.filter((x) => x.id !== c.id);
+  }
+  async function existingIn(pid) { return pid === projectId() ? convs : (await byIndex("conversations", "projectId", pid)).map((x) => normaliseConv(x, pid)).filter(Boolean); }
+  const sameTurns = (x, c) => x.sessionId === c.sessionId && x.turns.length === c.turns.length && x.turns.every((t, i) => t.role === c.turns[i].role && t.text === c.turns[i].text);
   // companion: what the SPL Research Companion says about the record; done(result): told what happened (a transfer acknowledges it)
   function reviewCanonical(obj, raw, companion, done) {
     const body = $("ciBody"); body.replaceChildren();
@@ -1473,7 +1508,7 @@
     const finish = (result) => { if (done) { try { done(result); } catch (e) { /* ignore */ } done = null; } };
     dlgImport.addEventListener("close", () => finish("cancelled"), { once: true });
     add(body, el("h2", { id: "ciTitle", text: companion ? "A record from the SPL Research Companion" : "A Research Session Record" }));
-    if (companion) add(body, el("div", { class: "notice" }, [el("p", { text: "Recorded with the Research Companion " + (companion.companionVersion || "") + (companion.exportedAt ? ", exported " + niceTime(companion.exportedAt) : "") + ". The researcher added each turn by selecting or pasting it; the record documents the interaction and does not establish who wrote a prompt or which model answered." + (companion.redacted ? " Some terms were redacted before export." : "") + (companion.reviewed ? " The researcher reviewed and approved it before export." : " It was not marked as reviewed.") }),
+    if (companion) add(body, el("div", { class: "notice" }, [el("p", { text: "Recorded with the Research Companion " + (companion.companionVersion || "") + (companion.exportedAt ? ", exported " + niceTime(companion.exportedAt) : "") + ". The researcher added each turn by selecting or pasting it, pasted a conversation they copied, or imported it from the service's official data export, as the record's provenance says; the record documents the interaction and does not establish who wrote a prompt or which model answered." + (companion.redacted ? " Some terms were redacted before export." : "") + (companion.reviewed ? " The researcher reviewed and approved it before export." : " It was not marked as reviewed.") }),
       companion.purpose === "teaching" && companion.teaching ? el("p", { class: "hint", text: "Made for teaching activity " + (companion.teaching.activity_id || "(not named)") + ". To submit it for that activity, import it in Teaching Mode, under Research interaction." }) : null]));
     if (r.errors) { add(body, el("div", { class: "notice warn" }, [el("strong", { text: "This record does not meet the schema, so it was not imported:" }), listOf(r.errors.slice(0, 30))]), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); finish("not imported: the record does not meet the schema"); return; }
     const c = r.conv;
@@ -1487,16 +1522,39 @@
       return;
     }
     if (same.length) add(body, el("div", { class: "notice warn" }, [el("p", { text: "This project already has a conversation with the same session identifier (" + c.sessionId + "): “" + same[0].title + "”. Its turns differ. Adding this record creates a second, separate conversation; the existing one is not changed." })]));
-    add(body, el("div", { class: "actions" }, [btn("Add as a new conversation", async () => {
-      const art = await makeArtefact(c, raw, companion ? "companion_record" : "research_session_record");
-      c.artefacts = [art.id];
-      c.events.push({ type: "record_imported", at: now(), detail: companion ? "Record from the SPL Research Companion " + (companion.companionVersion || "") : "Research Session Record (JSON)", lab_version: A.VERSION });
-      save(c, art).then(() => { closeDialog(dlgImport); select(c.id); renderStudy(); say("Conversation added from the record."); finish("added as a new conversation"); window.LAB_USAGE && window.LAB_USAGE("research-conversation-imported"); if (companion) window.LAB_USAGE && window.LAB_USAGE("companion-record-imported"); }, (e) => { say(failMessage(e)); finish("failed: " + failMessage(e)); });
+    // with a choice of project, whether the record is already in the chosen one is shown before anything is added
+    const twinNote = el("div", {});
+    let addOne = null;
+    const checkTwin = async (pid) => {
+      const twin = pid === "__new" || pid === projectId() ? null : (await existingIn(pid)).find((x) => sameTurns(x, c));
+      twinNote.replaceChildren(...(twin ? [el("p", { class: "notice", text: "This record is already in that project, as “" + twin.title + "”, with the same turns. Nothing will be added there." })] : []));
+      if (addOne) addOne.disabled = !!twin;
+    };
+    const picker = companion ? projectPicker(companion.projectLabel, checkTwin) : null;
+    if (picker) add(body, picker.el, twinNote);
+    add(body, el("div", { class: "actions" }, [addOne = btn("Add as a new conversation", async () => {
+      try {
+        const dest = picker ? await picker.target() : { id: projectId(), name: "", isNew: false };
+        if (dest.id !== projectId()) {
+          const twin = (await existingIn(dest.id)).find((x) => sameTurns(x, c));
+          if (twin) { say("This record is already in “" + dest.name + "”. Nothing was added."); finish("already in the project: nothing added"); closeDialog(dlgImport); return; }
+        }
+        const art = await makeArtefact(c, raw, companion ? "companion_record" : "research_session_record");
+        c.artefacts = [art.id];
+        c.events.push({ type: "record_imported", at: now(), detail: companion ? "Record from the SPL Research Companion " + (companion.companionVersion || "") : "Research Session Record (JSON)", lab_version: A.VERSION });
+        await saveInto(c, art, dest.id);
+        closeDialog(dlgImport);
+        if (dest.id === projectId()) { select(c.id); renderStudy(); say("Conversation added from the record."); }
+        else say("Conversation added to the project “" + dest.name + "”. Open that project from the Project menu to work on it.");
+        finish("added as a new conversation" + (dest.id === projectId() ? "" : " to project “" + dest.name + "”"));
+        window.LAB_USAGE && window.LAB_USAGE("research-conversation-imported"); if (companion) window.LAB_USAGE && window.LAB_USAGE("companion-record-imported");
+      } catch (e) { say(failMessage(e)); finish("failed: " + failMessage(e)); }
     }, ""), cancelBtn(dlgImport)]));
+    if (picker) checkTwin(picker.value());
   }
   // Several conversations the researcher selected in the Research Companion: each is shown, an identical one already
   // in the project is not added again, and nothing existing is changed. Only the listed conversations are added.
-  function reviewBundle(records, raw, companion, done) {
+  async function reviewBundle(records, raw, companion, done) {
     const body = $("ciBody"); body.replaceChildren();
     const finish = (result) => { if (done) { try { done(result); } catch (e) { /* ignore */ } done = null; } };
     dlgImport.addEventListener("close", () => finish("cancelled"), { once: true });
@@ -1507,24 +1565,45 @@
       const same = c.sessionId ? convs.find((x) => x.sessionId === c.sessionId && x.turns.length === c.turns.length && x.turns.every((t, i) => t.role === c.turns[i].role && t.text === c.turns[i].text)) : null;
       return { rec, c, same };
     });
-    const fresh = rows.filter((x) => x.c && !x.same);
+    // what is already in the destination project is shown, and not added again, whichever project is chosen
+    const list = el("ul", { class: "plain" });
+    const note = el("div", {});
+    const prog = el("p", { class: "hint", role: "status" });
+    let fresh = [];
+    const addBtn = btn("Add", () => {}, "");
+    const draw = async (pid) => {
+      const there = pid === "__new" ? [] : pid === projectId() ? convs : await existingIn(pid);
+      rows.forEach((x) => { x.same = x.c ? there.some((y) => sameTurns(y, x.c)) : false; });
+      fresh = rows.filter((x) => x.c && !x.same);
+      list.replaceChildren(...rows.map((x) => el("li", { text: x.error ? "Not readable: " + x.error : "“" + x.c.title + "”: " + plural(x.c.turns.length, "turn") + (x.same ? " · already in this project, will not be added again" : "") })));
+      note.replaceChildren(...(fresh.length ? [] : [el("p", { class: "notice", text: "Every conversation in this file is already in this project. Nothing will be added." })]));
+      addBtn.textContent = "Add " + plural(fresh.length, "conversation");
+      addBtn.disabled = !fresh.length;
+    };
+    const picker = projectPicker(companion.projectLabel, (pid) => { draw(pid); });
     add(body, el("h2", { id: "ciTitle", text: "Conversations from the SPL Research Companion" }),
-      el("p", { class: "hint", text: "Selected and approved by the researcher in the Research Companion " + (companion.companionVersion || "") + ". Each is added as a separate conversation of this project; nothing already here is changed." + (companion.redacted ? " Some terms were redacted before export." : "") }),
-      el("ul", { class: "plain" }, rows.map((x) => el("li", { text: x.error ? "Not readable: " + x.error : "“" + x.c.title + "”: " + plural(x.c.turns.length, "turn") + (x.same ? " · already in this project, will not be added again" : "") }))));
-    if (!fresh.length) { add(body, el("p", { class: "notice", text: "Every conversation in this file is already in this project. Nothing was added." }), el("div", { class: "actions" }, [cancelBtn(dlgImport)])); finish("all already in the project: nothing added"); return; }
-    add(body, el("div", { class: "actions" }, [btn("Add " + plural(fresh.length, "conversation"), async () => {
-      let n = 0;
-      for (const x of fresh) {
+      el("p", { class: "hint", text: "Selected and approved by the researcher in the Research Companion " + (companion.companionVersion || "") + ". Each is added as a separate conversation of the project you choose; nothing already there is changed." + (companion.redacted ? " Some terms were redacted before export." : "") }),
+      picker.el, list, note);
+    addBtn.addEventListener("click", async () => {
+      let n = 0, dest;
+      try { dest = await picker.target(); } catch (e) { say(failMessage(e)); return; }
+      const there = dest.isNew ? [] : dest.id === projectId() ? convs : await existingIn(dest.id);
+      const todo = rows.filter((x) => x.c && !there.some((y) => sameTurns(y, x.c)));
+      for (const x of todo) {
+        prog.textContent = "Adding " + (n + 1) + " of " + todo.length + "…";
         const art = await makeArtefact(x.c, JSON.stringify(x.rec), "companion_record");
         x.c.artefacts = [art.id];
         x.c.events.push({ type: "record_imported", at: now(), detail: "Record from the SPL Research Companion " + (companion.companionVersion || ""), lab_version: A.VERSION });
-        try { await save(x.c, art); n++; } catch (e) { say(failMessage(e)); }
+        try { await saveInto(x.c, art, dest.id); n++; } catch (e) { say(failMessage(e)); }
       }
-      closeDialog(dlgImport); if (fresh[0]) select(fresh[0].c.id); renderStudy();
-      say(plural(n, "conversation") + " added from the Research Companion.");
+      closeDialog(dlgImport);
+      if (dest.id === projectId()) { if (todo[0]) select(todo[0].c.id); renderStudy(); }
+      say(plural(n, "conversation") + " added from the Research Companion" + (dest.id === projectId() ? "." : " to the project “" + dest.name + "”. Open it from the Project menu."));
       window.LAB_USAGE && window.LAB_USAGE("companion-record-imported");
       finish("added " + plural(n, "conversation") + (rows.length > n ? "; " + (rows.length - n) + " not added" : ""));
-    }, ""), cancelBtn(dlgImport)]));
+    });
+    add(body, el("div", { class: "actions" }, [addBtn, cancelBtn(dlgImport)]), prog);
+    await draw(picker.value());
   }
   async function makeArtefact(c, raw, kind, name) {
     const art = { id: newId("AR-"), convId: c.id, projectId: projectId(), kind, importedAt: now(), size: raw.length, name: name || importFileName || "", text: raw };

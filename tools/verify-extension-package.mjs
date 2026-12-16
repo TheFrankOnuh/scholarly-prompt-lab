@@ -11,8 +11,11 @@ import { execFileSync } from "node:child_process";
 const zip = process.argv[2];
 if (!zip || !fs.existsSync(zip)) { console.error("usage: node tools/verify-extension-package.mjs <package.zip>"); process.exit(2); }
 const store = /-store\.zip$/.test(zip);
-const list = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).split("\n").filter(Boolean);
-const read = (f) => execFileSync("unzip", ["-p", zip, f], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const raw = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).split("\n").filter(Boolean);
+// the unpacked test build keeps every file inside one folder, to extract and load as it is
+const top = raw.every((f) => f.startsWith(raw[0].split("/")[0] + "/")) && !raw.includes("manifest.json") ? raw[0].split("/")[0] + "/" : "";
+const list = raw.map((f) => f.slice(top.length)).filter(Boolean);
+const read = (f) => execFileSync("unzip", ["-p", zip, top + f], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const problems = [], ok = [];
 const expect = (cond, good, bad) => (cond ? ok.push(good) : problems.push(bad));
 
@@ -28,7 +31,7 @@ expect(store ? JSON.stringify(matches) === JSON.stringify(["https://thefrankonuh
 expect(m.minimum_chrome_version && Number(m.minimum_chrome_version) >= 116, "Chrome " + m.minimum_chrome_version + " or later", "minimum Chrome version missing or below 116");
 expect((m.description || "").length <= 132, "description of " + (m.description || "").length + " characters (limit 132)", "description longer than 132 characters");
 
-const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt))$/i;
+const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip|paste-reader)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt))$/i;
 const stray = list.filter((f) => !f.endsWith("/") && !allowed.test(f));
 expect(!stray.length, list.length + " files, all expected", "unexpected files: " + stray.join(", "));
 expect(!list.some((f) => /inactive|test|node_modules|vendor|\.md$/i.test(f)), "no inactive capture logic, tests, documentation or third-party code", "package contains inactive, test, documentation or third-party files");

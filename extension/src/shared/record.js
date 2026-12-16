@@ -62,7 +62,7 @@
       var out = {
         turn_id: t.turnId, position: i + 1, parent_id: t.parentKey && ids[t.parentKey] ? ids[t.parentKey] : null,
         role: t.role, kind: "substantive", text: red(t.text), text_status: "original",
-        timestamp: t.observedAt,
+        timestamp: t.via === "paste-conversation" ? null : t.observedAt,
         provenance: prov("system_recorded", { source_ref: src + "; " + how + (t.pageUrl ? "; " + t.pageUrl : ""), recorded_at: t.observedAt })
       };
       if (t.editedFrom) out.edited_from = t.editedFrom;
@@ -71,15 +71,20 @@
       return out;
     });
     var fromExport = s.source && s.source.kind === "provider_export";
+    var fromPaste = s.source && s.source.kind === "pasted_conversation";
+    var pastedPlatform = fromPaste && s.source.platform ? s.source.platform : "";
     var exportModels = fromExport ? s.turns.filter(function (t) { return t.model; }).map(function (t) { return t.model.value; }).filter(function (v, i, a) { return a.indexOf(v) === i; }) : [];
     var meta = {
-      ai_provider: svc.provider ? known(svc.provider, "system_recorded", "page address " + svc.host, s.createdAt) : unknown("The page address does not identify the AI service."),
-      ai_product: svc.product ? known(svc.product, "system_recorded", "page address " + svc.host, s.createdAt) : unknown("The page address does not identify the AI service."),
+      ai_provider: svc.provider ? known(svc.provider, "system_recorded", "page address " + svc.host, s.createdAt) : unknown(fromPaste ? "Not established from the pasted copy." : "The page address does not identify the AI service."),
+      ai_product: pastedPlatform ? (s.source.platformBasis === "declared"
+          ? { assertions: [{ value: pastedPlatform, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.createdAt }), reason: "Declared by the researcher when importing the pasted conversation." }] }
+          : known(pastedPlatform, "system_recorded", "identified from the speaker " + (s.source.platformBasis === "markers" ? "markers" : "labels") + " in the pasted copy", s.createdAt))
+        : svc.product ? known(svc.product, "system_recorded", "page address " + svc.host, s.createdAt) : unknown(fromPaste ? "Not established from the pasted copy." : "The page address does not identify the AI service."),
       model_name: exportModels.length ? known(exportModels.join("; "), "provider_recorded", "the service's data export", s.createdAt) : s.declared.model
         ? { assertions: [{ value: s.declared.model, status: "confirmation_required", provenance: prov("researcher_reported", { recorded_at: s.updatedAt }), reason: "Declared by the researcher in the Research Companion." }] }
         : (s.observedModel ? known(s.observedModel.value, "system_recorded", "shown on the page (" + s.observedModel.basis + ")", s.observedModel.at)
           : unknown("Not established: the Research Companion records a model only when the researcher declares it or the page itself names it, and never infers it.")),
-      message_timestamps: fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
+      message_timestamps: fromPaste ? unknown("Not available: a pasted copy of a conversation carries no timestamps, and the Companion does not invent them.", "not_exposed") : fromExport ? known("The AI service's own timestamps, from its data export.", "provider_recorded", "the service's data export", s.createdAt)
         : known("Times at which each turn was added to the Research Companion, not the AI service's own timestamps.", "system_recorded", src, s.createdAt),
       access_method: known("Web interface" + (svc.host ? " (" + svc.host + ")" : "") + ", documented with the SPL Research Companion browser extension.", "system_recorded", src, s.createdAt),
       session_start: known(s.createdAt, "system_recorded", src + "; start of recording, not of the conversation", s.createdAt)
@@ -88,7 +93,10 @@
     if (stopped) meta.session_end = known(stopped.at, "system_recorded", src + "; end of recording", stopped.at);
     var interrupted = s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) || s.gaps.length;
     var notes = [
-      fromExport ? "Taken with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from the AI service's own data export (" + str(s.source.provider) + "), chosen by the researcher. Timestamps and models are the service's."
+      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from an entire conversation the researcher copied and pasted (" + str(s.source.method) + "). The wording is as pasted; nothing was summarised or rewritten. No timestamps, models or branches are available from a copy, and none were added." +
+          (s.source.flagged ? " " + s.source.flagged + " section(s) could not be attributed to a speaker automatically; " + (s.source.corrected || 0) + " were corrected by the researcher, and the rest were left out of the turns but kept in the original paste." : "") +
+          (s.source.notes && s.source.notes.length ? " " + s.source.notes.join(" ") : "")
+        : fromExport ? "Taken with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from the AI service's own data export (" + str(s.source.provider) + "), chosen by the researcher. Timestamps and models are the service's."
         : "Recorded with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + "). The researcher added each turn deliberately, by selecting it on the page, or by pasting a turn or a copy of the conversation; the Companion did not read the page automatically.",
       "The record documents the interaction. It does not establish who wrote a prompt, what the AI system is, or whether the conversation shown is complete.",
       s.declared.notes ? "Researcher's note: " + s.declared.notes : "",

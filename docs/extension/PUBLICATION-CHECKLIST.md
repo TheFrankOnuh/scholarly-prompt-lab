@@ -13,8 +13,8 @@
 ## Package
 
 - [x] Manifest V3 (`extension/manifest.json`); `minimum_chrome_version` 116. The side panel API needs Chrome 114+, and `sidePanel.open()` was introduced in Chrome 116. Source: https://developer.chrome.com/docs/extensions/reference/api/sidePanel
-- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.1.0-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
-- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.1.0-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests, documentation or third-party code, no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
+- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.2.0-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
+- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.2.0-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests, documentation or third-party code, no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
 - [x] 128×128 icon in the package, with artwork 96×96 and 16 px transparent padding. Source: https://developer.chrome.com/docs/webstore/images
 - [x] No remote code: no `eval`, no remote scripts, CSP `script-src 'self'`; checked by `tests/companion.test.js`. Policy: https://developer.chrome.com/docs/webstore/program-policies/policies (remote hosted code).
 - [x] Narrowest permissions (PERMISSIONS.md). Same policy page: "Request access to the narrowest permissions necessary…".
@@ -24,7 +24,7 @@
 ## Store images (`docs/extension/store/`)
 
 - [x] Store icon 128×128 (`store-icon-128.png`).
-- [x] Screenshots 1280×800: "at least 1—and preferably the maximum allowed 5". Four provided, all synthetic content: `screenshot-1-document.png`, `-2-import.png`, `-3-claims.png`, `-4-review.png` (made by `tools/companion-store-assets.mjs` from the real extension). Source: images page above.
+- [x] Screenshots 1280×800: "at least 1—and preferably the maximum allowed 5". Four provided, all synthetic content: `screenshot-1-import-conversation.png`, `-2-import.png`, `-3-claims.png`, `-4-review.png` (made by `tools/companion-store-assets.mjs` from the real extension). Source: images page above.
 - [x] Small promotional image 440×280 (`promo-small-440x280.png`); marquee 1400×560 (`promo-marquee-1400x560.png`). Only "the store icon and at least one screenshot are mandatory". Source: images page above.
 - No AI provider's interface or logo appears in any image.
 
@@ -40,9 +40,12 @@
 >
 > It is designed for researchers, educators and students in the humanities and social sciences.
 >
-> Two ways to document a conversation
-> 1. As you go: open a session and add each prompt and complete response yourself. Select it and choose "Add selection to my session" from the right-click menu, or paste it, or paste a whole conversation you have copied. Nothing is captured automatically, and the Companion does not read web pages.
-> 2. From an official export: choose the data export file that ChatGPT or Claude lets you download, search it on your computer, and select the conversations you need. Only those are kept, with the service's own timestamps, models where the export gives them, and every edited prompt and regenerated response.
+> Three ways to document a conversation
+> 1. Import an entire conversation: copy the whole conversation in your AI service, paste it once, check the preview, and import every prompt and response with one click. Only sections that cannot be attributed with confidence are shown for you to check. The wording, links, lists, code, tables and formulas are kept as copied, and your original paste is kept for comparison. Timestamps and models are never invented.
+> 2. From an official export: choose the data export file that ChatGPT or Claude lets you download, search it on your computer, and import the conversations you select, or all of them. Each keeps the service's own timestamps, models where the export gives them, and every edited prompt and regenerated response.
+> 3. Individual turns: open a session and add the prompts and responses you choose, from the right-click menu or by pasting them.
+>
+> Nothing is captured automatically, and the Companion never reads web pages: it reads only what you paste or the file you choose, on your computer. It is not a monitoring tool.
 >
 > Then
 > • Mark knowledge claims for Claim History and record, in your own words, how they were challenged, revised or supported. The Companion never marks a claim as accepted, rejected or verified.
@@ -80,5 +83,5 @@ Fields from https://developer.chrome.com/docs/webstore/cws-dashboard-privacy:
 1. Approve the platform approach (COMPATIBILITY.md: deliberate capture only, recommended).
 2. Merge `feature/research-companion` (with `consolidation/audit`) so the privacy policy URL and the Lab's transfer support are live.
 3. Register the developer account and pay the fee.
-4. Upload `dist/spl-research-companion-0.1.0-store.zip`, the listing text, the images and the privacy answers above.
+4. Upload `dist/spl-research-companion-0.2.0-store.zip`, the listing text, the images and the privacy answers above.
 5. After publication, add the store's extension identifier to the documentation. The Lab does not need it: the Companion passes its identifier when it opens the Lab.

@@ -122,6 +122,28 @@
     return { added: added, duplicates: duplicates, skipped: skipped };
   }
 
+  // An entire conversation the researcher copied and pasted, read by paste-reader.js and confirmed once: every prompt
+  // and response becomes a turn, in order, with nothing rewritten. Repeated text is kept (a researcher may ask the same
+  // question twice). No timestamps, models or branches are invented. The original paste is kept with the session.
+  // meta: { platform, platformBasis ("labels" | "markers" | "declared" | ""), method, original, fingerprint, flagged, corrected, notes }
+  function fromPaste(s, turns, meta, at) {
+    var now = at || new Date().toISOString(), parentKey = null;
+    (turns || []).forEach(function (t, i) {
+      var text = normal(t.text);
+      if (!text || (t.role !== "researcher" && t.role !== "ai")) return;
+      var nt = addTurn(s, { role: t.role }, text, "paste:" + (i + 1), parentKey, now);
+      nt.via = "paste-conversation";
+      parentKey = nt.key;
+    });
+    s.source = { kind: "pasted_conversation", platform: str(meta && meta.platform), platformBasis: str(meta && meta.platformBasis), method: str(meta && meta.method),
+      original: str(meta && meta.original), fingerprint: str(meta && meta.fingerprint), flagged: (meta && meta.flagged) || 0, corrected: (meta && meta.corrected) || 0, notes: (meta && meta.notes) || [] };
+    s.status = "stopped";
+    s.events.push({ type: "conversation_imported", at: now, detail: "Entire conversation imported from a copy pasted by the researcher: " + s.turns.length + " turns (" + str(meta && meta.method) + ")" +
+      ((meta && meta.flagged) ? "; " + meta.flagged + " flagged section(s), " + ((meta && meta.corrected) || 0) + " corrected by the researcher" : "") + "." });
+    s.updatedAt = now;
+    return { added: s.turns.length };
+  }
+
   // A conversation from the AI service's own data export (read by SPL's readProviderExport). Every turn, branches
   // included, keeps the service's own timestamp and, where the export names it, the model. The session is closed:
   // it documents a past conversation, not a recording.
@@ -205,5 +227,5 @@
   root.SPLC = root.SPLC || {};
   root.SPLC.session = { _internal: { addTurn: addTurn, findTurn: findTurn, mergeExtras: mergeExtras, fp: fp, normal: normal, str: str }, SCHEMA: SCHEMA, create: create, counts: counts, pause: pause, resume: resume, stop: stop, interruption: interruption,
     noteExcludedDuringPause: noteExcludedDuringPause, markClaim: markClaim, addDevelopment: addDevelopment, DEVELOPMENTS: DEVELOPMENTS, annotate: annotate,
-    removeTurn: removeTurn, addManual: addManual, addConversation: addConversation, fromExport: fromExport, newSessionId: newSessionId, fp: fp, normal: normal };
+    removeTurn: removeTurn, addManual: addManual, addConversation: addConversation, fromExport: fromExport, fromPaste: fromPaste, newSessionId: newSessionId, fp: fp, normal: normal };
 })(typeof self !== "undefined" ? self : globalThis);

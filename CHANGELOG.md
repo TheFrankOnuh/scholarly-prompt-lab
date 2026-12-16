@@ -38,6 +38,7 @@ To cite the Lab, use the DOI that always opens the latest version: [10.5281/zeno
 
 **SPL Research Companion** (on the branch `feature/research-companion`)
 - Reads files from the Research Companion browser extension (`spl-companion-transfer` 1.0 for one session, 1.1 for several) in Research Interaction and in Teaching Mode, and receives sessions the researcher has approved and chosen to transfer, after review. The same record is never added twice, and nothing is overwritten. See [docs/extension/](docs/extension/README.md).
+- Companion records and transfers can be added to the open project, another existing project, or a new project created during the import; duplicates are checked in the chosen project (Research Companion 0.2.0).
 - Optional, off by default: anonymous counts of ten features used, with nothing but the feature's name ([docs/extension/ANALYTICS.md](docs/extension/ANALYTICS.md)).
 
 **Tests**: new unit tests for storage and the renaming; new browser checks for storage, Research Mode navigation and Research Mode accessibility (axe-core: no violations).

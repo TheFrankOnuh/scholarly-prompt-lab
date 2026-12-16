@@ -36,11 +36,13 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
   await panel.waitForTimeout(200);
   check('Continue needs the box ticked', /Tick the box first/.test(await panel.textContent('#status')));
   await panel.check('#consentBox'); await panel.click('text=Continue');
-  await panel.waitForSelector('text=Open a session');
+  await panel.waitForSelector('#pasteBox');
+  check('the three ways in, in order', (await panel.locator('h2#way1, summary.way-title').allTextContents()).join('|') === 'Import Entire Conversation|Import Official Data Export|Add Individual Turns');
 
   /* start: recording indicator */
+  await panel.click('summary:has-text("Add Individual Turns")');
   await panel.fill('#stTitle', 'Synthetic session (illustrative)');
-  await panel.click('text=Open a session');
+  await panel.click('button:has-text("Open a session")');
   await panel.waitForSelector('#indicator.open');
   check('the open-session indicator is shown in the panel, without suggesting automatic recording', /Session open: Synthetic session/.test(await panel.textContent('#indicator')) && !/record/i.test(await panel.textContent('#indicator')));
   check('and on the toolbar', (await badge()) === 'OPEN');
@@ -164,23 +166,23 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
     q: { id: 'q', parent: 'r', children: ['b1'], message: { author: { role: 'user' }, create_time: 1765700010, content: { content_type: 'text', parts: ['A recipe question.'] }, metadata: {} } },
     b1: { id: 'b1', parent: 'q', children: [], message: { author: { role: 'assistant' }, create_time: 1765700020, content: { content_type: 'text', parts: ['A recipe answer.'] }, metadata: {} } } } });
   fs.writeFileSync(expFile, JSON.stringify(exp));
+  await p2.click('summary:has-text("Import Official Data Export")');
   await p2.setInputFiles('#exFile', expFile); await p2.waitForSelector('#exList');
   check('the export lists every conversation, and imports nothing yet', (await p2.locator('#exList li').count()) === 2 && /Nothing has been imported yet/.test(await p2.textContent('#exOut')));
   await p2.fill('#exSearch', 'regenerated'); await p2.waitForTimeout(150);
   check('it is searched locally, in titles and messages', (await p2.locator('#exList li').count()) === 1 && /1 of 2 match/.test(await p2.textContent('#exOut')));
   await p2.check('#ex-0');
-  await p2.click('text=Import the selected conversations'); await p2.waitForTimeout(400);
+  await p2.click('text=Import selected conversations'); await p2.waitForTimeout(400);
   check('only the selected conversation is imported', /1 conversation imported/.test(await p2.textContent('#status')) && !/Unrelated synthetic/.test(await p2.textContent('main')));
   check('a session is created from the data export, with its branch', /Synthetic exported conversation/.test(await p2.textContent('main')) && /regenerated from T002/.test(await p2.textContent('main')));
   const ex = await sw.evaluate(async () => { const { activeId } = await chrome.storage.local.get('activeId'); return self.SPLC.record.build(await self.SPLC.db.get(activeId)); });
   check('its record keeps the service’s timestamps and model, and the Lab accepts it', ex.record_type === 'provider_export' && ex.metadata.model_name.assertions[0].value === 'synthetic-model-a' && P.validateRecord(ex).length === 0);
-  await p2.fill('#stTitle', 'Synthetic pasted conversation'); await p2.click('text=Open a session'); await p2.waitForSelector('#indicator.open');
-  await p2.click('summary:has-text("Paste a whole conversation")');
-  await p2.fill('#convText', 'You said:\nSynthetic prompt one.\nChatGPT said:\nSynthetic answer one.\nYou said:\nSynthetic prompt two.\nChatGPT said:\nSynthetic answer two.');
-  await p2.click('text=Preview the turns');
-  check('a pasted conversation is previewed before anything is added', /4 turns: 2 prompts and 2 responses/.test(await p2.textContent('#convPreview')) && /0 prompts/.test(await p2.textContent('.counts')));
-  await p2.click('text=Add these 4 turns'); await p2.waitForTimeout(400);
-  check('and added only when confirmed', /4 turns added/.test(await p2.textContent('#status')) && /2 prompts · 2 responses/.test(await p2.textContent('.counts')));
+  await p2.fill('#pasteBox', 'You said:\nSynthetic prompt one.\nChatGPT said:\nSynthetic answer one.\nYou said:\nSynthetic prompt two.\nChatGPT said:\nSynthetic answer two.');
+  await p2.waitForSelector('#pvTitle');
+  check('a pasted conversation is previewed before anything is added', /2 prompts and 2 responses/.test(await p2.textContent('#pastePreview')));
+  await p2.fill('#pvTitle', 'Synthetic pasted conversation');
+  await p2.click('#pastePreview button:has-text("Import Entire Conversation")'); await p2.waitForTimeout(400);
+  check('and imported with one confirmation', /Imported: 4 turns/.test(await p2.textContent('#status')) && /2 prompts · 2 responses/.test(await p2.textContent('.counts')));
 
   /* several selected sessions: exported as one file, and transferred together */
   await p2.check('#rvOk'); await p2.waitForTimeout(250);

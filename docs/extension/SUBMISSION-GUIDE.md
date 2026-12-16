@@ -12,7 +12,7 @@ node tools/package-extension.mjs --store
 ```
 
 ```bash
-node tools/verify-extension-package.mjs dist/spl-research-companion-0.1.0-store.zip
+node tools/verify-extension-package.mjs dist/spl-research-companion-0.2.0-store.zip
 ```
 
    Keep the SHA-256 printed; record it in the release notes.
@@ -27,7 +27,7 @@ node tools/verify-extension-package.mjs dist/spl-research-companion-0.1.0-store.
 
 ## 2. Create the item
 
-1. In the dashboard: **Add new item** → upload `dist/spl-research-companion-0.1.0-store.zip`.
+1. In the dashboard: **Add new item** → upload `dist/spl-research-companion-0.2.0-store.zip`.
 2. If the upload is refused, note the message and do not change the package by hand. Fix the source, then rebuild and verify it (step 2 above).
 
 ## 3. Store listing tab
@@ -38,7 +38,7 @@ node tools/verify-extension-package.mjs dist/spl-research-companion-0.1.0-store.
 | Category | Education |
 | Language | English |
 | Store icon | `docs/extension/store/store-icon-128.png` |
-| Screenshots († at least 1, up to 5, 1280×800) | `screenshot-1-document.png`, `screenshot-2-import.png`, `screenshot-3-claims.png`, `screenshot-4-review.png` |
+| Screenshots († at least 1, up to 5, 1280×800) | `screenshot-1-import-conversation.png`, `screenshot-2-import.png`, `screenshot-3-claims.png`, `screenshot-4-review.png` |
 | Small promo tile († 440×280) | `promo-small-440x280.png` |
 | Marquee († 1400×560, optional) | `promo-marquee-1400x560.png` |
 | Official URL / homepage | https://thefrankonuh.github.io/scholarly-prompt-lab/ |

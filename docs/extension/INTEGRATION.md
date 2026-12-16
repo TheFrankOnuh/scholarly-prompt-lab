@@ -7,13 +7,14 @@ The Companion documents; the Lab examines. A Companion record enters the Lab in 
 **By transfer.** In the Companion: approve the session, then choose *Transfer to Scholarly Prompt Lab*.
 1. The Lab opens on Research Interaction.
 2. It asks the Companion for the approved session and shows it for review: what the Companion is, how the record was made, and whether it was redacted.
-3. Choose **Add as a new conversation** to add it to the open project, or Cancel. The Companion is told which.
+3. Under **Add to project**, choose the project: the open one, another of your projects, or **A new project…** (named after the project you entered in the Companion). A project whose name matches the Companion's project is chosen for you. The Lab says if the record is already in the chosen project.
+4. Choose **Add as a new conversation**, or Cancel. The Companion is told which. Existing projects and records are never changed.
 
-**Several at once.** Tick sessions under *Your sessions* and choose **Export the selected sessions** (one file) or **Transfer the selected sessions**. The Lab lists them, marks any already in the project, and adds the others when you choose.
+**Several at once.** Tick sessions under *Your sessions* and choose **Export the selected sessions** (one file) or **Transfer the selected sessions**. The Lab lists them, with the same choice of project, marks any already in the chosen project, and adds the others when you choose.
 
 **By file.** In the Companion, download the research record. In the Lab: Research Interaction → Research conversation → Import → choose the `.spl-companion.json` file → Read it. (The Lab reads this wrapper from version 1.12.0 with the extension's integration. *Other ways to export → Download as a Research Session Record* gives the record alone, which every Lab from 1.8.0 opens.)
 
-**Duplicates and overwriting.** The same record again is recognised ("already in this project … Nothing was added"). A different record with the same session identifier is added as a second conversation, after a warning. An existing conversation is never changed.
+**Duplicates and overwriting.** The same record again is recognised in the chosen project ("already in this project … Nothing was added"). A different record with the same session identifier is added as a second conversation, after a warning. An existing conversation is never changed.
 
 **Then, in the Lab:**
 - Claim History shows the claims marked in the Companion as CL-001…, introduced at their turn, with the developments the researcher recorded. The project-level Claim History lists them with the claims of every other conversation.
