@@ -1,0 +1,53 @@
+# Acceptance test: SPL Research Companion 0.1.0 on Windows
+
+Use your own genuine ChatGPT and Claude conversations. Nothing you test leaves your computer, except the files you choose to import into the live Lab, which also runs in your browser. If something fails, report the step number and the exact message shown, but not the conversation's content.
+
+**Package:** `spl-research-companion-0.1.0-unpacked.zip`, the test build: the store build's files plus localhost addresses for testing transfers.
+**Before the merge:** the live Lab (1.12.0) opens the *Research Session Record* file (step 5.4), but not the Companion's own file or a direct transfer. Those are tested after the merge (section 8), or now with a local copy of the Lab (GUIDES.md, "Optional").
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| **1** | **Install** | | |
+| 1.1 | Extract the ZIP (right-click → Extract All). Then `chrome://extensions` → Developer mode on → Load unpacked → the folder `spl-research-companion-0.1.0` | Listed without errors; the explanation page opens | |
+| 1.2 | Pin it (puzzle-piece icon), click it | Side panel opens: "Before you begin" | |
+| 1.3 | Look at the panel and the explanation page | Source Serif 4 headings, IBM Plex Sans text, petrol and paper colours, as in the Lab | |
+| 1.4 | Tick the box, Continue | "1. Document a conversation as you go" and "2. Import from an official data export" | |
+| **2** | **ChatGPT, turn by turn** | | |
+| 2.1 | On chatgpt.com: Purpose Research, your project name, a session name → Open a session | Bar "Session open: …"; toolbar badge OPEN | |
+| 2.2 | Send a prompt; select it; right-click → SPL Research Companion → Add selection to my session as my prompt | T001 · Your prompt (selected) | |
+| 2.3 | When complete, select the response → as the AI's response | T002 · AI response | |
+| 2.4 | Add the same selection again | "Already in the session" message; nothing added | |
+| 2.5 | Regenerate the response; paste the new one under "Add a turn by pasting", choosing "A regenerated version of T002" | T003, tagged "regenerated from T002" | |
+| 2.6 | Pause; try to right-click-add | "Selected text waiting"; nothing added until you resume and add it | |
+| **3** | **Pasting a whole conversation** | | |
+| 3.1 | Open a new session; copy a whole ChatGPT conversation; "Paste a whole conversation you copied" → Preview | The turns listed with You and AI correctly separated | |
+| 3.2 | Add these N turns; paste the same again and add | First: N added. Second: none added (already in the session) | |
+| 3.3 | Try the same with a copied Claude conversation | Either the turns are found, or "No turns were found" (then use turn-by-turn or the export) | |
+| **4** | **Official exports** | | |
+| 4.1 | ChatGPT: Settings → Data controls → Export data; download the ZIP from the email | | |
+| 4.2 | In the panel (no open session): choose the ZIP | "N conversations in the ChatGPT data export. Nothing has been imported yet." | |
+| 4.3 | Search for a word you know is in one conversation | Only matching conversations listed | |
+| 4.4 | Tick two conversations → Import the selected conversations | "2 conversations imported…"; only those two appear under Your sessions | |
+| 4.5 | Show one; check turns, dates and branches | The service's dates; edited or regenerated turns tagged; "other branch" where applicable | |
+| 4.6 | Import the same two again | Not added again ("already imported") | |
+| 4.7 | Claude: Settings → Privacy → Export data; repeat 4.2–4.5 | As above; "order as listed" if the export gives no message links | |
+| **5** | **Claims and records** | | |
+| 5.1 | In a session: Mark a claim in an AI turn (select a passage first); record a development at a later turn | Claim CL-001 with the development | |
+| 5.2 | Review and redact: Suggest terms; redact one | The term is shown as redacted | |
+| 5.3 | Tick "I have reviewed…"; Other ways to export → Download as a Research Session Record | A `.spl-record.json` file is saved | |
+| 5.4 | Live Lab: Research Interaction → Research conversation → Import → choose the file → Read it → Add as a new conversation | The conversation is added; redacted term absent | |
+| 5.5 | Lab → Claim History | CL-001 listed with its development, and Open goes to it | |
+| 5.6 | Lab → Methods Report | The conversation in section 2.8 / Appendix H, with the Companion's provenance | |
+| **6** | **Sessions** | | |
+| 6.1 | Close Chrome with a session open; reopen | The session is paused; nothing is lost | |
+| 6.2 | Back up all sessions; Delete all; Restore from the backup | All sessions back | |
+| **7** | **Accessibility (by hand)** | | |
+| 7.1 | Use the panel with the keyboard only (Tab, Shift+Tab, Enter, Space) | Every control reachable, with a visible focus outline | |
+| 7.2 | Optional: NVDA or Narrator | Headings, buttons and status messages are announced | |
+| **8** | **After the merge (production integration)** | | |
+| 8.1 | Transfer to Scholarly Prompt Lab (one session) | The Lab opens, shows it for review, adds it | |
+| 8.2 | Tick two sessions → Transfer the selected sessions | Both listed; added after review | |
+| 8.3 | Download the research record (`.spl-companion.json`) → import in the Lab | Read and added | |
+| 8.4 | Existing projects and conversations in the Lab | Unchanged after the update | |
+
+Automated checks (axe-core) found no violations in the panel. That does not prove full accessibility compliance, so steps 7.1 and 7.2, by a person, matter.

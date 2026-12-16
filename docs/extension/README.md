@@ -15,6 +15,7 @@ Open-source scholarly software (a Chrome extension, Manifest V3) for documenting
 | [DATA-SCHEMA.md](DATA-SCHEMA.md) | Session, transfer file, record and backup formats |
 | [INTEGRATION.md](INTEGRATION.md) | Into Research Mode and Teaching Mode |
 | [TESTING.md](TESTING.md) | Tests and results, and what was not tested |
+| [ACCEPTANCE-TEST.md](ACCEPTANCE-TEST.md) | Windows acceptance test checklist |
 | [GUIDES.md](GUIDES.md) | Installing on Windows; an end-to-end workflow with ChatGPT and Claude; guides for researchers, instructors and students; troubleshooting |
 | [SUBMISSION-GUIDE.md](SUBMISSION-GUIDE.md) | Step-by-step Chrome Web Store submission |
 | [HOSTING.md](HOSTING.md) | Why GitHub Pages is sufficient, and what it costs |
