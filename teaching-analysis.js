@@ -375,6 +375,17 @@
     if (!cs.length) add("A", "A2", "Which term in the claim " + shortF + " carries most of its meaning, and what does that term mean here?", [claim.turn_id],
       "No key concept named by the activity occurs in the claim, so the student is asked to identify one.", "A term central to the claim, explained as used in this context.");
 
+    // J (0.4.1): the claim first appears in material the record declares as coming from elsewhere (another AI system, a
+    // quotation, supplied sources). The question asks for the student's own reasoning; nothing is attributed to them.
+    var t0 = m[claim.turn_id], origins = t0 ? arr(t0.contentOrigins || t0.content_origins) : [];
+    if (origins.length) {
+      var what = origins.map(function (o) { return ({ external_ai: "output of another AI system", quotation: "a quotation", source_material: "source material", other: "material from elsewhere" })[o.type] || "material from elsewhere"; })
+        .filter(function (v, i, a) { return a.indexOf(v) === i; }).join(" and ");
+      add("J", "J2", "The claim " + short1 + " first appears in " + claim.turn_id + ", in " + what + " brought into the conversation. Without the conversation to hand, how would you argue for or against it from the evidence?", [claim.turn_id],
+        "The record declares that " + claim.turn_id + " contains " + what + (origins[0].source || origins[0].from ? " (" + (origins[0].source || origins[0].from) + ")" : "") + ". The declaration says where the material came from, not who reasoned about it.",
+        "The student's own path from evidence to a position on the claim. Explaining material from elsewhere is not the same as having produced it, and producing it is not what is being assessed.");
+    }
+
     // B: assumptions
     var ch = at("challenged")[0];
     add("B", "B1", "Which assumption informs the claim that " + short1 + "?", [claim.turn_id, ch && ch.turn_id],

@@ -31,7 +31,7 @@ expect(store ? JSON.stringify(matches) === JSON.stringify(["https://thefrankonuh
 expect(m.minimum_chrome_version && Number(m.minimum_chrome_version) >= 116, "Chrome " + m.minimum_chrome_version + " or later", "minimum Chrome version missing or below 116");
 expect((m.description || "").length <= 132, "description of " + (m.description || "").length + " characters (limit 132)", "description longer than 132 characters");
 
-const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip|paste-reader|pdf-conversation)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt)|vendor\/pdfjs\/(pdf\.min\.mjs|pdf\.worker\.min\.mjs|LICENSE))$/i;
+const allowed = /^(manifest\.json|sidepanel\.(html|js|css)|welcome\.html|src\/background\.js|src\/shared\/(session|record|redact|db|protocol|zip|paste-reader|pdf-conversation|repair)\.js|icons\/icon-(16|32|48|128)\.png|fonts\/[a-z0-9.-]+\.(woff2|css|txt)|vendor\/pdfjs\/(pdf\.min\.mjs|pdf\.worker\.min\.mjs|LICENSE))$/i;
 const stray = list.filter((f) => !f.endsWith("/") && !allowed.test(f));
 expect(!stray.length, list.length + " files, all expected", "unexpected files: " + stray.join(", "));
 expect(!list.some((f) => /inactive|test|node_modules|\.md$/i.test(f) || (/vendor/i.test(f) && !/^vendor\/pdfjs\//.test(f))), "no inactive capture logic, tests, documentation or other third-party code", "package contains inactive, test, documentation or third-party files");

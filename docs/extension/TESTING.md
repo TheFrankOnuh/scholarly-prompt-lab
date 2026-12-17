@@ -1,6 +1,18 @@
-# Testing: SPL Research Companion 0.4.0
+# Testing: SPL Research Companion 0.4.1
 
-Run on 16 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+Run on 17 December 2026 (0.4.1 sections) and 16 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+
+## 0.4.1: repair, supplementary copies, provenance, navigation, content origins
+
+**Unit tests** (`tests/repair.test.js`, 13 tests, synthetic): one gap per missing message with its position, page and speaker; restoring by pasting (in place, marked as supplied, dated, no timestamp, gap resolved with its message, completeness updated, a valid record); duplicates beside a gap refused and elsewhere confirmed; the speaker checked; removing a restored message reopens its gap and identifiers are never reused; 0.4.0's shared gaps repaired one message at a time; deterministic alignment (matches despite formatting, certain fills, a differing wording, an addition; the same proposals every time); applying only what is accepted (nothing overwritten, a difference recorded once, the same copy proposing nothing twice, per-source provenance, coverage `unknown` rather than `complete`); uncertain alignment when the copy and the gaps disagree; provenance through backup and restore, the transfer file, the Lab's validator and the Lab's own record; content origins declared and withdrawn, never changing speaker or wording; Independent Claim Defence proposing J2 only where material is declared as from elsewhere; 3,000 turns listed, counted and aligned in under 5 s (in practice well under 1 s); a synthetic printed PDF repaired from its ground truth to every message in its source position.
+
+**Browser test** (`tests/e2e/companion-repair.e2e.js`, 29 checks, all passing, synthetic PDF fixture): missing messages shown in their places; the completeness line; the PDF provenance line ("From the printed PDF, page 1 · no time in a PDF"); collapsed cards with snippets; expand and collapse all; search; filters (missing, AI responses); a gap restored through the panel, with its provenance line and the completeness line updated; a supplementary formatted copy aligned, with certain fills ticked and the addition unticked, nothing changed before confirmation, only the ticked changes applied, the same copy again proposing nothing; a conflicting copy proposing a difference, which keeps the original wording; material from elsewhere declared; the speaker described as who submitted; a valid record telling each source apart; a backup restoring every source, gap, difference and declaration exactly; a transfer to the Lab keeping all of them, and the Lab showing the declaration; 3,000 turns shown in 0.26 s and searched in 1.0 s; no page errors.
+
+**Genuine (the author's files, not committed):** the 28-page printed PDF supplemented with the saved page: the first prompt matched across formats; the first response proposed for the first gap (needs check) and placed correctly; the record valid; coverage updated (REPAIR.md, section 6).
+
+**Regression:** whole unit suite **291 tests, 291 passing**; browser suites `companion` 45, `companion-import` 58, `companion-repair` 29, `research-pdf-import` 11, `research-storage` 30, `research-navigation` 24 — all passing; `research-accessibility`, `teaching-accessibility` (no axe violations), `teaching-offline` and `teaching-workflow` without errors. Automated accessibility checks are not proof of full compliance.
+
+**PDF parsing preserved** (benchmark rerun, same environment as below): 10 pages 0.23 s to the preview, 100 pages 0.64 s, 500 pages 2.24 s, every turn sequence, code block and table still exact; the genuine 28 pages 0.49 s. The import step itself takes 10–137 ms (96 ms in 0.4.0 for 500 pages: the new conversation view is drawn after import).
 
 ## 0.4.0: PDF import and the saved-page correction
 
@@ -61,7 +73,7 @@ Earlier runs of the benchmark found four defects, all fixed and now covered: an 
 - the manifest: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, transfers limited to the Lab, no `eval`, remote scripts or network requests;
 - the Lab reads Companion files in Research Mode and Teaching Mode.
 
-Whole suite: **278 tests, 278 passing**.
+Whole suite: **291 tests, 291 passing** (0.4.1).
 
 ## Package verification (`tools/verify-extension-package.mjs`)
 

@@ -879,6 +879,14 @@
     }
     return Object.assign(res, { branchAdded: branchAdded, skipped: pc.skipped });
   }
+  // Where material in a message came from, as the researcher declared it (SPL Research Companion 0.4.1). Never inferred:
+  // the message's speaker and wording are unchanged, and no intellectual contribution is attributed to anyone.
+  var CONTENT_ORIGINS = { external_ai: "Output of another AI system, brought into this message", quotation: "A quotation from another author", source_material: "Source material supplied by the researcher (a document, data or notes)", other: "Other material not written for this message" };
+  function cleanOrigins(list) {
+    return (Array.isArray(list) ? list : []).filter(function (c) { return c && CONTENT_ORIGINS[c.type]; }).map(function (c) {
+      return { id: String(c.id || ""), type: c.type, source: String(c.source || c.from || "").slice(0, 300), excerpt: String(c.excerpt || "").slice(0, 5000), note: String(c.note || "").slice(0, 1000), declared_by: "researcher", declared_at: String(c.declared_at || c.at || "") };
+    });
+  }
   var DISCREPANCY_LABELS = {
     ai_differs: "The AI record's wording differs from the original",
     ai_omitted: "The AI record leaves out this turn",
@@ -1162,6 +1170,7 @@
         provenance: t.provenance || { origin: "unknown", verification: "unreviewed" } };
       if (t.regenerated_from) o.regenerated_from = t.regenerated_from;
       if (t.edited_from) o.edited_from = t.edited_from;
+      if (t.contentOrigins && t.contentOrigins.length) o.content_origins = cleanOrigins(t.contentOrigins);
       if (t.model && t.model.value) o.model = { assertions: [{ value: t.model.value, status: "known", provenance: { origin: t.model.origin || "researcher_reported", verification: "unreviewed" } }] };
       if (t.flags && Object.keys(t.flags).some(function (k) { return t.flags[k] && t.flags[k].on; })) o.developments = Object.keys(t.flags).filter(function (k) { return t.flags[k] && t.flags[k].on; }).map(function (k) { return { type: k, note: str(t.flags[k].note), ref: str(t.flags[k].ref) || undefined, source_ids: t.flags[k].sources || undefined }; });
       if (t.refs && t.refs.length) o.references = t.refs.slice();
@@ -1484,7 +1493,7 @@
     developments: developments, persistentErrors: persistentErrors, claimsFromRecord: claimsFromRecord,
     substantivePrompts: substantivePrompts, responseTo: responseTo, compareConversations: compareConversations, promptSequence: promptSequence, timeline: timeline,
     redactText: redactText, redactTurn: redactTurn, suggestRedactions: suggestRedactions, hasRedactions: hasRedactions,
-    buildRecord: buildRecord, validateRecord: validateRecord,
+    buildRecord: buildRecord, validateRecord: validateRecord, CONTENT_ORIGINS: CONTENT_ORIGINS, cleanOrigins: cleanOrigins,
     toMarkdown: toMarkdown, toCsv: toCsv, interventionsCsv: interventionsCsv, evaluationsCsv: evaluationsCsv, claimsCsv: claimsCsv, metadataCsv: metadataCsv, projectClaims: projectClaims, unwrapCompanion: unwrapCompanion, COMPANION_FORMAT: COMPANION_FORMAT, claimGroups: claimGroups, projectClaimsCsv: projectClaimsCsv,
     observationsCsv: observationsCsv, analysisMarkdown: analysisMarkdown, toHtml: toHtml, checkpointsJson: checkpointsJson, escHtml: escHtml
   };

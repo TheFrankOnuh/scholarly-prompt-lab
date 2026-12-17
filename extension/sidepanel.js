@@ -397,16 +397,14 @@
     const out = [h("h2", { text: s.conversation.title || "Untitled session" }),
       fromExportS(s) ? h("p", { class: "hint", text: "Imported from the " + s.source.provider + (s.source.created ? ", conversation of " + s.source.created.slice(0, 10) : "") + ". Times and models are the service's own." }) : null,
       s.source && s.source.kind === "pasted_conversation" ? h("p", { class: "hint", text: (s.source.input === "file" ? "Imported from a conversation you " + (s.source.fileType === "PDF" ? "printed to PDF" : "saved") + " (" + s.source.fileType + ", “" + s.source.fileName + "”)" : "Imported from a conversation you copied and pasted") + (s.source.platform ? " (" + s.source.platform + ")" : "") + ". The wording is as in the source; no timestamps, models or branches are taken from it." + (s.source.link ? " Link kept as provenance: " + s.source.link.url : "") }) : null,
-      s.gaps && s.gaps.some((g) => g.fromSource) ? h("p", { class: "notice warn", id: "partialNotice", text: "Partial record: " + plural(s.gaps.reduce((a, g) => a + (g.fromSource ? g.count || 1 : 0), 0), "message") + " had no recoverable text in the source. Each is kept as a gap in its place; nothing was added." }) : null,
       h("p", { class: "counts", text: plural(c.prompts, "prompt") + " · " + plural(c.responses, "response") + (c.branches ? " · " + c.branches + " edited or regenerated" : "") + " · " + plural(c.marks, "claim") + " marked · " + s.sessionId }),
       h("div", { class: "actions" },
         s.status === "recording" ? btn("Pause", act(() => call("control", { id: s.id, action: "pause" }), "Paused."), "ghost") : null,
         s.status === "paused" ? btn("Resume", act(() => call("control", { id: s.id, action: "resume" }), "Session open again."), "") : null,
         s.status !== "stopped" ? btn("Close session", act(() => call("control", { id: s.id, action: "stop" }), "Closed. Review the session, then export or transfer it."), "ghost") : null)];
     if (s.status === "recording") out.push(...addView(s));
-    out.push(h("h3", { text: "Turns in this session" }));
-    if (!s.turns.length) out.push(h("p", { class: "hint", text: "None yet." }));
-    else out.push(turnsList(s));
+    out.push(conversationView(s));
+    if (s.source && s.source.kind === "pasted_conversation") out.push(supplementView(s));
     if (s.source && s.source.kind === "pasted_conversation" && s.source.original) {
       const pre = h("pre", { class: "turn-text original" });
       const d = h("details", {}, h("summary", { text: s.source.input === "file" ? "Compare with the text of the " + (s.source.fileType === "PDF" ? "PDF" : "saved file") : "Compare with the original paste" }), pre);
@@ -437,21 +435,113 @@
       h("div", { class: "actions" }, btn("Add as my prompt", add("researcher")), btn("Add as the AI's response", add("ai"), "ghost")))];
   }
   // Turns are shown 25 at a time, so a conversation of a thousand turns stays responsive.
-  function turnsList(s) {
-    const ol = h("ol", { class: "turns" });
-    const more = h("div", { class: "actions" });
-    let shown = 0;
-    const step = () => { s.turns.slice(shown, shown + 25).forEach((t) => ol.append(turnView(s, t))); shown = Math.min(s.turns.length, shown + 25); more.textContent = ""; if (shown < s.turns.length) more.append(btn("Show " + Math.min(25, s.turns.length - shown) + " more of " + s.turns.length + " turns", step, "ghost small-btn")); };
-    step();
-    return h("div", {}, ol, more);
+  /* ---------- the conversation: cards, search, filters, missing messages in place (0.4.1) ---------- */
+  const RP = self.SPLC.repair;
+  const nav = {};                    // per session: { q, filter, open: Set, all, shown }
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+  const pagesOf = (p) => (p ? "page " + (p[0] === p[1] ? p[0] : p[0] + "–" + p[1]) : "");
+  // how a message reached this session, and whether a time is known for it
+  function provenanceLine(s, t) {
+    const sp = t.supplied || {};
+    if (t.via === "repair") return "Restored by you on " + day(sp.at) + ", pasted into the gap" + (sp.gapPage ? " (page " + sp.gapPage + " of the source)" : "") + " · no interaction time";
+    if (t.via === "supplement") return "From " + (sp.source || "a supplementary copy") + " (" + (sp.supplement || "") + "), confirmed by you on " + day(sp.at) + (t.fillsGap ? " · fills a missing message" + (sp.gapPage ? " (page " + sp.gapPage + ")" : "") : " · not in the original source") + " · no interaction time";
+    if (t.via === "export") return "From the AI service's data export · " + (t.providerTime ? new Date(t.providerTime).toLocaleString() : "time not in the export");
+    if (t.via === "paste-conversation") {
+      const src = s.source || {};
+      if (src.fileType === "PDF") return "From the printed PDF" + (t.sourcePages ? ", " + pagesOf(t.sourcePages) : "") + (t.attachmentOnly ? " · attachment card only" : "") + " · no time in a PDF";
+      if (src.input === "file") return "From the saved " + (src.fileType || "file") + " · no time in the file";
+      return "From the pasted copy · no time in a copy";
+    }
+    return (VIA[t.via] || "added") + " by you · added at " + new Date(t.observedAt).toLocaleTimeString();
   }
-  const VIA = { selection: "selected", paste: "pasted", "paste-conversation": "pasted conversation", export: "data export" };
-  function turnView(s, t) {
+  const VIA = { selection: "Selected", paste: "Pasted" };
+  const roleName = (r) => (r === "ai" ? "AI response" : "Prompt");
+  function conversationView(s) {
+    const n = nav[s.id] || (nav[s.id] = { q: "", filter: "all", open: new Set(), all: false, shown: 50 });
+    const seq = RP.sequence(s), st = RP.status(s);
+    const marked = new Set(s.marks.map((m) => m.turnId));
+    const wrap = h("section", { class: "conv", "aria-labelledby": "convHead" }, h("h3", { id: "convHead", text: "The conversation" }));
+    if (s.gaps && s.gaps.length) {
+      wrap.append(h("p", { class: st.missing ? "notice warn" : "notice", id: "completeness", text: st.missing
+        ? "Partial record: " + plural(st.missing, "message") + " missing (" + plural(st.open.prompts, "prompt") + ", " + plural(st.open.responses, "response") + (st.open.unknown ? ", " + st.open.unknown + " either" : "") + ")." + (st.restored.repair + st.restored.supplement ? " Restored so far: " + (st.restored.repair + st.restored.supplement) + " (" + st.restored.repair + " pasted by you, " + st.restored.supplement + " from supplementary copies)." : "") + " Missing messages are shown in their places; paste one to restore it."
+        : "No message is still missing: " + (st.restored.repair + st.restored.supplement) + " restored (" + st.restored.repair + " pasted by you, " + st.restored.supplement + " from supplementary copies). Completeness still cannot be established from the sources." }));
+    }
+    if (!seq.length) { wrap.append(h("p", { class: "hint", text: "None yet." })); return wrap; }
+    const q = h("input", { type: "search", id: "cvSearch", placeholder: "Search this conversation", value: n.q, "aria-label": "Search this conversation" });
+    const filters = [["all", "All"], ["researcher", "Prompts"], ["ai", "AI responses"], ["missing", "Missing (" + st.missing + ")"], ["claims", "With claims"], ["supplied", "Supplied by you"]];
+    const fsel = h("select", { id: "cvFilter", "aria-label": "Show" }, filters.map(([v, l]) => h("option", { value: v, text: l })));
+    fsel.value = n.filter;
+    const count = h("p", { class: "hint", role: "status", id: "cvCount" });
+    const list = h("ol", { class: "turns cards", id: "cvList" });
+    const more = h("div", { class: "actions" });
+    const draw = () => {
+      const needle = n.q.trim().toLowerCase();
+      const keep = seq.filter((x) => {
+        if (x.kind === "gap") return !needle && (n.filter === "all" || n.filter === "missing" || n.filter === x.role);
+        const t = x.turn;
+        if (needle && t.text.toLowerCase().indexOf(needle) === -1) return false;
+        return n.filter === "all" || n.filter === t.role || (n.filter === "claims" && marked.has(t.turnId)) || (n.filter === "supplied" && (t.via === "repair" || t.via === "supplement"));
+      });
+      list.textContent = ""; more.textContent = "";
+      keep.slice(0, n.shown).forEach((x) => list.append(x.kind === "gap" ? gapCard(s, x) : turnCard(s, x.turn, n, marked, !!needle)));
+      count.textContent = (needle || n.filter !== "all" ? keep.length + " of " + seq.length + " shown" : seq.length + " messages and gaps") + (keep.length > n.shown ? ", the first " + n.shown + " listed" : "") + ".";
+      if (keep.length > n.shown) more.append(btn("Show " + Math.min(50, keep.length - n.shown) + " more", () => { n.shown += 50; draw(); }, "ghost small-btn", { id: "cvMore" }));
+    };
+    let tm; q.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { n.q = q.value; n.shown = 50; draw(); }, 150); });
+    fsel.addEventListener("change", () => { n.filter = fsel.value; n.shown = 50; draw(); });
+    wrap.append(h("div", { class: "cv-tools" }, q, fsel,
+      btn("Expand all", () => { n.all = true; n.open.clear(); draw(); }, "ghost small-btn", { id: "cvExpand" }),
+      btn("Collapse all", () => { n.all = false; n.open.clear(); draw(); }, "ghost small-btn", { id: "cvCollapse" })), count, list, more);
+    draw();
+    return wrap;
+  }
+  // a missing message, in its place: what is known about it, and a way to restore it by pasting
+  function gapCard(s, x) {
+    const g = x.gap, who = x.role ? roleName(x.role) : "Message (prompt or AI response)";
+    const ta = h("textarea", { rows: "4", id: "rp-" + g.id, placeholder: "Paste the " + (x.role === "ai" ? "AI's response" : x.role === "researcher" ? "prompt" : "message") + " exactly as it was in the conversation" });
+    const role = x.role ? null : h("select", { "aria-label": "Speaker of the restored message" }, h("option", { value: "researcher", text: "Prompt" }), h("option", { value: "ai", text: "AI response" }));
+    const go = async (allowDuplicate) => {
+      try {
+        const r = await call("repairGap", { id: s.id, gapId: g.id, role: role ? role.value : x.role, text: ta.value, allowDuplicate });
+        if (r && r.warning) { if (confirm(r.warning)) return go(true); say("Nothing restored.", true); return; }
+        say("Restored as " + r.turnId + ". It is marked as supplied by you, with today's date and no interaction time.");
+        await load();
+      } catch (e) { say(e.message, true); }
+    };
+    return h("li", { class: "gap", id: "gap-" + g.id },
+      h("p", {}, h("strong", { text: "Missing: " + who }), h("span", { class: "hint", text: " · " + (g.page ? "page " + g.page + " of the source · " : "") + (g.kind === "attachment_not_printed" ? "an image or attached file that was not printed" : "no text in the source") + " · " + g.id })),
+      h("details", {}, h("summary", { text: "Restore this message" }),
+        h("p", { class: "hint", text: "Paste the message from the original conversation. It is kept as supplied by you, with the date and method, separately from what the source contained." }),
+        ...(role ? field("It is", role) : []), ...field("Text of the missing message", ta),
+        h("div", { class: "actions" }, btn("Restore", () => go(false), "small-btn", { id: "rpGo-" + g.id }))));
+  }
+  // a one-line preview: formatting marks left out (the message itself is never changed)
+  const snippet = (x) => { const v = x.replace(/```[a-z0-9+-]*/gi, " ").replace(/\*\*|__|`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(#+|-|\|)\s*/gm, "").replace(/\s+/g, " ").trim(); return v.slice(0, 120) + (v.length > 120 ? "…" : ""); };
+  function turnCard(s, t, n, marked, searching) {
+    const open = n.all || n.open.has(t.turnId) || searching;
+    const supplied = t.via === "repair" || t.via === "supplement";
+    const d = h("details", { class: "card" + (supplied ? " supplied" : ""), open });
+    const sum = h("summary", {},
+      h("span", { class: "card-head" }, h("strong", { text: t.turnId + " · " + roleName(t.role) }),
+        supplied ? h("span", { class: "tag", text: t.via === "repair" ? "restored by you" : "from a supplementary copy" }) : null,
+        marked.has(t.turnId) ? h("span", { class: "tag", text: "claim" }) : null,
+        t.contentOrigins && t.contentOrigins.length ? h("span", { class: "tag", text: "material from elsewhere" }) : null,
+        t.editedFrom ? h("span", { class: "tag", text: "edited from " + t.editedFrom }) : null, t.regeneratedFrom ? h("span", { class: "tag", text: "regenerated from " + t.regeneratedFrom }) : null,
+        t.via === "export" && t.onActivePath === false ? h("span", { class: "tag", text: "other branch" }) : null),
+      h("span", { class: "card-prov hint", text: provenanceLine(s, t) }),
+      open ? null : h("span", { class: "card-snippet", text: snippet(t.text) }));
+    d.append(sum);
+    const fill = () => { if (!d.querySelector(".turn-text")) d.append(...turnBody(s, t)); };
+    if (open) fill();
+    d.addEventListener("toggle", () => { if (d.open) { n.open.add(t.turnId); fill(); const sn = sum.querySelector(".card-snippet"); if (sn) sn.remove(); } else n.open.delete(t.turnId); });
+    return h("li", { id: "card-" + t.turnId }, d);
+  }
+  function turnBody(s, t) {
     const text = h("div", { class: "turn-text", tabindex: "0", text: t.text, "aria-label": t.turnId + " text" });
     const markNote = h("input", { type: "text", placeholder: "Why to examine it (optional)" });
     const markKey = h("input", { type: "text", placeholder: "Comparable label (optional)" });
     const mark = h("details", {}, h("summary", { text: "Mark a claim in " + t.turnId }),
-      h("p", { class: "hint", text: "Select the passage in the text above, then choose Mark. Without a selection, the whole turn is marked." }),
+      h("p", { class: "hint", text: "Select the passage in the text above, then choose Mark. Without a selection, the whole turn is marked. Marking a claim does not say who originated it." }),
       ...field("Note", markNote), ...field("Label", markKey),
       h("div", { class: "actions" }, btn("Mark", act(() => {
         const sel = String(window.getSelection() || "").trim();
@@ -460,14 +550,90 @@
     const ann = h("input", { type: "text", placeholder: "Your annotation" });
     const annBox = h("details", {}, h("summary", { text: "Annotate " + t.turnId }), ...field("Annotation", ann),
       h("div", { class: "actions" }, btn("Add annotation", act(() => call("annotate", { id: s.id, turnId: t.turnId, text: ann.value }), "Annotation added."), "small-btn")));
-    const when = t.via === "export" ? (t.providerTime ? new Date(t.providerTime).toLocaleString() : "time not in the export") : t.via === "paste-conversation" ? "no time in a copy" : new Date(t.observedAt).toLocaleTimeString();
-    return h("li", {},
-      h("div", { class: "turn-head" }, h("span", {}, h("strong", { text: t.turnId + " · " + (t.role === "ai" ? "AI response" : "Your prompt") }),
-        t.editedFrom ? h("span", { class: "tag", text: "edited from " + t.editedFrom }) : null, t.regeneratedFrom ? h("span", { class: "tag", text: "regenerated from " + t.regeneratedFrom }) : null,
-        t.via === "export" && t.onActivePath === false ? h("span", { class: "tag", text: "other branch" }) : null),
-        h("span", { text: (VIA[t.via] || "added") + " · " + when })),
-      text, mark, annBox,
-      h("div", { class: "actions" }, btn("Remove " + t.turnId, act(() => { if (!confirm("Remove " + t.turnId + " from this session? Its removal is recorded.")) throw new Error("Nothing removed."); return call("removeTurn", { id: s.id, turnId: t.turnId }); }, "Removed."), "danger small-btn")));
+    return [h("p", { class: "hint", text: t.role === "ai" ? "Speaker: the AI system (as the source records it)." : "Speaker: submitted by the researcher. Who wrote material inside it is a separate question: declare it below if it matters." }),
+      text, originsView(s, t), mark, annBox,
+      h("div", { class: "actions" }, btn("Remove " + t.turnId, act(() => { if (!confirm("Remove " + t.turnId + " from this session? Its removal is recorded" + (t.fillsGap ? ", and the gap it filled is reopened." : ".")) ) throw new Error("Nothing removed."); return call("removeTurn", { id: s.id, turnId: t.turnId }); }, "Removed."), "danger small-btn"))];
+  }
+  // where material in the message came from, declared by the researcher; never inferred
+  function originsView(s, t) {
+    const list = (t.contentOrigins || []).map((c) => h("li", {}, h("span", { text: RP.ORIGIN_TYPES[c.type] + (c.from ? " — " + c.from : "") + (c.excerpt ? ": “" + c.excerpt.slice(0, 160) + (c.excerpt.length > 160 ? "…" : "") + "”" : " (the whole message)") + (c.note ? " · " + c.note : "") + " · declared by you, " + day(c.at) }),
+      " ", btn("Withdraw", act(() => call("removeOrigin", { id: s.id, turnId: t.turnId, originId: c.id }), "Withdrawn."), "ghost small-btn")));
+    const type = h("select", { "aria-label": "Kind of material" }, Object.keys(RP.ORIGIN_TYPES).map((k) => h("option", { value: k, text: RP.ORIGIN_TYPES[k] })));
+    const from = h("input", { type: "text", placeholder: "e.g. another AI system, an author, DOC-02" });
+    const excerpt = h("textarea", { rows: "2", placeholder: "Leave empty for the whole message, or copy the passage exactly" });
+    const note = h("input", { type: "text", placeholder: "Optional note" });
+    return h("details", { class: "origins", open: !!(t.contentOrigins && t.contentOrigins.length) },
+      h("summary", { text: "Material from elsewhere (" + (t.contentOrigins || []).length + ")" }),
+      list.length ? h("ul", { class: "plain" }, list) : null,
+      h("p", { class: "hint", text: "Optional. Records, as you declare it, that this message contains material not written for it. The speaker and the wording stay as they are; nothing is inferred, and no intellectual contribution is attributed to anyone." }),
+      ...field("Kind", type), ...field("From (optional)", from), ...field("Passage (optional)", excerpt),
+      h("div", { class: "actions" }, btn("Use the selected passage", () => { const sel = String(window.getSelection() || "").trim(); if (sel) excerpt.value = sel; }, "ghost small-btn"), btn("Declare", act(() => call("declareOrigin", { id: s.id, turnId: t.turnId, origin: { type: type.value, from: from.value, excerpt: excerpt.value, note: note.value } }), "Declared."), "small-btn")),
+      ...field("Note", note));
+  }
+  /* ---------- supplementing from another copy ---------- */
+  let sup = null;                    // { sid, turns, meta, plan, accepted }
+  function supplementView(s) {
+    const box = h("details", { class: "supplement", id: "supBox", open: !!(sup && sup.sid === s.id) },
+      h("summary", { text: "Supplement from another copy" }),
+      h("p", { class: "hint", text: "Paste another copy of this conversation, or choose a file (PDF, HTML, MHTML, TXT, Markdown). Messages are compared on this computer; identical ones are never added twice, and nothing changes until you confirm. Messages worded differently are never overwritten." }));
+    const ta = h("textarea", { id: "supPaste", rows: "4", placeholder: "Paste the other copy here" });
+    const file = h("input", { type: "file", id: "supFile", accept: FILE_TYPES });
+    const out = h("div", { id: "supOut" });
+    const plan = async (turns, meta) => {
+      out.textContent = "";
+      const p = await call("supplementPlan", { id: s.id, turns });
+      sup = { sid: s.id, turns, meta, plan: p, accepted: {} };
+      p.proposals.forEach((x) => { if (x.type === "fill" && x.certain) sup.accepted[x.id] = true; });
+      drawPlan(s, out);
+    };
+    const fromText = (html, text) => { const r = (html && X.fromHtml(html)) || X.fromText(text); return r.turns.filter((t) => t.role === "researcher" || t.role === "ai"); };
+    ta.addEventListener("paste", (e) => {
+      const html = e.clipboardData && e.clipboardData.getData("text/html"), text = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (!html && !text) return;
+      e.preventDefault(); ta.value = text || "";
+      plan(fromText(html, text || ""), { label: "a pasted copy", kind: "paste" }).catch((er) => say(er.message, true));
+    });
+    file.addEventListener("change", async () => {
+      const fl = file.files[0]; if (!fl) return; file.value = "";
+      try {
+        const bytes = new Uint8Array(await fl.arrayBuffer());
+        let turns, type;
+        if (/\.pdf$/i.test(fl.name) || fl.type === "application/pdf") { out.textContent = "Reading " + fl.name + "…"; const r = self.SPL_PDF.toImport(await self.SPL_PDF.read(await loadPdf(), bytes), fl.name); turns = r.turns; type = "PDF"; }
+        else { const r = X.fromFile(fl.name, bytes); if (r.error) throw new Error(r.error); turns = r.turns; type = r.file.type; }
+        await plan(turns.filter((t) => (t.role === "researcher" || t.role === "ai") && t.text), { label: "“" + fl.name + "” (" + type + ")", kind: "file", fileName: fl.name, fileType: type });
+      } catch (er) { out.textContent = ""; out.append(h("p", { class: "status err", text: er.message })); }
+    });
+    box.append(...field("Paste another copy", ta), ...field("Or choose a file", file), out);
+    if (sup && sup.sid === s.id) setTimeout(() => drawPlan(s, out), 0);
+    return box;
+  }
+  function drawPlan(s, out) {
+    out.textContent = "";
+    const p = sup.plan, c = p.counts;
+    out.append(h("dl", { class: "facts", id: "supFacts" }, [["Messages in the copy", c.incoming], ["Already in the conversation", c.matched + " (not added again)"], ["Missing messages it can restore", c.fills + (c.uncertain ? " (" + c.uncertain + " need your check)" : "")],
+      ["Worded differently", c.differs + " (never overwritten)"], ["Not in the original source", c.inserts], ["Still missing afterwards", Math.max(0, c.gapsLeft)]].map(([k, v]) => [h("dt", { text: k }), h("dd", { text: String(v) })]).flat()));
+    if (!p.proposals.length) { out.append(h("p", { class: "hint", text: "Nothing to add: every message in the copy is already in the conversation, or the copy holds no messages." })); return; }
+    const label = { fill: "Restore a missing message", insert: "Add a message the original source did not have", differs: "Record a different wording (the existing wording is kept)" };
+    const ol = h("ol", { class: "plain proposals", id: "supList" });
+    p.proposals.forEach((x) => {
+      const box = h("input", { type: "checkbox", id: "sp-" + x.id }); box.checked = !!sup.accepted[x.id];
+      box.addEventListener("change", () => { if (box.checked) sup.accepted[x.id] = true; else delete sup.accepted[x.id]; });
+      const where = x.type === "fill" ? "gap " + x.gapId + (x.gapPage ? ", page " + x.gapPage : "") : x.type === "insert" ? "after " + (x.afterTurnId || "the start") : "in " + x.turnId + " (" + Math.round(x.similarity * 100) + "% alike)";
+      ol.append(h("li", { class: x.certain ? "" : "uncertain" },
+        h("label", { class: "check", for: "sp-" + x.id }, box, h("span", {}, h("strong", { text: label[x.type] }), " · " + roleName(x.role) + " · " + where + (x.certain ? "" : " · check before accepting"))),
+        x.why ? h("p", { class: "hint", text: x.why }) : null,
+        x.type === "differs" ? h("p", { class: "turn-text", text: "Existing: " + x.existing.slice(0, 300) + (x.existing.length > 300 ? "…" : "") }) : null,
+        h("p", { class: "turn-text", text: (x.type === "differs" ? "Copy: " : "") + x.text.slice(0, 400) + (x.text.length > 400 ? "…" : "") })));
+    });
+    out.append(ol, h("div", { class: "actions" },
+      btn("Apply the ticked changes", act(async () => {
+        const n = Object.keys(sup.accepted).length;
+        if (!n) throw new Error("Tick at least one change, or close this.");
+        const r = await call("supplementApply", { id: s.id, turns: sup.turns, accepted: sup.accepted, meta: Object.assign({ signature: RP.signature(p) }, sup.meta) });
+        sup = null;
+        return r;
+      }, (r) => "Applied: " + r.result.filled.length + " restored, " + r.result.inserted.length + " added, " + r.result.differences + " differences recorded" + (r.result.skipped ? ", " + r.result.skipped + " skipped as duplicates" : "") + ". Nothing was overwritten."), "", { id: "supApply" }),
+      btn("Cancel", () => { sup = null; out.textContent = ""; }, "ghost")));
   }
 
   function claimsView(s) {
@@ -480,6 +646,7 @@
       box.append(h("div", { class: "notice" },
         h("p", {}, h("strong", { text: m.id + " " }), "in " + m.turnId + (m.key ? " · " + m.key : "") + (m.exact ? "" : " · wording not found exactly")),
         h("p", { class: "turn-text", text: m.text }),
+        (() => { const t = s.turns.find((x) => x.turnId === m.turnId); return t && t.contentOrigins && t.contentOrigins.length ? h("p", { class: "hint", text: "In " + m.turnId + ", you declared material from elsewhere: " + t.contentOrigins.map((c) => RP.ORIGIN_TYPES[c.type].toLowerCase() + (c.from ? " (" + c.from + ")" : "")).join("; ") + ". This is not a finding about who originated the claim." }) : null; })(),
         m.developments.length ? h("ul", { class: "plain" }, m.developments.map((d) => h("li", { text: d.turnId + ": " + d.type.replace(/_/g, " ") + (d.note ? " (" + d.note + ")" : "") }))) : null,
         h("details", {}, h("summary", { text: "Record how it developed" }), ...field("Development", type), ...field("At turn", turn), ...field("Note", note),
           h("div", { class: "actions" }, btn("Record", act(() => call("develop", { id: s.id, claimId: m.id, turnId: turn.value, development: type.value, note: note.value }), "Recorded."), "small-btn")))));

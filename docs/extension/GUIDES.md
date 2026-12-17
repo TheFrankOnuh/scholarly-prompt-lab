@@ -12,13 +12,13 @@ Purpose (research or a teaching activity) and the Scholarly Prompt Lab project a
 
 ## Install the unpacked test version on Windows
 
-1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.4.0-unpacked.zip
-2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.4.0` that contains `manifest.json`.
-3. If an earlier version is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.4.0, use **Restore from a backup**.
+1. Download the test package directly (no need to download the repository): https://github.com/TheFrankOnuh/scholarly-prompt-lab/raw/feature/research-companion/downloads/spl-research-companion-0.4.1-unpacked.zip
+2. In File Explorer, right-click it → **Extract All…** → **Extract**. You get a folder `spl-research-companion-0.4.1` that contains `manifest.json`.
+3. If an earlier version is installed: open its panel, choose **Back up all sessions**, then remove it at `chrome://extensions`. After installing 0.4.1, use **Restore from a backup**.
 4. In Chrome (version 116 or later; see `chrome://settings/help`), type `chrome://extensions` in the address bar and press Enter.
 5. Turn on **Developer mode** (switch at the top right).
-6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.4.0`: the folder itself, not a file inside it.
-7. "Scholarly Prompt Lab — Research Companion" 0.4.0 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
+6. Click **Load unpacked**, and choose the folder `spl-research-companion-0.4.1`: the folder itself, not a file inside it.
+7. "Scholarly Prompt Lab — Research Companion" 0.4.1 appears in the list, and a page explaining it opens. If Chrome shows "Manifest file is missing or unreadable", you chose the wrong folder level. Choose the one that contains `manifest.json`.
 8. Click the puzzle-piece icon in Chrome's toolbar and pin the Companion. Click its icon to open the side panel.
 9. To remove it later: `chrome://extensions` → **Remove**. Back up your sessions first: removing the extension deletes them.
 
@@ -47,6 +47,12 @@ The same works in Scholarly Prompt Lab itself, without the Companion: Research I
 7. Mark claims, redact, approve and export as in B7–B9 below.
 
 **From a saved file instead of a paste.** In the AI service, press **Ctrl+S** and save the page as **Webpage, Complete** (or **Webpage, Single File**). In the panel, under *Or choose a saved conversation file*, choose the `.html` or `.mhtml` file. Text and Markdown files work too. The same preview appears; the file is read on your computer, and nothing in it runs. A saved page may keep speaker roles better than a copy (SHARED-LINKS.md); compare both on your own conversations.
+
+**Missing messages.** After a PDF import, the conversation lists each message the PDF did not contain in its place, marked *Missing*. Open *Restore this message*, paste the message from the original conversation, and choose *Restore*. It is kept as restored by you, with today's date; the record never gives it an interaction time. Or open *Supplement from another copy* and paste another copy of the conversation (copied from the browser, so the speakers stay apart) or choose a saved page or PDF: the Companion proposes what to restore, add or record as a different wording, and changes nothing until you tick the proposals and apply them. Messages already present are never added twice, and existing wording is never overwritten.
+
+**Finding your way.** Use the search box and the filter above the conversation (prompts, AI responses, missing, with claims, supplied by you), and *Expand all* or *Collapse all*.
+
+**Material from elsewhere.** If a prompt you submitted contains, for example, another AI system's output or a quotation, open the message and use *Material from elsewhere* to declare it (optionally for an exact passage). This records where the material came from; it does not change the speaker or the wording, and nothing is inferred.
 
 **Shared links.** The Companion cannot fetch a conversation from a shared link: no AI provider permits automated retrieval (SHARED-LINKS.md). Open the link in your browser, then copy the conversation or save the page, and import that. You can enter the link under *Link to the conversation (optional)*: it is kept in the record as provenance, never opened. Anyone with a shared link can open the conversation, so the Companion suggests it for redaction before export.
 

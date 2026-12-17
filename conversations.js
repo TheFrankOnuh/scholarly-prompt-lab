@@ -130,7 +130,8 @@
       model, regenerated_from: t.regenerated_from ? str(t.regenerated_from) : null, edited_from: t.edited_from ? str(t.edited_from) : null,
       designedId: t.designedId || t.designed_prompt ? str(t.designedId || t.designed_prompt) : "",
       sha256: /^[0-9a-f]{64}$/.test(str(t.sha256)) ? t.sha256 : undefined,
-      matchesCopiedPrompt: !!t.matchesCopiedPrompt
+      matchesCopiedPrompt: !!t.matchesCopiedPrompt,
+      contentOrigins: P.cleanOrigins(t.contentOrigins || t.content_origins)
     };
   }
   const OBS_IDS = new Set(P.OBSERVATION_CATEGORIES.map((c) => c.id));
@@ -592,6 +593,11 @@
     ]);
     const text = el("div", { class: "cv-text conv-keep", dir: "auto", text: t.text });
     add(art, head, versionNav(c, t), text);
+    // how the message reached the record (for example the page of a printed PDF, or restored by the researcher)
+    if (t.provenance && t.provenance.source_ref) add(art, el("p", { class: "muted small cv-prov conv-keep", text: "Source: " + t.provenance.source_ref + (t.provenance.origin === "researcher_reported" ? " (supplied by the researcher)" : "") }));
+    if (t.contentOrigins && t.contentOrigins.length) add(art, el("p", { class: "small cv-origins" }, [el("strong", { text: "Material from elsewhere, as declared by the researcher: " }),
+      t.contentOrigins.map((o) => P.CONTENT_ORIGINS[o.type] + (o.source ? " (" + o.source + ")" : "") + (o.excerpt ? ": “" + short(o.excerpt, 120) + "”" : ", the whole message")).join("; "),
+      el("span", { class: "muted", text: ". The speaker and the wording are as recorded; this is not a finding about authorship." })]));
     if (t.text.length > 1400) {
       text.classList.add("clamped");
       const more = btn("Show the whole text", () => { const open = text.classList.toggle("clamped"); more.setAttribute("aria-expanded", String(!open)); more.textContent = open ? "Show the whole text" : "Show less"; }, "ghost small-btn", { "aria-expanded": "false" });
@@ -938,7 +944,8 @@
     const card = el("section", { class: "cv-claim", id: "claim-" + cl.id, tabindex: "-1", "aria-labelledby": "clh-" + cl.id });
     add(card, el("h4", { id: "clh-" + cl.id }, [cl.id, cl.status === "suggested" ? " · suggested by the AI record, not confirmed" : "", cl.key ? " · " + cl.key : ""]),
       el("blockquote", { class: "conv-keep", dir: "auto", text: cl.text }),
-      el("p", { class: "small" }, ["First appears in ", first ? btn(cl.turn_id, () => jumpTo(cl.turn_id)) : "an unlocated turn", first ? (exact ? " · the wording is found there exactly" : " · these words are not found exactly in that turn") : "", cl.sources ? " · sources: " + cl.sources : ""]));
+      el("p", { class: "small" }, ["First appears in ", first ? btn(cl.turn_id, () => jumpTo(cl.turn_id)) : "an unlocated turn", first ? (exact ? " · the wording is found there exactly" : " · these words are not found exactly in that turn") : "", cl.sources ? " · sources: " + cl.sources : ""]),
+      first && first.contentOrigins && first.contentOrigins.length ? el("p", { class: "small notice" , text: cl.turn_id + " contains material the researcher declared as coming from elsewhere: " + first.contentOrigins.map((o) => P.CONTENT_ORIGINS[o.type].toLowerCase() + (o.source ? " (" + o.source + ")" : "")).join("; ") + ". The claim's first appearance in this record does not establish who originated it." }) : null);
     if (cl.status === "suggested") add(card, el("div", { class: "actions" }, [btn("Confirm this claim", () => { cl.status = "confirmed"; cl.events.forEach((e) => { e.origin = "researcher_reported"; }); save(c).then(renderMain); }, ""), btn("Discard the suggestion", () => { c.claims = c.claims.filter((x) => x !== cl); save(c).then(renderMain); })]));
     const txt = (id, label, k, hint) => { const t = el("textarea", { id, rows: "2", class: "conv-keep", dir: "auto" }); t.value = cl[k] || ""; t.addEventListener("change", () => { cl[k] = t.value; saveSoon(c); }); return field(id, label, t, hint); };
     add(card, el("details", { class: "cv-sub" }, [el("summary", { text: "Later wording, your interpretation and disagreements" }),

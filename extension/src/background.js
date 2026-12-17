@@ -3,7 +3,7 @@
    from an AI service's official data export, shows when a session is open for additions,
    and hands an approved record to Scholarly Prompt Lab when the researcher asks it to. It never reads a web page on its
    own, never sends anything to a server, and keeps no record of browsing. */
-importScripts("shared/session.js", "shared/redact.js", "shared/record.js", "shared/db.js");
+importScripts("shared/session.js", "shared/redact.js", "shared/record.js", "shared/db.js", "shared/repair.js");
 const S = self.SPLC.session, R = self.SPLC.record, X = self.SPLC.redact, DB = self.SPLC.db;
 const VERSION = chrome.runtime.getManifest().version;
 const SPL_URL = "https://thefrankonuh.github.io/scholarly-prompt-lab/";
@@ -161,6 +161,27 @@ const handlers = {
   async mark({ id, turnId, text, key, note }) { const s = await DB.get(id); const r = S.markClaim(s, turnId, text, { key, note }); if (!r.ok) throw new Error("Choose a recorded turn and the passage to mark."); s.reviewed = false; return save(s); },
   async develop({ id, claimId, turnId, development, note }) { const s = await DB.get(id); if (!S.addDevelopment(s, claimId, turnId, development, note)) throw new Error("That development could not be recorded."); s.reviewed = false; return save(s); },
   async annotate({ id, turnId, text }) { const s = await DB.get(id); if (!S.annotate(s, turnId, text)) throw new Error("Write the annotation first."); s.reviewed = false; return save(s); },
+  // 0.4.1: restoring a missing message by pasting it into its gap; nothing else changes
+  async repairGap({ id, gapId, role, text, allowDuplicate }) {
+    const s = await DB.get(id); if (!s) throw new Error("That session is not here.");
+    const r = self.SPLC.repair.fillGap(s, gapId, { role, text, via: "repair", allowDuplicate: !!allowDuplicate });
+    if (r.error) throw new Error(r.error);
+    if (r.warning) return { warning: r.warning, duplicateOf: r.duplicateOf };
+    s.reviewed = false; await save(s); return { turnId: r.turn.turnId, status: self.SPLC.repair.status(s) };
+  },
+  // supplementing from another copy: first what would change (nothing is saved), then only what the researcher accepted.
+  // The plan is worked out again here from the same copy, so the panel cannot apply anything the alignment did not propose.
+  async supplementPlan({ id, turns }) { const s = await DB.get(id); if (!s) throw new Error("That session is not here."); return self.SPLC.repair.align(s, Array.isArray(turns) ? turns : []); },
+  async supplementApply({ id, turns, accepted, meta }) {
+    const s = await DB.get(id); if (!s) throw new Error("That session is not here.");
+    const plan = self.SPLC.repair.align(s, Array.isArray(turns) ? turns : []);
+    if (meta && meta.signature && meta.signature !== self.SPLC.repair.signature(plan)) throw new Error("The conversation changed since these proposals were made. Review them again; nothing was changed.");
+    const ok = {}; plan.proposals.forEach((p) => { if (accepted && accepted[p.id] === true) ok[p.id] = true; });
+    const r = self.SPLC.repair.applySupplement(s, plan, ok, meta || {});
+    s.reviewed = false; await save(s); return { result: r.result, supplement: r.supplement.id, status: self.SPLC.repair.status(s) };
+  },
+  async declareOrigin({ id, turnId, origin }) { const s = await DB.get(id); const r = self.SPLC.repair.declareOrigin(s, turnId, origin || {}); if (r.error) throw new Error(r.error); s.reviewed = false; await save(s); return r.origin; },
+  async removeOrigin({ id, turnId, originId }) { const s = await DB.get(id); if (!self.SPLC.repair.removeOrigin(s, turnId, originId)) throw new Error("Nothing to remove."); s.reviewed = false; return save(s); },
   async removeTurn({ id, turnId }) { const s = await DB.get(id); S.removeTurn(s, turnId); s.reviewed = false; return save(s); },
   async suggest({ id }) { const s = await DB.get(id); const have = new Set(s.redaction.terms.map((t) => t.text)); return X.suggest(s.turns.map((t) => t.text).concat([s.conversation.title], s.source && s.source.link ? [s.source.link.url] : [])).filter((x) => !have.has(x.text)); },
   async redact({ id, term, reason, remove }) {

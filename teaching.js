@@ -1013,7 +1013,9 @@
   }
   function snapshotOf(c) {
     const pick = (t) => ({ turn_id: t.turn_id, position: t.position, role: t.role, kind: t.kind || "substantive", text: str(t.text), parent_id: t.parent_id || null, on_active_path: t.on_active_path !== false,
-      classification: Array.isArray(t.classification) ? t.classification.map((x) => ({ category: str(x.category), status: str(x.status) })) : [], text_status: str(t.text_status) });
+      classification: Array.isArray(t.classification) ? t.classification.map((x) => ({ category: str(x.category), status: str(x.status) })) : [], text_status: str(t.text_status),
+      // where material in the message came from, as declared by the researcher or student (never inferred)
+      contentOrigins: window.LAB_PROTOCOL && window.LAB_PROTOCOL.cleanOrigins ? window.LAB_PROTOCOL.cleanOrigins(t.contentOrigins || t.content_origins) : [] });
     return { id: str(c.id), sessionId: str(c.sessionId || c.session_id), title: str(c.title), question: str(c.question || c.research_question), turns: (c.turns || []).map(pick),
       claims: JSON.parse(JSON.stringify(c.claims || [])), decisions: JSON.parse(JSON.stringify(c.decisions || [])), observations: JSON.parse(JSON.stringify(c.observations || [])), notes: str(c.notes), illustrative: !!c.illustrative };
   }

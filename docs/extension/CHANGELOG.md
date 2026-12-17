@@ -1,5 +1,14 @@
 # Research Companion: version history
 
+## 0.4.1 (prepared for review, not published)
+
+- **Conversation repair**: one gap per missing message, shown in its place; *Restore this message* by pasting; restored messages marked as supplied by the researcher, with date and method, and no interaction time; completeness updated after each repair; removing a restored message reopens its gap; identifiers never reused.
+- **Supplement from another copy** (paste or file, PDF included): deterministic alignment; matches never added twice; certain proposals ticked, uncertain ones unticked; different wordings never overwritten (recorded as differences only if chosen); additions the source lacked only by explicit choice; each supplied message keeps its source. Nothing changes before confirmation, and a stale proposal is refused.
+- **Provenance**: the per-message line now names the real source (for a PDF: "From the printed PDF, page 7 · no time in a PDF"), replacing "pasted conversation · no time in a copy"; positions kept with missing messages; provenance kept through export, transfer, backup and restore.
+- **Navigation**: collapsible message cards, local search, filters (prompts, AI responses, missing, claims, supplied by you), expand or collapse all; responsive with thousands of turns.
+- **Speaker and material from elsewhere**: prompts are described as submitted by the researcher; optional, researcher-declared content origins (another AI system, a quotation, supplied sources, other), never inferred, carried to the Lab, Claim History and Independent Claim Defence without attributing contributions. See REPAIR.md.
+
+
 ## 0.4.0 (prepared for review, not published)
 
 - **PDF conversation import** (Companion and Scholarly Prompt Lab): print a conversation to PDF (Ctrl+P → Save as PDF) and drop or choose the file. Read on the device by the bundled PDF.js 6.5.438 (legacy build, unmodified, pinned by hash), in its own worker, with code generation, scripting, WebAssembly and external resources off. Speaker markers are found from their labels **and** their position, size and weight, so the same words inside a message stay text. Every recoverable message is imported in order, across page breaks, with paragraphs, lists, code indentation, tables and links; print headers, footers, page numbers and interface lines are removed. A marker with no text is kept as a gap in its place; attachment cards and unprinted images are told apart from missing text. Each message keeps its page numbers; the import method, parser version and reading date are recorded; the original PDF can be kept locally. Progress and Cancel for long PDFs.

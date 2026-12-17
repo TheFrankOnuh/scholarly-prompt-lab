@@ -55,7 +55,13 @@
     };
   }
 
-  function nextTurnId(s) { return "T" + pad(s.turns.length + 1, 3); }
+  // identifiers are never reused, even after a turn is removed or one is inserted into a gap
+  function nextTurnId(s) {
+    var max = s.turnCounter || 0;
+    s.turns.forEach(function (t) { var n = parseInt(str(t.turnId).slice(1), 10); if (n > max) max = n; });
+    s.turnCounter = Math.max(max, s.turns.length) + 1;
+    return "T" + pad(s.turnCounter, 3);
+  }
   function findTurn(s, key) { for (var i = 0; i < s.turns.length; i++) if (s.turns[i].key === key) return s.turns[i]; return null; }
   function counts(s) {
     var c = { prompts: 0, responses: 0, interrupted: 0, branches: 0, marks: s.marks.length, annotations: s.annotations.length };
@@ -135,16 +141,19 @@
       var text = normal(t.text);
       if (!text) {
         // a speaker marker whose message the source does not contain: its place is kept as a gap, and nothing is added
+        // (0.4.1: one gap for each missing message, with its position in the source, its page and its speaker)
         if (t.status === "missing" || t.status === "attachment-unprinted") {
-          var prevGap = s.gaps[s.gaps.length - 1], missing = t.role === "ai" ? "ai_response" : "researcher_prompt";
+          var missing = t.role === "ai" ? "ai_response" : "researcher_prompt";
           var why = (t.reason || "No text in the source") + (t.pages ? " (page " + t.pages[0] + ")" : "") + ".";
-          if (prevGap && prevGap.after_turn === lastId && prevGap.fromSource) { prevGap.missing = prevGap.missing === missing ? missing : "both"; prevGap.count++; prevGap[missing === "ai_response" ? "responses" : "prompts"]++; prevGap.reason += " " + why; }
-          else s.gaps.push({ after_turn: lastId, missing: missing, reason: why, reported_by: "lab_alignment", resolved: false, at: now, fromSource: true, count: 1, responses: missing === "ai_response" ? 1 : 0, prompts: missing === "ai_response" ? 0 : 1 });
+          s.gaps.push({ id: "G" + pad(s.gaps.length + 1, 3), after_turn: lastId, missing: missing, reason: why, reported_by: "lab_alignment", resolved: false, at: now, fromSource: true,
+            count: 1, responses: missing === "ai_response" ? 1 : 0, prompts: missing === "ai_response" ? 0 : 1, seq: i + 1, page: t.pages ? t.pages[0] : null,
+            kind: t.status === "attachment-unprinted" ? "attachment_not_printed" : "missing_text", filledBy: [] });
         }
         return;
       }
       var nt = addTurn(s, { role: t.role }, text, "paste:" + (i + 1), parentKey, now);
       nt.via = "paste-conversation";
+      nt.seq = i + 1;   // the message's position in the source, kept even when messages around it are missing
       if (t.pages) nt.sourcePages = [t.pages[0], t.pages[1]];
       if (t.status === "attachment") nt.attachmentOnly = true;
       if (t.note) nt.sourceNote = String(t.note);
@@ -236,7 +245,15 @@
     // the researcher may remove a turn they did not mean to record; the removal is recorded, not the text
     var i = -1; s.turns.forEach(function (t, k) { if (t.turnId === turnId) i = k; });
     if (i === -1) return false;
-    s.turns.splice(i, 1);
+    var removed = s.turns.splice(i, 1)[0];
+    // turns that followed it now follow its own parent (branches stay branches); a gap that followed it keeps its place
+    var parent = removed.parentKey ? findTurn(s, removed.parentKey) : null, before = parent || (i > 0 ? s.turns[i - 1] : null);
+    s.turns.forEach(function (t) { if (t.parentKey === removed.key) t.parentKey = removed.parentKey || null; });
+    (s.gaps || []).forEach(function (g) {
+      if (g.after_turn === turnId) g.after_turn = before ? before.turnId : null;
+      // removing a restored message reopens its gap
+      if (Array.isArray(g.filledBy) && g.filledBy.indexOf(turnId) !== -1) { g.filledBy = g.filledBy.filter(function (x) { return x !== turnId; }); g.resolved = false; delete g.resolved_by; delete g.resolvedAt; }
+    });
     s.marks = s.marks.filter(function (m) { return m.turnId !== turnId; });
     s.events.push({ type: "turn_removed_by_researcher", at: at || new Date().toISOString(), detail: turnId });
     return true;

@@ -37,8 +37,15 @@
   function known(value, origin, ref, at) { return { assertions: [{ value: value, status: "known", provenance: prov(origin, { source_ref: ref, recorded_at: at }) }] }; }
   function unknown(reason, status) { return { assertions: [{ status: status || "unknown", reason: reason, provenance: prov("system_recorded") }] }; }
 
+  // how a message supplied by the researcher after the import got into the record
+  function suppliedHow(t) {
+    var sp = t.supplied || {};
+    return (t.via === "repair" ? "supplied by the researcher on " + str(sp.at).slice(0, 10) + ", pasted into the place of a message missing from the source" : "taken on " + str(sp.at).slice(0, 10) + " from " + (sp.source || "a supplementary copy") + " (" + (sp.supplement || "") + "), aligned with the conversation and confirmed by the researcher" + (t.fillsGap ? "" : "; the original source had no marker at this place")) +
+      (sp.gapPage ? "; the missing message was on page " + sp.gapPage + " of the original source" : "") + "; no interaction time is known";
+  }
   // o: { companionVersion, redact: true|false }
   function build(s, o) {
+    var RP = root.SPLC.repair, st = RP && s.source && s.source.kind === "pasted_conversation" ? RP.status(s) : null;
     o = o || {};
     var R = SPLC.redact, terms = o.redact === false ? [] : (s.redaction && s.redaction.terms) || [];
     var red = function (t) { return R && terms.length ? R.apply(t, terms) : t; };
@@ -46,7 +53,8 @@
     var svc = serviceOf(s.conversation.url) || { provider: "", product: "", host: "" };
     var ids = {}; s.turns.forEach(function (t) { ids[t.key] = t.turnId; });
     var turns = s.turns.map(function (t, i) {
-      var how = t.via === "selection" ? "selected on the page and added by the researcher" : t.via === "paste" ? "pasted by the researcher"
+      var how = t.via === "repair" || t.via === "supplement" ? suppliedHow(t)
+        : t.via === "selection" ? "selected on the page and added by the researcher" : t.via === "paste" ? "pasted by the researcher"
         : t.via === "paste-conversation" ? (s.source && s.source.fileType === "PDF" ? "from the conversation the researcher printed to PDF" + (t.sourcePages ? ", page " + (t.sourcePages[0] === t.sourcePages[1] ? t.sourcePages[0] : t.sourcePages[0] + "–" + t.sourcePages[1]) : "") + (s.source.fileName ? " of “" + s.source.fileName + "”" : "") + (t.attachmentOnly ? "; only an attachment card is printed" : "") + (t.sourceNote ? "; " + t.sourceNote : "")
           : s.source && s.source.input === "file" ? "from a file of the conversation saved by the researcher" : "from a copy of the conversation pasted by the researcher") : t.via === "export" ? "from the AI service's data export" : "recorded from the page";
       if (t.via === "export") {
@@ -60,12 +68,16 @@
         if (t.regeneratedFrom) ex.regenerated_from = t.regeneratedFrom;
         return ex;
       }
+      var supplied = t.via === "repair" || t.via === "supplement";
       var out = {
         turn_id: t.turnId, position: i + 1, parent_id: t.parentKey && ids[t.parentKey] ? ids[t.parentKey] : null,
         role: t.role, kind: "substantive", text: red(t.text), text_status: "original",
-        timestamp: t.via === "paste-conversation" ? null : t.observedAt,
-        provenance: prov("system_recorded", { source_ref: src + "; " + how + (t.pageUrl ? "; " + t.pageUrl : ""), recorded_at: t.observedAt })
+        // no interaction time is known for a copied, printed or supplied message, and none is invented
+        timestamp: t.via === "paste-conversation" || supplied ? null : t.observedAt,
+        provenance: prov(supplied ? "researcher_reported" : "system_recorded", { source_ref: src + "; " + how + (t.pageUrl ? "; " + t.pageUrl : ""), recorded_at: supplied ? t.supplied.at : t.observedAt })
       };
+      // where material in the message came from, as the researcher declared it; the speaker and the wording are unchanged
+      if (t.contentOrigins && t.contentOrigins.length) out.content_origins = t.contentOrigins.map(function (c) { return { id: c.id, type: c.type, source: red(c.from || ""), excerpt: red(c.excerpt || ""), note: red(c.note || ""), declared_by: "researcher", declared_at: c.at }; });
       if (t.editedFrom) out.edited_from = t.editedFrom;
       if (t.regeneratedFrom) out.regenerated_from = t.regeneratedFrom;
       if (t.citations && t.citations.length) out.references = t.citations.map(function (c) { return c.url; });
@@ -100,7 +112,12 @@
     if (stopped) meta.session_end = known(stopped.at, "system_recorded", src + "; end of recording", stopped.at);
     var interrupted = s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) || s.gaps.length;
     var notes = [
-      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from " + (fileIn ? (s.source.fileType === "PDF" ? "a conversation the researcher printed to PDF (“" + str(s.source.fileName) + "”, " + (s.source.pdf ? s.source.pdf.pages + " pages, printed " + (s.source.pdf.printedAt || "at an unrecorded time") + ", read on " + str(s.source.pdf.extractedAt).slice(0, 10) + " with " + s.source.pdf.parser : "") + ")" : "a conversation the researcher saved as a file (" + str(s.source.fileType) + (s.source.fileName ? ", “" + str(s.source.fileName) + "”" : "") + ")") : "a conversation the researcher copied and pasted") + " (" + str(s.source.method) + ")." + (s.source.fileType === "PDF" ? " A printed PDF is not an official export: it carries no timestamps, models or other versions of a turn, and contains only what the service showed when it was printed." : "") + (s.gaps.length ? " " + s.gaps.reduce(function (a, g) { return a + (g.count || 1); }, 0) + " speaker marker(s) in the source had no recoverable text; each is recorded as a gap in its place, and nothing was added in its place. This record is partial." : "") + (s.source.incomplete ? " The source itself holds only part of the conversation." : "") + " The wording is as " + (fileIn ? "saved" : "pasted") + "; nothing was summarised or rewritten. No timestamps, models or branches are taken from it, and none were added." +
+      fromPaste ? "Imported with the SPL Research Companion (version " + str(o.companionVersion || s.companionVersion) + ") from " + (fileIn ? (s.source.fileType === "PDF" ? "a conversation the researcher printed to PDF (“" + str(s.source.fileName) + "”, " + (s.source.pdf ? s.source.pdf.pages + " pages, printed " + (s.source.pdf.printedAt || "at an unrecorded time") + ", read on " + str(s.source.pdf.extractedAt).slice(0, 10) + " with " + s.source.pdf.parser : "") + ")" : "a conversation the researcher saved as a file (" + str(s.source.fileType) + (s.source.fileName ? ", “" + str(s.source.fileName) + "”" : "") + ")") : "a conversation the researcher copied and pasted") + " (" + str(s.source.method) + ")." + (s.source.fileType === "PDF" ? " A printed PDF is not an official export: it carries no timestamps, models or other versions of a turn, and contains only what the service showed when it was printed." : "") + (s.gaps.length ? " " + s.gaps.reduce(function (a, g) { return a + (g.count || 1); }, 0) + " speaker marker(s) in the source had no recoverable text; each is recorded as a gap in its place, and nothing was added in its place." +
+          (st && (st.restored.repair || st.restored.supplement) ? " Afterwards the researcher restored " + (st.restored.repair + st.restored.supplement) + " of them (" + st.restored.repair + " pasted into the gap by the researcher, " + st.restored.supplement + " from supplementary copies they confirmed); each restored message is marked as supplied by the researcher, with the date it was supplied, and has no interaction time." : "") +
+          (st && st.missing ? " " + st.missing + " still missing: this record is partial." : st ? " None is still missing, but completeness cannot be established from the sources." : " This record is partial.") : "") +
+        (st && st.inserted ? " " + st.inserted + " message(s) the original source had no marker for were added from supplementary copies, at the researcher's confirmation." : "") +
+        ((s.supplements || []).length ? " Supplementary copies: " + s.supplements.map(function (u) { return u.id + " " + u.label + " (" + str(u.at).slice(0, 10) + ")"; }).join("; ") + "." : "") +
+        ((s.discrepancies || []).length ? " " + s.discrepancies.length + " message(s) are worded differently in a supplementary copy; the original wording is kept and the other version is listed under discrepancies." : "") + (s.source.incomplete ? " The source itself holds only part of the conversation." : "") + " The wording is as " + (fileIn ? "saved" : "pasted") + "; nothing was summarised or rewritten. No timestamps, models or branches are taken from it, and none were added." +
           (s.source.link ? " Address of the conversation (" + str(s.source.link.kind) + "): " + red(str(s.source.link.url)) + ", recorded as provenance only; the Companion did not open or retrieve it." : "") +
           (s.source.flagged ? " " + s.source.flagged + " section(s) could not be attributed to a speaker automatically; " + (s.source.corrected || 0) + " were corrected by the researcher, and the rest were left out of the turns but kept in the original paste." : "") +
           (s.source.notes && s.source.notes.length ? " " + s.source.notes.join(" ") : "")
@@ -115,18 +132,20 @@
       return { id: m.id, text: red(m.text), turn_id: m.turnId, status: "confirmed", key: m.key || "", sources: "", researcherReading: red(m.note || ""),
         events: [{ type: "introduced", turn_id: m.turnId, origin: "researcher_reported", note: "Marked in the Research Companion" }].concat(m.developments.map(function (d) { return { type: d.type, turn_id: d.turnId, note: red(d.note), origin: "researcher_reported" }; })) };
     });
-    var c = { researcher_prompts: 0, ai_responses: 0, administrative: 0, gaps: s.gaps.length };
+    var c = { researcher_prompts: 0, ai_responses: 0, administrative: 0, gaps: s.gaps.filter(function (g) { return !g.resolved; }).length };
     s.turns.forEach(function (t) { if (t.role === "researcher") c.researcher_prompts++; else c.ai_responses++; });
     return {
       format: RECORD_FORMAT, schema_version: RECORD_SCHEMA, protocol_version: null,
       session_id: s.sessionId, conversation_id: s.conversation.id || "", project_id: s.project.splProjectId || "",
       record_type: fromExport ? "provider_export" : "transcript", title: red(s.conversation.title || "Research Companion session"), created_at: s.createdAt, lab_version: "",
       metadata: meta, turns: turns,
-      gaps: s.gaps.map(function (g) { return { after_turn: g.after_turn, missing: g.missing, reason: g.reason, reported_by: g.reported_by, resolved: false }; }),
+      // every gap keeps its place; a restored one is resolved, with the message that restored it
+      gaps: s.gaps.map(function (g) { var o2 = { after_turn: g.after_turn, missing: g.missing, reason: g.reason, reported_by: g.reported_by, resolved: !!g.resolved }; if (g.resolved && g.resolved_by) o2.resolved_by = g.resolved_by; if (g.seq) o2.position_in_source = g.seq; if (g.page) o2.page = g.page; return o2; }),
+      discrepancies: (s.discrepancies || []).map(function (d) { return { turn_id: d.turnId, status: "conflict", imported_text: red(d.text), artefact: d.supplement || "", resolved: !!d.resolved }; }),
       counts: c,
-      coverage: { status: interrupted || (fromPaste && (s.gaps.length || s.source.incomplete)) ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none",
-        prompts_missing: fromPaste && s.gaps.length ? s.gaps.reduce(function (a, g) { return a + (g.prompts != null ? g.prompts : g.missing === "researcher_prompt" ? 1 : 0); }, 0) : null,
-        responses_missing: fromPaste && s.gaps.length ? s.gaps.reduce(function (a, g) { return a + (g.responses != null ? g.responses : g.missing === "ai_response" ? 1 : 0); }, 0) : null },
+      coverage: st ? { status: st.partial || s.events.some(function (e) { return e.type === "recording_interrupted" || e.type === "recording_paused"; }) ? "partial" : "unknown", basis: "none",
+          prompts_missing: s.gaps.length ? st.open.prompts : null, responses_missing: s.gaps.length ? st.open.responses : null }
+        : { status: interrupted ? "partial" : "unknown", basis: fromExport ? "provider_export" : "none", prompts_missing: null, responses_missing: null },
       notes: notes,
       events: s.events.map(function (e) { return { type: "companion_" + (EVENT_NAMES[e.type] || e.type), at: e.at, detail: red(str(e.detail)) }; })
         .concat(s.annotations.map(function (a) { return { type: "companion_annotation", at: a.at, detail: (a.turnId ? a.turnId + ": " : "") + red(a.text) }; })),

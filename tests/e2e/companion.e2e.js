@@ -76,12 +76,13 @@ const launch = (dir) => chromium.launchPersistentContext(dir, { channel: 'chromi
   await sw.evaluate(() => chrome.storage.local.set({ pending: { role: 'researcher', text: 'Synthetic selected prompt.', url: 'https://example.org/chat', pageTitle: 'Synthetic page', via: 'selection', at: new Date().toISOString() } }));
   await panel.reload(); await panel.waitForSelector('text=Selected text waiting');
   await panel.click('text=Add it to this session'); await panel.waitForTimeout(250);
-  check('a selection is added only when the researcher adds it', /T006 · Your prompt/.test(await panel.textContent('main')) && /selected/.test(await panel.textContent('main')));
+  check('a selection is added only when the researcher adds it', /T006 · Prompt/.test(await panel.textContent('main')) && /Selected by you/.test(await panel.textContent('#card-T006')));
 
   /* a claim marked from a selected passage, and its development */
-  await panel.locator('ol.turns > li').nth(1).locator('summary:has-text("Mark a claim")').click();
-  await panel.evaluate(() => { const el = document.querySelectorAll('.turn-text')[1]; const t = el.firstChild; const i = t.textContent.indexOf('DOC-02 extends'); const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 'DOC-02 extends the clause of DOC-01'.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
-  await panel.locator('ol.turns > li').nth(1).locator('button:has-text("Mark")').click(); await panel.waitForTimeout(250);
+  await panel.click('#card-T002 > details > summary');
+  await panel.locator('#card-T002').locator('summary:has-text("Mark a claim")').click();
+  await panel.evaluate(() => { const el = document.querySelector('#card-T002 .turn-text'); const t = el.firstChild; const i = t.textContent.indexOf('DOC-02 extends'); const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 'DOC-02 extends the clause of DOC-01'.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+  await panel.locator('#card-T002').locator('button:has-text("Mark")').click(); await panel.waitForTimeout(250);
   check('the selected passage is marked as CL-001 in T002', /CL-001\s*in T002/.test(await panel.textContent('main')));
   await panel.click('summary:has-text("Record how it developed")');
   const dev = panel.locator('details:has(summary:has-text("Record how it developed"))');

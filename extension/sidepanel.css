@@ -91,3 +91,24 @@ dl.facts dt { font-weight: 600; }
 dl.facts dd { margin: 0; }
 ul.warnings li { margin-bottom: 4px; }
 ol.mini li.missing { color: var(--muted, #56626a); }
+
+/* 0.4.1: the conversation as cards, with missing messages in place */
+.cv-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.cv-tools input[type=search] { flex: 1 1 160px; width: auto; }
+.cv-tools select { width: auto; }
+ol.cards > li { padding: 0; }
+ol.cards details.card > summary { display: block; padding: 8px 10px; cursor: pointer; list-style: none; }
+ol.cards details.card > summary::-webkit-details-marker { display: none; }
+ol.cards details.card > summary::before { content: "▸ "; color: var(--muted); }
+ol.cards details.card[open] > summary::before { content: "▾ "; }
+ol.cards details.card > :not(summary) { margin-left: 10px; margin-right: 10px; }
+ol.cards details.card[open] { padding-bottom: 8px; }
+.card-head strong { font-size: var(--fs-hint); }
+.card-prov { display: block; font-size: var(--fs-caption); margin-top: 2px; }
+.card-snippet { display: block; font-size: var(--fs-caption); color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+details.card.supplied { border-left: 3px solid var(--accent); }
+ol.cards > li.gap { border-style: dashed; background: var(--warn-soft); padding: 8px 10px; }
+ol.cards > li.gap p { margin: 0 0 4px; }
+.proposals li { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: var(--surface); }
+.proposals li.uncertain { border-style: dashed; }
+details.origins { margin: 6px 0; }
