@@ -45,6 +45,16 @@ function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name +
   await p.click('details.cv-export > summary');
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('button:has-text("Original PDF, if kept")')]);
   check('the original PDF is kept with the conversation when asked, unchanged', fs.readFileSync(await dl.path()).equals(fs.readFileSync(FIX)));
+  // from inside an existing conversation, a PDF still becomes a separate conversation: nothing is combined automatically
+  const n0 = await p.evaluate(() => window.LAB_CONV.all().length);
+  const firstTurns = await p.evaluate(() => { const all = window.LAB_CONV.all(); return all[all.length - 1].turns.length; });
+  await p.keyboard.press('Escape').catch(() => {});
+  await p.click('button:has-text("Import a record, transcript or export")'); await p.waitForSelector('#convImport[open]');
+  await p.setInputFiles('#ciFile', FIX); await p.waitForSelector('#ciPdfImport', { timeout: 60000 });
+  check('a PDF imported from inside a conversation is announced as a separate conversation', /separate conversation/.test(await p.textContent('#ciPdfSeparate')) && /Import as a partial record/.test(await p.textContent('#ciPdfImport')));
+  await p.click('#ciPdfImport'); await p.waitForTimeout(1500);
+  const sep = await p.evaluate(() => { const all = window.LAB_CONV.all(); return { n: all.length, prev: all[all.length - 2].turns.length }; });
+  check('it is added as a new conversation; the existing one is unchanged', sep.n === n0 + 1 && sep.prev === firstTurns, sep);
   check('no request left this device, and no page errors', !outside.length && !errs.length, { outside, errs });
   await b.close();
   console.log(failures ? failures + ' check(s) failed' : 'all checks passed');

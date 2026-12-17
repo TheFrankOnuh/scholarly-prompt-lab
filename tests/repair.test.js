@@ -102,67 +102,71 @@ test("a 0.4.0 session, whose consecutive missing messages share one gap, can sti
   assert.equal(s.gaps[1].resolved, true); assert.equal(RP.status(s).missing, 1);
 });
 
-const COPY = [
-  { role: "researcher", text: "Synthetic question one?" }, { role: "ai", text: "Synthetic answer one, from the copied text." },
-  { role: "researcher", text: "Synthetic question two?" }, { role: "ai", text: "Synthetic answer two, from the copied text." },
-  { role: "researcher", text: "Synthetic prompt that was an image in the PDF." }, { role: "ai", text: "Synthetic answer three, from the copied text." },
-  { role: "researcher", text: "**Synthetic** question   four?" }, { role: "ai", text: "Synthetic answer four, as copied, about the equality clause of DOC-02." },
-  { role: "researcher", text: "Synthetic question five, which the PDF did not reach?" }];
-
-test("a supplementary copy is aligned deterministically: matches, certain fills, a differing wording, an addition", () => {
+// what Companion 0.4.1 stored for a session supplemented from another copy (that feature is discontinued in 0.4.2)
+function legacySupplemented() {
   const s = pdfSession();
-  const plan = RP.align(s, COPY);
-  assert.deepEqual(plan.counts, { incoming: 9, matched: 3, fills: 4, certain: 4, uncertain: 0, differs: 1, inserts: 1, gapsLeft: 0 });
-  assert.deepEqual(plan.matched.map((m) => m.turnId), ["T001", "T002", "T003"], "formatting differences still match: “**Synthetic** question four?”");
-  assert.deepEqual(plan.proposals.map((p) => [p.type, p.gapId || p.turnId || p.afterTurnId, p.certain]),
-    [["fill", "G001", true], ["fill", "G002", true], ["fill", "G003", true], ["fill", "G004", true], ["differs", "T004", false], ["insert", "T004", false]]);
-  assert.equal(RP.align(s, COPY).proposals.map((p) => p.id).join(), plan.proposals.map((p) => p.id).join(), "the same copy always gives the same proposals");
-  assert.equal(RP.signature(RP.align(s, COPY)), RP.signature(plan));
+  RP.fillGap(s, "G001", { text: "Synthetic answer one, pasted by the researcher.", at: at(5) });
+  const now = at(9), sup = { id: "SUP-01", label: "a pasted copy", kind: "paste", fileName: "", fileType: "", method: "", at: now, incoming: 9, matched: 3, applied: { fills: 2, inserts: 1, differences: 1 }, fingerprint: "" };
+  const add = (gapId, role, text) => {
+    const g = s.gaps.find((x) => x.id === gapId);
+    const t = W.SPLC.session._internal.addTurn(s, { role }, text, "fill:" + gapId, null, now);
+    Object.assign(t, { via: "supplement", fillsGap: gapId, seq: g.seq, supplied: { at: now, method: "from a supplementary copy confirmed by the researcher", supplement: "SUP-01", source: "a pasted copy", gapPage: g.page, gapKind: g.kind } });
+    g.filledBy.push(t.turnId); g.resolved = true; g.resolved_by = t.turnId; g.resolvedAt = now;
+  };
+  add("G002", "ai", "Synthetic answer two, from the other copy.");
+  add("G004", "ai", "Synthetic answer three, from the other copy.");
+  const extra = W.SPLC.session._internal.addTurn(s, { role: "researcher" }, "Synthetic question five, from the other copy.", "supplement:SUP-01:x", null, now);
+  Object.assign(extra, { via: "supplement", supplied: { at: now, method: "from a supplementary copy confirmed by the researcher; the original source had no marker here", supplement: "SUP-01", source: "a pasted copy", gapPage: null, gapKind: "" } });
+  RP.reorder(s);
+  s.supplements = [sup];
+  s.discrepancies = [{ turnId: "T004", status: "conflict", text: "Synthetic answer four, as copied, worded differently.", supplement: "SUP-01", at: now, resolved: false }];
+  return JSON.parse(JSON.stringify(s));   // as read back from storage or a backup
+}
+
+test("0.4.2: supplementing from another copy is no longer possible; nothing associates messages from different sources", () => {
+  for (const k of ["align", "applySupplement", "insertAfter", "signature"]) assert.equal(RP[k], undefined, k + " removed");
+  const bg = fs.readFileSync(path.join(ROOT, "extension/src/background.js"), "utf8"), panel = fs.readFileSync(path.join(ROOT, "extension/sidepanel.js"), "utf8");
+  assert.doesNotMatch(bg, /supplementPlan|supplementApply|applySupplement/);
+  assert.doesNotMatch(panel, /supplementPlan|supplementApply|Supplement from another copy|supPaste|supFile/);
+  // a restored message can only be the researcher's own paste
+  const s = pdfSession();
+  assert.equal(RP.fillGap(s, "G001", { text: "Mine.", via: "supplement" }).turn.via, "repair");
 });
 
-test("applying only what the researcher accepted: nothing overwritten, no duplicates, provenance per source", () => {
-  const s = pdfSession();
-  const plan = RP.align(s, COPY);
-  const accepted = { P1: true, P2: true, P3: true, P4: true, P5: true };   // the addition (P6) left unticked
-  const r = RP.applySupplement(s, plan, accepted, { label: "a pasted copy", kind: "paste" }, at(9));
-  assert.deepEqual([r.result.filled.length, r.result.inserted.length, r.result.differences], [4, 0, 1]);
-  assert.equal(s.turns.find((t) => t.turnId === "T004").text, "Synthetic answer four, as printed, about the equality clause of DOC-01.", "the existing wording is never overwritten");
-  assert.deepEqual(s.discrepancies.map((d) => [d.turnId, d.status, d.supplement]), [["T004", "conflict", "SUP-01"]]);
-  assert.deepEqual(order(s), ["Q:Synthetic question one", "A:Synthetic answer one", "Q:Synthetic question two", "A:Synthetic answer two", "Q:Synthetic prompt that was an image in the PDF", "A:Synthetic answer three", "Q:Synthetic question four", "A:Synthetic answer four"]);
-  assert.equal(RP.status(s).missing, 0); assert.equal(RP.status(s).restored.supplement, 4);
-  // the same copy again proposes only what was not accepted the first time
-  const again = RP.align(s, COPY);
-  assert.deepEqual(again.proposals.map((p) => p.type), ["differs", "insert"]);
-  RP.applySupplement(s, again, { P1: true }, { label: "the same copy", kind: "paste" }, at(10));
-  assert.equal(s.discrepancies.length, 1, "a difference is recorded once");
+test("a session supplemented with 0.4.1 stays readable: order, provenance, gaps, differences and a valid record", () => {
+  const s = legacySupplemented();
+  assert.deepEqual(order(s), ["Q:Synthetic question one", "A:Synthetic answer one", "Q:Synthetic question two", "A:Synthetic answer two", "?Q", "A:Synthetic answer three", "Q:Synthetic question four", "A:Synthetic answer four", "Q:Synthetic question five"]);
+  assert.deepEqual(RP.activeSupplements(s), [{ id: "SUP-01", label: "a pasted copy", at: at(9), messages: 3, differences: 1 }]);
   const rec = R.build(s);
   assert.deepEqual(P.validateRecord(rec), []);
-  assert.deepEqual(rec.discrepancies, [{ turn_id: "T004", status: "conflict", imported_text: "Synthetic answer four, as copied, about the equality clause of DOC-02.", artefact: "SUP-01", resolved: false }]);
-  assert.match(rec.turns[1].provenance.source_ref, /taken on 2026-12-17 from a pasted copy \(SUP-01\), aligned with the conversation and confirmed by the researcher; the missing message was on page 1/);
-  assert.equal(rec.coverage.status, "unknown", "nothing missing, but completeness is still not established");
-  assert.match(rec.notes, /None is still missing, but completeness cannot be established/);
+  assert.ok(rec.turns.some((t) => /taken on 2026-12-17 from a pasted copy \(SUP-01\)/.test(t.provenance.source_ref)));
+  assert.equal(rec.discrepancies.length, 1);
 });
 
-test("where the copy and the gaps do not agree, every proposal needs the researcher's check", () => {
-  const s = pdfSession();
-  const shortCopy = [COPY[0], COPY[1], COPY[2], COPY[3], COPY[6], COPY[7]];   // the image prompt and the third answer are absent
-  const plan = RP.align(s, shortCopy);
-  assert.ok(plan.proposals.filter((p) => p.type === "fill" && p.gapId !== "G001").every((p) => !p.certain));
-  assert.equal(plan.counts.gapsLeft, 2);
-  // an addition the original lacked is only ever proposed, unticked
-  const s2 = pdfSession();
-  const extra = RP.align(s2, COPY).proposals.find((p) => p.type === "insert");
-  RP.applySupplement(s2, RP.align(s2, COPY), { [extra.id]: true }, { label: "copy", kind: "paste" });
-  const t = s2.turns.find((x) => x.via === "supplement" && !x.fillsGap);
-  assert.equal(RP.sequence(s2).slice(-1)[0].turn, t, "placed after the last message before it in the copy");
-  assert.match(R.build(s2).turns.slice(-1)[0].provenance.source_ref, /the original source had no marker at this place/);
+test("the messages a supplementary copy added are withdrawn together, safely: the original record is untouched", () => {
+  const s = legacySupplemented();
+  const original = s.turns.filter((t) => t.via === "paste-conversation").map((t) => [t.turnId, t.text]);
+  const mine = s.turns.filter((t) => t.via === "repair").map((t) => [t.turnId, t.text]);
+  const r = RP.withdrawSupplement(s, "SUP-01", at(20));
+  assert.equal(r.removed.length, 3); assert.equal(r.differences, 1);
+  assert.deepEqual(s.turns.filter((t) => t.via === "paste-conversation").map((t) => [t.turnId, t.text]), original, "every message from the source is unchanged");
+  assert.deepEqual(s.turns.filter((t) => t.via === "repair").map((t) => [t.turnId, t.text]), mine, "the researcher's own restoration stays");
+  assert.ok(!s.turns.some((t) => t.via === "supplement"));
+  assert.equal(s.discrepancies.length, 0);
+  assert.deepEqual(order(s), ["Q:Synthetic question one", "A:Synthetic answer one", "Q:Synthetic question two", "?A", "?Q", "?A", "Q:Synthetic question four", "A:Synthetic answer four"]);
+  assert.equal(RP.status(s).missing, 3, "the gaps those messages filled are open again");
+  assert.equal(s.supplements[0].withdrawnAt, at(20));
+  assert.ok(s.events.some((e) => e.type === "supplement_withdrawn" && /original source's messages are unchanged/.test(e.detail)));
+  assert.deepEqual(RP.activeSupplements(s), []);
+  assert.match(RP.withdrawSupplement(s, "SUP-01").error, /already removed/);
+  assert.deepEqual(P.validateRecord(R.build(s)), []);
+  // new identifiers never reuse the withdrawn ones
+  assert.ok(parseInt(RP.fillGap(s, "G002", { text: "Again, by the researcher." }).turn.turnId.slice(1), 10) > 8);
 });
 
 test("provenance survives a backup and restore, an export and the Lab's validator", () => {
   const s = pdfSession();
   RP.fillGap(s, "G001", { text: "Synthetic answer one." });
-  const pl = RP.align(s, COPY);
-  RP.applySupplement(s, pl, Object.fromEntries(pl.proposals.filter((p) => p.type === "fill").map((p) => [p.id, true])), { label: "a pasted copy", kind: "paste" });
   RP.declareOrigin(s, "T001", { type: "external_ai", from: "another AI system", note: "pasted in by the researcher" });
   const restored = JSON.parse(JSON.stringify(s));   // what Back up / Restore writes and reads
   assert.deepEqual(R.build(restored), R.build(s));
@@ -171,7 +175,6 @@ test("provenance survives a backup and restore, an export and the Lab's validato
   const rec = un.record || un.records[0];
   assert.deepEqual(P.validateRecord(rec), []);
   assert.ok(rec.turns.some((t) => /supplied by the researcher/.test(t.provenance.source_ref)));
-  assert.ok(rec.turns.some((t) => /taken on .* from a pasted copy/.test(t.provenance.source_ref)));
   assert.equal(rec.turns[0].content_origins[0].type, "external_ai");
   // the Lab keeps the declarations when it builds its own record from the conversation
   const conv = { turns: rec.turns.map((t) => Object.assign({}, t, { contentOrigins: P.cleanOrigins(t.content_origins) })), gaps: [], claims: [] };
@@ -208,23 +211,17 @@ test("Independent Claim Defence: material declared as from elsewhere adds a ques
   assert.equal(q.status, "proposed");
 });
 
-test("thousands of turns: listing, status and alignment stay fast", () => {
+test("thousands of turns: listing, status and restoring stay fast", () => {
   const big = [];
   for (let i = 1; i <= 1500; i++) big.push({ role: "researcher", text: "Synthetic question " + i, status: "recovered", pages: [i, i] }, { role: "ai", text: i % 3 ? "Synthetic answer " + i : "", status: i % 3 ? "recovered" : "missing", pages: [i, i] });
-  const s = S.create({ companionVersion: "0.4.1", title: "big" }, at(0), () => 0.5);
+  const s = S.create({ companionVersion: "0.4.2", title: "big" }, at(0), () => 0.5);
   S.fromPaste(s, big, { input: "file", fileType: "PDF" }, at(0));
   const t0 = Date.now();
   assert.equal(RP.sequence(s).length, 3000);
   assert.equal(RP.status(s).missing, 500);
-  const copy = big.map((x, k) => ({ role: x.role, text: x.text || "Synthetic answer " + (k + 1) / 2 + " from the copy" }));
-  const plan = RP.align(s, copy);
-  const ms = Date.now() - t0;
-  assert.equal(plan.counts.matched, 2500);
-  // the last missing message is at the very end, after the last match: it is proposed for checking, not as certain
-  assert.equal(plan.counts.certain, 499); assert.equal(plan.counts.uncertain, 1);
-  RP.applySupplement(s, plan, Object.fromEntries(plan.proposals.map((p) => [p.id, true])), { label: "copy", kind: "paste" });
-  assert.equal(RP.status(s).missing, 0);
-  assert.ok(ms < 5000, "listed and aligned in " + ms + " ms");
+  for (let k = 0; k < 20; k++) RP.fillGap(s, s.gaps[k].id, { text: "Restored answer " + k });
+  assert.equal(RP.status(s).missing, 480);
+  assert.ok(Date.now() - t0 < 5000);
 });
 
 test("a synthetic printed PDF, repaired from its own ground truth, ends with every message in its place", async () => {
@@ -237,11 +234,8 @@ test("a synthetic printed PDF, repaired from its own ground truth, ends with eve
   S.fromPaste(s, im.turns, { input: "file", fileType: "PDF", fileName: "synthetic.pdf" }, at(0));
   const missing = truth.turns.filter((t) => t.kind === "missing" || t.kind === "image").length;
   assert.equal(RP.status(s).missing, missing);
-  // the "other copy": the same conversation's messages, with the missing ones present
-  const copy = im.turns.map((t, k) => ({ role: t.role, text: t.text || "Synthetic restored message " + (k + 1) }));
-  const plan = RP.align(s, copy);
-  assert.equal(plan.counts.certain, missing); assert.equal(plan.counts.differs + plan.counts.inserts, 0);
-  RP.applySupplement(s, plan, Object.fromEntries(plan.proposals.map((p) => [p.id, true])), { label: "copy", kind: "paste" });
+  // every missing message restored by the researcher, gap by gap
+  RP.sequence(s).filter((x) => x.kind === "gap").forEach((x, k) => RP.fillGap(s, x.gap.id, { text: "Synthetic restored message " + (k + 1) }));
   assert.deepEqual(RP.sequence(s).map((x) => x.turn.role), truth.turns.map((t) => t.role));
   assert.deepEqual(RP.sequence(s).map((x) => x.turn.seq), truth.turns.map((t, k) => k + 1), "every message at its position in the source");
 });

@@ -1,14 +1,14 @@
-# Acceptance test: SPL Research Companion 0.4.1 on Windows
+# Acceptance test: SPL Research Companion 0.4.2 on Windows
 
 Use your own genuine ChatGPT, Claude and Gemini conversations, ones you are entitled to use. Part 3 is the test that matters most: the paste reader has so far been tested only with synthetic copies. Nothing you test leaves your computer, except the files you choose to import into the live Lab, which also runs in your browser. If something fails, report the step number and the exact message shown, but not the conversation's content.
 
-**Package:** `spl-research-companion-0.4.1-unpacked.zip` (direct download: GUIDES.md, "Install the unpacked test version on Windows"), the test build: the store build's files plus localhost addresses for testing transfers.
+**Package:** `spl-research-companion-0.4.2-unpacked.zip` (direct download: GUIDES.md, "Install the unpacked test version on Windows"), the test build: the store build's files plus localhost addresses for testing transfers.
 **Before the merge:** the live Lab (1.12.0) opens the *Research Session Record* file (step 5.4), but not the Companion's own file or a direct transfer. Those are tested after the merge (section 8), or now with a local copy of the Lab (GUIDES.md, "Optional").
 
 | # | Step | Expected | Result |
 |---|---|---|---|
 | **1** | **Install** | | |
-| 1.1 | If an earlier version is installed: Back up all sessions, then Remove it. Extract the ZIP (right-click → Extract All). Then `chrome://extensions` → Developer mode on → Load unpacked → the folder `spl-research-companion-0.4.1` | Listed as 0.4.1 without errors; the explanation page opens | |
+| 1.1 | If an earlier version is installed: Back up all sessions, then Remove it. Extract the ZIP (right-click → Extract All). Then `chrome://extensions` → Developer mode on → Load unpacked → the folder `spl-research-companion-0.4.2` | Listed as 0.4.2 without errors; the explanation page opens | |
 | 1.2 | Pin it (puzzle-piece icon), click it | Side panel opens: "Before you begin" | |
 | 1.3 | Look at the panel and the explanation page | Source Serif 4 headings, IBM Plex Sans text, petrol and paper colours, as in the Lab | |
 | 1.4 | Tick the box, Continue | Purpose and project at the top; then "Import Conversation" (open, with an area to drop a file and a paste box), "Import Official Data Export" and "Add Individual Turns" (closed) | |
@@ -43,15 +43,15 @@ Use your own genuine ChatGPT, Claude and Gemini conversations, ones you are enti
 | 3c.5 | Tick "Keep the original PDF", Import Conversation; then "Download the original PDF" in the session | The same file | |
 | 3c.6 | Repeat 3c.1 with a Claude and a Gemini conversation | Markers found, or a clear message | Note the method and counts (these rules are not yet verified) |
 | 3c.7 | Scholarly Prompt Lab (without the Companion): Research Interaction → Import conversation → drop a PDF | The same preview; the conversation imported with gaps where messages are missing | |
-| **3d** | **Repair and supplement (0.4.1)** | | |
-| 3d.1 | Import a printed PDF with missing responses | Missing messages shown in their places; the completeness line counts them | |
-| 3d.2 | Open a missing response → Restore this message → paste the response from the conversation → Restore | It appears in its place, "Restored by you on …, pasted into the gap · no interaction time"; the completeness line drops by one | |
-| 3d.3 | In ChatGPT, copy the whole conversation (after scrolling through it). In the session, Supplement from another copy → paste | Proposals: already present, missing it can restore (ticked when certain), different wordings and additions (unticked) | Note the counts |
-| 3d.4 | Untick anything you are unsure of; Apply the ticked changes | The ticked missing messages restored, marked with their source; nothing overwritten | |
-| 3d.5 | Paste the same copy again | Nothing new proposed | |
-| 3d.6 | Search for a word; filter Missing; Expand all, Collapse all | As described | |
-| 3d.7 | Open a prompt → Material from elsewhere → declare "Output of another AI system" | Shown on the card; the prompt's text unchanged | |
-| 3d.8 | Back up, delete all, restore; then transfer to the Lab | Restored messages, sources, gaps and declarations unchanged; the Lab shows them | |
+| **3d** | **Missing messages and partial records (0.4.2)** | | |
+| 3d.1 | Drop a printed PDF with missing responses | The preview says how many prompts and responses were found and how many messages are not in the PDF; the button reads "Import as a partial record"; "Choose a different source" is offered | |
+| 3d.2 | Import as a partial record | Missing messages shown in their places; the completeness line counts them and names the options | |
+| 3d.3 | Open a missing response → Restore this message → paste the response → Restore | It appears in its place, "Restored by you on …, pasted into the gap · no interaction time"; the completeness line drops by one | |
+| 3d.4 | Import the official data export of the same conversation | It becomes a separate session; the first session is unchanged | |
+| 3d.5 | Search for a word; filter Missing; Expand all, Collapse all | As described | |
+| 3d.6 | Open a prompt → Material from elsewhere → declare "Output of another AI system" | Shown on the card; the prompt's text unchanged | |
+| 3d.7 | If you supplemented a session with 0.4.1: open it | It opens; a notice offers "Remove the messages from SUP-01"; removing them leaves the PDF's messages and your own restorations unchanged and reopens the gaps | |
+| 3d.8 | Back up, delete all, restore; then transfer to the Lab | Restored messages, gaps and declarations unchanged; the Lab shows them | |
 | **4** | **Official exports** | | |
 | 4.1 | ChatGPT: Settings → Data controls → Export data; download the ZIP from the email | | |
 | 4.2 | In the panel: open Import Official Data Export, choose the ZIP | "N conversations in the ChatGPT data export. Nothing has been imported yet." | |

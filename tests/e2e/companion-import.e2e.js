@@ -95,7 +95,7 @@ function fixture(n, tag) {
   await panel.fill('#pasteBox', 'User: Synthetic repeated question?\nAssistant: First answer.\nUser: Synthetic repeated question?\nAssistant: Second answer.'); await panel.waitForTimeout(600);
   await panel.waitForSelector(importBtn);
   check('plain text with “User:” and “Assistant:” labels is read, the service not identified', /2 prompts and 2 responses/.test(await panel.textContent('#pastePreview')) && (await panel.inputValue('#pvPlatform')) === '');
-  await panel.selectOption('#pvPlatform', 'Le Chat'); await panel.fill('#pvTitle', 'Synthetic labelled text');
+  await panel.click('#pvMore > summary'); await panel.selectOption('#pvPlatform', 'Le Chat'); await panel.fill('#pvTitle', 'Synthetic labelled text');
   await panel.click(importBtn); await panel.waitForTimeout(400);
   const lab = (await all()).find((x) => x.conversation.title === 'Synthetic labelled text');
   const labRec = await sw.evaluate((sid) => self.SPLC.db.get(sid).then((x) => self.SPLC.record.build(x)), lab.id);
@@ -202,9 +202,9 @@ function fixture(n, tag) {
   fs.writeFileSync(path.join(fdir, 'synthetic.mhtml'), 'From: <Saved by Blink>\r\nSnapshot-Content-Location: https://claude.ai/share/synthetic-mhtml-02\r\nSubject: Synthetic\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype="text/html";\r\n\tboundary="----MultipartBoundary--x----"\r\n\r\n------MultipartBoundary--x----\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: base64\r\nContent-Location: https://claude.ai/share/synthetic-mhtml-02\r\n\r\n' + b64 + '\r\n------MultipartBoundary--x------\r\n');
   await panel.setInputFiles('#convFile', path.join(fdir, 'synthetic.mhtml')); await panel.waitForSelector(importBtn);
   check('an MHTML file is read, with its saved address', /2 prompts and 2 responses/.test(await fact('pvRecovered')) && /saved page/.test(await fact('pvChars')) && (await panel.inputValue('#pvLink')) === 'https://claude.ai/share/synthetic-mhtml-02');
-  await panel.fill('#pvLink', 'javascript:alert(1)'); await panel.click(importBtn); await panel.waitForTimeout(300);
+  await panel.evaluate(() => { document.getElementById('pvMore').open = true; }); await panel.fill('#pvLink', 'javascript:alert(1)'); await panel.click(importBtn); await panel.waitForTimeout(300);
   check('a link that is not a web address is refused, and nothing is imported', /must start with https/.test(await panel.textContent('#status')));
-  await panel.fill('#pvLink', ''); await panel.click(importBtn); await panel.waitForTimeout(400);
+  await panel.evaluate(() => { document.getElementById('pvMore').open = true; }); await panel.fill('#pvLink', ''); await panel.click(importBtn); await panel.waitForTimeout(400);
   const mh = (await all()).find((x) => x.source && x.source.fileType === 'MHTML');
   check('the link can be left out', mh && mh.source.link === null && mh.turns.length === 4);
   // a Markdown file

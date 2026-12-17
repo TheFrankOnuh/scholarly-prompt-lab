@@ -184,9 +184,9 @@
     let tm; ta.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(() => { if (ta.value.trim()) read("", ta.value); else { pasted = null; out.textContent = ""; } }, 300); });
     if (pasted) { if (!pasted.file) ta.value = pasted.text; setTimeout(() => drawPreview(out), 0); }
     const drop = h("label", { class: "dropzone", for: "convFile" }, h("strong", { text: "Drop a conversation file here" }), " or ", h("span", { class: "linkish", text: "choose a file" }),
-      h("span", { class: "hint", text: "PDF (Ctrl+P → Save as PDF), HTML or MHTML (Ctrl+S), TXT or Markdown. Read on this computer; nothing in the file runs." }));
+      h("span", { class: "hint", text: "PDF, saved web page, TXT or Markdown. Read on this computer only." }));
     const sec = h("section", { class: "way primary", "aria-labelledby": "way1" }, h("h2", { id: "way1", text: "Import Conversation" }),
-      file, drop, ...field("Or paste the conversation", ta, "Select the whole conversation in your AI service, copy it (Ctrl+C) and paste it here. Nothing is read from the page; you copy or save it."), out);
+      file, drop, ...field("Or paste the conversation", ta, "Copy the whole conversation in your AI service and paste it here."), out);
     // drag and drop anywhere on this section
     ["dragenter", "dragover"].forEach((ev) => sec.addEventListener(ev, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); drop.classList.add("over"); } }));
     ["dragleave", "drop"].forEach((ev) => sec.addEventListener(ev, () => drop.classList.remove("over")));
@@ -226,16 +226,27 @@
     ].filter(Boolean);
     const keep = pdf ? h("input", { type: "checkbox", id: "pvKeepPdf" }) : null;
     if (keep) { keep.checked = pasted.keepPdf; keep.addEventListener("change", () => { pasted.keepPdf = keep.checked; }); }
+    const partial = lost.length > 0 || !!r.incomplete;
+    // the essentials first; everything else under "More details"
     out.append(h("div", { class: "preview" },
-      h("dl", { class: "facts" }, rows.map(([k, v, id]) => [h("dt", { text: k }), h("dd", { id, text: v })]).flat()),
-      ...field("Title", title), ...field("AI service" + (r.platform ? (r.platformFromLink ? " (identified from the address in the file)" : " (identified from the " + (pasted.file ? "file" : "copy") + ")") : ""), plat),
-      ...field("Link to the conversation (optional)", link, (lk ? (lk.kind === "shared link" ? "A public shared link" : "The address of a conversation page") + (pasted.linkFromFile ? ", found in the file" : "") + ". " : "") + "Kept in the record as provenance only. The Companion never opens it, and it is not sent anywhere."),
-      h("p", { class: "hint", text: "Destination: " + (prefs.projectLabel ? "project “" + prefs.projectLabel + "”" : "no project named yet (you choose the project when you add it in Scholarly Prompt Lab)") + "." }),
-      r.notes.length ? h("ul", { class: "plain hint warnings", id: "pvWarnings" }, r.notes.map((w) => h("li", { text: w }))) : null,
-      pdf ? h("p", { class: "hint", text: "A printed PDF is not an official export: it has no timestamps, models or other versions of a turn, and what the service did not show when you printed it is not in it." + (pdf.serviceVerified ? "" : " Speaker markers for this service have not yet been verified against a genuine printed conversation.") }) : null,
-      r.flagged.length ? uncertainView(r, open) : null,
+      h("p", { class: "summary", id: "pvSummary" }, h("strong", { text: "Found " + plural(np, "prompt") + " and " + plural(na, "response") }),
+        (pasted.file ? " in “" + pasted.file.name + "”" + (pdf ? " (" + plural(pdf.pages, "page") + ")" : "") : " in the pasted copy") + "."),
+      partial ? h("div", { class: "notice warn", id: "pvPartial" },
+        h("p", { text: lost.length ? plural(lost.length, "message") + " in this conversation " + (lost.length === 1 ? "is" : "are") + " not in the " + (pdf ? "PDF" : "file") + " (" + plural(lost.filter((t) => t.role === "ai").length, "response") + ", " + plural(lost.filter((t) => t.role === "researcher").length, "prompt") + "). Nothing is filled in for them."
+          : "This saved page holds only part of the conversation: the rest was not in the page when it was saved." }),
+        h("p", { text: "You can import it as a partial record (missing messages are kept in their places, and you can paste any of them in later), or choose a different source, such as the official data export, which becomes a separate session." }),
+        h("div", { class: "actions" }, btn("Choose a different source", () => { pasted = null; out.textContent = ""; const ta = $("pasteBox"); if (ta) ta.value = ""; const f = $("convFile"); if (f) f.focus(); }, "ghost small-btn", { id: "pvOther" }))) : null,
+      ...field("Title", title),
       keep ? h("label", { class: "check" }, keep, "Keep the original PDF with this session (in this browser only)") : null,
-      np + na ? h("div", { class: "actions" }, btn("Import Conversation", act(async () => {
+      r.flagged.length ? uncertainView(r, open) : null,
+      h("details", { class: "more", id: "pvMore" }, h("summary", { text: "More details" }),
+        h("dl", { class: "facts" }, rows.map(([k, v, id]) => [h("dt", { text: k }), h("dd", { id, text: v })]).flat()),
+        ...field("AI service" + (r.platform ? (r.platformFromLink ? " (identified from the address in the file)" : " (identified from the " + (pasted.file ? "file" : "copy") + ")") : ""), plat),
+        ...field("Link to the conversation (optional)", link, (lk ? (lk.kind === "shared link" ? "A public shared link" : "The address of a conversation page") + (pasted.linkFromFile ? ", found in the file" : "") + ". " : "") + "Kept in the record as provenance only. The Companion never opens it, and it is not sent anywhere."),
+        h("p", { class: "hint", text: "Destination: " + (prefs.projectLabel ? "project “" + prefs.projectLabel + "”" : "no project named yet (you choose the project when you add it in Scholarly Prompt Lab)") + "." }),
+        r.notes.length ? h("ul", { class: "plain hint warnings", id: "pvWarnings" }, r.notes.map((w) => h("li", { text: w }))) : null,
+        pdf ? h("p", { class: "hint", text: "A printed PDF is not an official export: it has no timestamps, models or other versions of a turn, and what the service did not show when you printed it is not in it." + (pdf.serviceVerified ? "" : " Speaker markers for this service have not yet been verified against a genuine printed conversation.") }) : null),
+      np + na ? h("div", { class: "actions" }, btn(partial ? "Import as a partial record" : "Import Conversation", act(async () => {
         const final = X.applyCorrections(r.turns, fixes).filter((t) => t.role === "researcher" || t.role === "ai");
         if (pasted.platform === "Other") pasted.platform = "";   // a service not named is recorded as not established
         const lnk = pasted.link ? X.describeLink(pasted.link) : null;
@@ -250,7 +261,7 @@
         pasted = null;
         return res;
       }, (v) => "Imported: " + plural(v.turns, "message") + (v.gaps ? "; " + plural(v.gaps, "missing message") + " recorded in place" : "") + ". Review the session below, then export or transfer it."), "big", { id: "importConv" }),
-        h("span", { class: "hint", text: "Imports " + plural(np + na, "message") + (lost.length ? " and records " + plural(lost.length, "missing message body", ) + " in its place" : "") + "." })) :
+        h("span", { class: "hint", text: "Imports " + plural(np + na, "message") + (lost.length ? "; the " + plural(lost.length, "missing message") + " stay marked in place" : "") + "." })) :
         h("p", { class: "status err", text: "No prompts or responses could be recovered. If the source has no speaker labels, use the service's official data export (below), or mark the speakers under “Sections to check”." }),
       expandTurns(turns)));
   }
@@ -403,8 +414,7 @@
         s.status === "paused" ? btn("Resume", act(() => call("control", { id: s.id, action: "resume" }), "Session open again."), "") : null,
         s.status !== "stopped" ? btn("Close session", act(() => call("control", { id: s.id, action: "stop" }), "Closed. Review the session, then export or transfer it."), "ghost") : null)];
     if (s.status === "recording") out.push(...addView(s));
-    out.push(conversationView(s));
-    if (s.source && s.source.kind === "pasted_conversation") out.push(supplementView(s));
+    out.push(legacySupplementView(s), conversationView(s));
     if (s.source && s.source.kind === "pasted_conversation" && s.source.original) {
       const pre = h("pre", { class: "turn-text original" });
       const d = h("details", {}, h("summary", { text: s.source.input === "file" ? "Compare with the text of the " + (s.source.fileType === "PDF" ? "PDF" : "saved file") : "Compare with the original paste" }), pre);
@@ -462,9 +472,12 @@
     const marked = new Set(s.marks.map((m) => m.turnId));
     const wrap = h("section", { class: "conv", "aria-labelledby": "convHead" }, h("h3", { id: "convHead", text: "The conversation" }));
     if (s.gaps && s.gaps.length) {
+      const how = (st.restored.repair ? st.restored.repair + " pasted by you" : "") + (st.restored.supplement ? (st.restored.repair ? ", " : "") + st.restored.supplement + " from an earlier supplementary copy" : "");
+      const restored = st.restored.repair + st.restored.supplement;
       wrap.append(h("p", { class: st.missing ? "notice warn" : "notice", id: "completeness", text: st.missing
-        ? "Partial record: " + plural(st.missing, "message") + " missing (" + plural(st.open.prompts, "prompt") + ", " + plural(st.open.responses, "response") + (st.open.unknown ? ", " + st.open.unknown + " either" : "") + ")." + (st.restored.repair + st.restored.supplement ? " Restored so far: " + (st.restored.repair + st.restored.supplement) + " (" + st.restored.repair + " pasted by you, " + st.restored.supplement + " from supplementary copies)." : "") + " Missing messages are shown in their places; paste one to restore it."
-        : "No message is still missing: " + (st.restored.repair + st.restored.supplement) + " restored (" + st.restored.repair + " pasted by you, " + st.restored.supplement + " from supplementary copies). Completeness still cannot be established from the sources." }));
+        ? "Partial record: " + plural(st.missing, "message") + " missing from the source (" + plural(st.open.prompts, "prompt") + ", " + plural(st.open.responses, "response") + (st.open.unknown ? ", " + st.open.unknown + " either" : "") + ")." + (restored ? " Restored so far: " + restored + " (" + how + ")." : "") +
+          " You can keep it as a partial record, restore a message by pasting it into its place, or import a more complete source (such as the official data export) as a separate session."
+        : "No message is still missing: " + restored + " restored (" + how + "). Completeness still cannot be established from the sources." }));
     }
     if (!seq.length) { wrap.append(h("p", { class: "hint", text: "None yet." })); return wrap; }
     const q = h("input", { type: "search", id: "cvSearch", placeholder: "Search this conversation", value: n.q, "aria-label": "Search this conversation" });
@@ -570,70 +583,18 @@
       h("div", { class: "actions" }, btn("Use the selected passage", () => { const sel = String(window.getSelection() || "").trim(); if (sel) excerpt.value = sel; }, "ghost small-btn"), btn("Declare", act(() => call("declareOrigin", { id: s.id, turnId: t.turnId, origin: { type: type.value, from: from.value, excerpt: excerpt.value, note: note.value } }), "Declared."), "small-btn")),
       ...field("Note", note));
   }
-  /* ---------- supplementing from another copy ---------- */
-  let sup = null;                    // { sid, turns, meta, plan, accepted }
-  function supplementView(s) {
-    const box = h("details", { class: "supplement", id: "supBox", open: !!(sup && sup.sid === s.id) },
-      h("summary", { text: "Supplement from another copy" }),
-      h("p", { class: "hint", text: "Paste another copy of this conversation, or choose a file (PDF, HTML, MHTML, TXT, Markdown). Messages are compared on this computer; identical ones are never added twice, and nothing changes until you confirm. Messages worded differently are never overwritten." }));
-    const ta = h("textarea", { id: "supPaste", rows: "4", placeholder: "Paste the other copy here" });
-    const file = h("input", { type: "file", id: "supFile", accept: FILE_TYPES });
-    const out = h("div", { id: "supOut" });
-    const plan = async (turns, meta) => {
-      out.textContent = "";
-      const p = await call("supplementPlan", { id: s.id, turns });
-      sup = { sid: s.id, turns, meta, plan: p, accepted: {} };
-      p.proposals.forEach((x) => { if (x.type === "fill" && x.certain) sup.accepted[x.id] = true; });
-      drawPlan(s, out);
-    };
-    const fromText = (html, text) => { const r = (html && X.fromHtml(html)) || X.fromText(text); return r.turns.filter((t) => t.role === "researcher" || t.role === "ai"); };
-    ta.addEventListener("paste", (e) => {
-      const html = e.clipboardData && e.clipboardData.getData("text/html"), text = e.clipboardData && e.clipboardData.getData("text/plain");
-      if (!html && !text) return;
-      e.preventDefault(); ta.value = text || "";
-      plan(fromText(html, text || ""), { label: "a pasted copy", kind: "paste" }).catch((er) => say(er.message, true));
-    });
-    file.addEventListener("change", async () => {
-      const fl = file.files[0]; if (!fl) return; file.value = "";
-      try {
-        const bytes = new Uint8Array(await fl.arrayBuffer());
-        let turns, type;
-        if (/\.pdf$/i.test(fl.name) || fl.type === "application/pdf") { out.textContent = "Reading " + fl.name + "…"; const r = self.SPL_PDF.toImport(await self.SPL_PDF.read(await loadPdf(), bytes), fl.name); turns = r.turns; type = "PDF"; }
-        else { const r = X.fromFile(fl.name, bytes); if (r.error) throw new Error(r.error); turns = r.turns; type = r.file.type; }
-        await plan(turns.filter((t) => (t.role === "researcher" || t.role === "ai") && t.text), { label: "“" + fl.name + "” (" + type + ")", kind: "file", fileName: fl.name, fileType: type });
-      } catch (er) { out.textContent = ""; out.append(h("p", { class: "status err", text: er.message })); }
-    });
-    box.append(...field("Paste another copy", ta), ...field("Or choose a file", file), out);
-    if (sup && sup.sid === s.id) setTimeout(() => drawPlan(s, out), 0);
-    return box;
-  }
-  function drawPlan(s, out) {
-    out.textContent = "";
-    const p = sup.plan, c = p.counts;
-    out.append(h("dl", { class: "facts", id: "supFacts" }, [["Messages in the copy", c.incoming], ["Already in the conversation", c.matched + " (not added again)"], ["Missing messages it can restore", c.fills + (c.uncertain ? " (" + c.uncertain + " need your check)" : "")],
-      ["Worded differently", c.differs + " (never overwritten)"], ["Not in the original source", c.inserts], ["Still missing afterwards", Math.max(0, c.gapsLeft)]].map(([k, v]) => [h("dt", { text: k }), h("dd", { text: String(v) })]).flat()));
-    if (!p.proposals.length) { out.append(h("p", { class: "hint", text: "Nothing to add: every message in the copy is already in the conversation, or the copy holds no messages." })); return; }
-    const label = { fill: "Restore a missing message", insert: "Add a message the original source did not have", differs: "Record a different wording (the existing wording is kept)" };
-    const ol = h("ol", { class: "plain proposals", id: "supList" });
-    p.proposals.forEach((x) => {
-      const box = h("input", { type: "checkbox", id: "sp-" + x.id }); box.checked = !!sup.accepted[x.id];
-      box.addEventListener("change", () => { if (box.checked) sup.accepted[x.id] = true; else delete sup.accepted[x.id]; });
-      const where = x.type === "fill" ? "gap " + x.gapId + (x.gapPage ? ", page " + x.gapPage : "") : x.type === "insert" ? "after " + (x.afterTurnId || "the start") : "in " + x.turnId + " (" + Math.round(x.similarity * 100) + "% alike)";
-      ol.append(h("li", { class: x.certain ? "" : "uncertain" },
-        h("label", { class: "check", for: "sp-" + x.id }, box, h("span", {}, h("strong", { text: label[x.type] }), " · " + roleName(x.role) + " · " + where + (x.certain ? "" : " · check before accepting"))),
-        x.why ? h("p", { class: "hint", text: x.why }) : null,
-        x.type === "differs" ? h("p", { class: "turn-text", text: "Existing: " + x.existing.slice(0, 300) + (x.existing.length > 300 ? "…" : "") }) : null,
-        h("p", { class: "turn-text", text: (x.type === "differs" ? "Copy: " : "") + x.text.slice(0, 400) + (x.text.length > 400 ? "…" : "") })));
-    });
-    out.append(ol, h("div", { class: "actions" },
-      btn("Apply the ticked changes", act(async () => {
-        const n = Object.keys(sup.accepted).length;
-        if (!n) throw new Error("Tick at least one change, or close this.");
-        const r = await call("supplementApply", { id: s.id, turns: sup.turns, accepted: sup.accepted, meta: Object.assign({ signature: RP.signature(p) }, sup.meta) });
-        sup = null;
-        return r;
-      }, (r) => "Applied: " + r.result.filled.length + " restored, " + r.result.inserted.length + " added, " + r.result.differences + " differences recorded" + (r.result.skipped ? ", " + r.result.skipped + " skipped as duplicates" : "") + ". Nothing was overwritten."), "", { id: "supApply" }),
-      btn("Cancel", () => { sup = null; out.textContent = ""; }, "ghost")));
+  /* ---------- messages from supplementary copies (0.4.1; the feature is discontinued) ----------
+     A session that received them stays readable. The researcher can remove all the messages one copy added, at once:
+     the original source's messages and the researcher's own restorations are not touched, and the gaps reopen. */
+  function legacySupplementView(s) {
+    const list = RP.activeSupplements(s);
+    if (!list.length) return null;
+    return h("div", { class: "notice warn", id: "legacySup" },
+      h("p", { text: "This session contains messages added from another copy of the conversation (" + list.map((u) => u.id).join(", ") + "). Adding messages from another copy is no longer offered. You can keep them, or remove them all: the original source's messages are not changed, and the gaps they filled reopen." }),
+      ...list.map((u) => h("div", { class: "actions" },
+        h("span", { class: "hint", text: u.id + ": " + plural(u.messages, "message") + (u.differences ? ", " + plural(u.differences, "recorded difference") : "") + " from " + (u.label || "a supplementary copy") + ", added on " + day(u.at) + "." }),
+        btn("Remove the messages from " + u.id, act(() => { if (!confirm("Remove the " + plural(u.messages, "message") + " added from " + u.id + "? The original source's messages are not changed; the gaps they filled reopen. The removal is recorded.")) throw new Error("Nothing removed."); return call("withdrawSupplement", { id: s.id, supplementId: u.id }); },
+          (r) => "Removed " + plural(r.removed, "message") + " from the supplementary copy; the gaps they filled are open again."), "ghost small-btn", { id: "withdraw-" + u.id }))));
   }
 
   function claimsView(s) {

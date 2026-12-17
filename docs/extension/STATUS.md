@@ -1,11 +1,13 @@
 # Research Companion: implementation status
 
-**Branch:** `feature/research-companion` (built on `consolidation/audit`). Not merged, not published, not submitted. **Version:** 0.4.1.
+**Branch:** `feature/research-companion` (built on `consolidation/audit`). Not merged, not published, not submitted. **Version:** 0.4.2 (release candidate).
 **Updated:** 16 December 2026.
 
 ## Approved direction (author, 15 December 2026)
 
 Compliant capture only: deliberate capture (selection, pasting a turn or a whole conversation) and import from official exports.
+
+**0.4.2 (author's request, 17 December 2026):** release preparation. Supplementing from another copy discontinued (kept on the branch `archive/supplementary-import-0.4.1`); 0.4.1 sessions readable, with a safe removal of supplementary messages; incomplete imports reported with the choice of a partial record or a separate source; a simpler import screen. No new features.
 
 **0.4.1 (author's request, 17 December 2026):** conversation repair, supplementary copies with deterministic alignment, accurate per-message provenance, navigation, and researcher-declared content origins (REPAIR.md). PDF import, paste and official exports retained; no shared-link retrieval.
 
@@ -26,7 +28,7 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 | Project chosen during the import in the Lab (existing or new); duplicates checked in the chosen project; nothing overwritten | Done | `conversations.js` (`projectPicker`, `saveInto`) |
 | Side panel order: Import Entire Conversation, Import Official Data Export, Add Individual Turns | Done | `sidepanel.js` |
 | Import Saved Conversation File: HTML, MHTML, TXT, Markdown, read as inert data; link as provenance only | Done; synthetic files only | `paste-reader.fromFile`, `sidepanel.js`, `record.js` (`metadata.shared_link`) |
-| Conversation repair, supplementary copies, provenance line, navigation, content origins (0.4.1) | Done; synthetic tests and the genuine PDF supplemented with the genuine saved page | `repair.js`, `sidepanel.js`, `record.js`; Lab `conversations.js`, `protocol.js`, `teaching-analysis.js` |
+| Conversation repair, provenance line, navigation, content origins (0.4.1); supplementary copies discontinued (0.4.2) | Done; synthetic tests and the genuine PDF | `repair.js`, `sidepanel.js`, `record.js`; Lab `conversations.js`, `protocol.js`, `teaching-analysis.js` |
 | PDF conversation import (Companion and Lab), page provenance, gaps for missing messages, optional original PDF | Done; one genuine ChatGPT PDF and synthetic 10–500 pages | `pdf-conversation.js`, `vendor/pdfjs/`, `sidepanel.js`, `conversations.js` (`reviewPdf`) |
 | Saved-page markers of ChatGPT (December 2026) and incomplete pages | Corrected with the genuine page | `paste-reader.js` |
 | Import from Shared Link | **Not implemented**: no provider permits programmatic retrieval | SHARED-LINKS.md |
@@ -48,9 +50,9 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 
 | File | Use |
 |---|---|
-| `spl-research-companion-0.4.1-store.zip` | The package to submit (transfers only to the published Lab). SHA-256 `230be7306339b35eb8d76070e590f992c9316832e7a9fc6f7b96ba62f5f5f90a` |
-| `spl-research-companion-0.4.1-unpacked.zip` | One folder to extract and load unpacked for testing on Windows (also allows a Lab served on localhost). SHA-256 `853fe3863bdb7709fad6ab49989603a1e2f228e93f6b5ef37e14b4bc2672332c`. **Also committed on this branch** at `downloads/`, for direct download (GUIDES.md); remove it before any merge. |
-| `spl-research-companion-0.4.1.zip` | The same test build without the folder level. SHA-256 `e95691ead6bdb8eaee7c5462b0d652463473aede4cd0c63f1dab92e73a0ea895` |
+| `spl-research-companion-0.4.2-store.zip` | The package to submit (transfers only to the published Lab). SHA-256 `7fc2a316a36132ea1910dc2ee1e9615d5b699b69c4bfd13ea35fca778d1bb88b` |
+| `spl-research-companion-0.4.2-unpacked.zip` | One folder to extract and load unpacked for testing on Windows (also allows a Lab served on localhost). SHA-256 `536d3fb2ce014af8107732a7d07929de3b7f142d64e52c8a88598c6c9b1c091c`. **Also committed on this branch** at `downloads/`, for direct download (GUIDES.md); remove it before any merge. |
+| `spl-research-companion-0.4.2.zip` | The same test build without the folder level. SHA-256 `4c9fd702c129772d45ef8297f461b77f8a788833a06c63b0440abdf9fdb09b1a` |
 
 ## Limits
 
@@ -62,7 +64,7 @@ Compliant capture only: deliberate capture (selection, pasting a turn or a whole
 
 ## Decisions for the author
 
-1. **Test 0.4.1** with real PDFs, saved pages and copies (ACCEPTANCE-TEST.md, parts 3, 3b and 3c), including Claude and Gemini, then **approve the final package**: `dist/spl-research-companion-0.4.1-store.zip`, SHA-256 `230be7306339b35eb8d76070e590f992c9316832e7a9fc6f7b96ba62f5f5f90a` (the build is reproducible: the same sources give the same hash).
+1. **Test 0.4.2** with real PDFs, saved pages and copies (ACCEPTANCE-TEST.md, parts 3, 3b and 3c), including Claude and Gemini, then **approve the final package**: `dist/spl-research-companion-0.4.2-store.zip`, SHA-256 `7fc2a316a36132ea1910dc2ee1e9615d5b699b69c4bfd13ea35fca778d1bb88b` (the build is reproducible: the same sources give the same hash).
 2. **Merge** `feature/research-companion` into `main` (after removing `downloads/`): this deploys the Lab's import of Companion files and direct transfer, and publishes the privacy policy at its URL.
 3. **Submit** to the Chrome Web Store (SUBMISSION-GUIDE.md), after registering (one-time fee).
 4. **Send or not** the provider requests (provider-requests/), after filling in your details.

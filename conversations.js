@@ -1304,7 +1304,8 @@
         // a conversation printed to PDF (Ctrl+P → Save as PDF): read on this device with the bundled PDF.js
         if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
           if (f.size > MAX_EXPORT_FILE) { msg.textContent = "That file is too large (over 200 MB). Nothing was imported."; return; }
-          reviewPdf(c, f);
+          // a printed PDF is always its own conversation: messages from different files are never combined automatically
+          reviewPdf(null, f, !!c);
           return;
         }
         if (/\.zip$/i.test(f.name) || f.type === "application/zip") {
@@ -1448,7 +1449,7 @@
     if (!pdfLibP) pdfLibP = import(new URL("vendor/pdfjs/pdf.min.mjs", location.href).href).then((lib) => { lib.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", location.href).href; return lib; }).catch((e) => { pdfLibP = null; throw e; });
     return pdfLibP;
   }
-  async function reviewPdf(c, f) {
+  async function reviewPdf(c, f, fromConversation) {
     const body = $("ciBody"); body.replaceChildren();
     const job = { cancelled: false };
     const prog = el("p", { class: "status", role: "status", id: "ciPdfProgress", text: "Opening " + f.name + " on this device…" });
@@ -1484,6 +1485,8 @@
       add(body, el("h2", { id: "ciTitle", text: "Check the conversation before saving" }),
         el("dl", { class: "cv-facts", id: "ciPdfFacts" }, facts.map(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]).flat()),
         res.warnings.length ? el("div", { class: "notice" }, [listOf(res.warnings)]) : null,
+        fromConversation ? el("p", { class: "notice", id: "ciPdfSeparate", text: "This PDF will be imported as a separate conversation. Messages from different files are never combined automatically." }) : null,
+        lost.length ? el("p", { class: "notice", text: "You can import it as a partial record (missing messages are kept in their places), or cancel and import a more complete source, such as the official data export, as a separate conversation." }) : null,
         el("p", { class: "hint", text: "A printed PDF is not an official export: it has no timestamps, models or other versions of a turn, and only what the service showed when it was printed. Check uncertain speakers below; everything else is imported as found." }));
       const ol = el("ol", { class: "cv-tlist", id: "ciPdfTurns" });
       turns.forEach((t, i) => {
@@ -1497,7 +1500,7 @@
       });
       add(body, el("details", { class: "cv-pdf-turns" }, [el("summary", { text: "Transcript preview (" + turns.length + " turns)" }), ol]),
         el("label", { class: "check" }, [keep, "Keep the original PDF with this conversation (in this browser only)"]),
-        el("div", { class: "actions" }, [btn("Import Conversation", async () => {
+        el("div", { class: "actions" }, [btn(lost.length ? "Import as a partial record" : "Import Conversation", async () => {
           const target = importTarget(c, { title: res.info.title || res.printedTitle || "Imported conversation: " + short(rec[0] ? rec[0].text : "", 60) });
           const art = await makeArtefact(target, res.original, "printed_pdf", f.name);
           if (keep.checked) { let bin = ""; for (let k = 0; k < bytes.length; k += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 32768)); art.pdf = { name: f.name, size: bytes.length, base64: btoa(bin) }; }

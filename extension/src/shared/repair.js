@@ -1,14 +1,12 @@
-/* SPL Research Companion: repairing and supplementing an imported conversation, and declaring where material in a message
-   came from. Pure functions on a session; the service worker is the only caller that saves.
+/* SPL Research Companion: repairing an imported conversation, and declaring where material in a message came from.
+   Pure functions on a session; the service worker is the only caller that saves.
 
    - Every missing message keeps its place in the conversation (a gap, with its position in the source and its page).
    - The researcher may restore a missing message by pasting its text into the gap. The restored message is marked as
      supplied by the researcher, with the method and the date it was supplied; it gets no interaction timestamp.
-   - A conversation may be supplemented from another copy (a paste or a file). Messages are aligned deterministically:
-     identical messages (same speaker, same words once formatting is set aside) are matches and are never added twice;
-     between two matches, missing messages are paired with the other copy's messages when speakers and numbers agree.
-     Everything is proposed first; nothing is changed until the researcher confirms. Uncertain proposals start
-     unticked. A message whose wording differs is never overwritten: the other version can be recorded as a difference.
+   - Messages from different sources are never associated automatically: another source is imported as a separate
+     session. (0.4.1's supplementary-copy alignment is discontinued; sessions that contain its messages stay readable,
+     and those messages can be withdrawn safely: withdrawSupplement.)
    - Content origins: the researcher may declare that a message contains material not written for it (output of
      another AI system, a quotation, supplied source material). Nothing is inferred; the message's speaker and wording
      do not change. */
@@ -85,7 +83,7 @@
   }
 
   /* ---------- restoring one missing message ---------- */
-  // o: { role (needed only where the gap does not say), text, via: "repair" | "supplement", supplement, at, allowDuplicate }
+  // o: { role (needed only where the gap does not say), text, at, allowDuplicate }
   function fillGap(s, gapId, o) {
     o = o || {};
     var g = gapById(s, gapId);
@@ -107,141 +105,43 @@
     if (elsewhere && !o.allowDuplicate) return { warning: "The same text is already " + elsewhere.turnId + ". Restore it here as well only if the conversation repeated it.", duplicateOf: elsewhere.turnId };
     var now = o.at || new Date().toISOString();
     var nt = I.addTurn(s, { role: role }, text, "fill:" + g.id + ":" + (g.filledBy.length + 1), null, now);
-    nt.via = o.via === "supplement" ? "supplement" : "repair";
+    nt.via = "repair";   // only the researcher's own paste restores a message
     nt.fillsGap = g.id;
     if (g.seq) nt.seq = g.seq;
-    nt.supplied = { at: now, method: nt.via === "repair" ? "pasted into the gap by the researcher" : "from a supplementary copy confirmed by the researcher",
-      supplement: o.supplement ? o.supplement.id : "", source: o.supplement ? o.supplement.label : "", gapPage: g.page || null, gapKind: g.kind || "" };
+    nt.supplied = { at: now, method: "pasted into the gap by the researcher", supplement: "", source: "", gapPage: g.page || null, gapKind: g.kind || "" };
     g.filledBy.push(nt.turnId);
     if (!openRoles(s, g).length) { g.resolved = true; g.resolved_by = g.filledBy.join(", "); g.resolvedAt = now; }
     reorder(s);
-    s.events.push({ type: nt.via === "repair" ? "gap_restored_by_researcher" : "gap_restored_from_supplement", at: now,
+    s.events.push({ type: "gap_restored_by_researcher", at: now,
       detail: g.id + " (" + (role === "ai" ? "AI response" : "prompt") + (g.page ? ", page " + g.page + " of the source" : "") + "): " + nt.turnId + ", " + nt.supplied.method + (nt.supplied.source ? " (" + nt.supplied.source + ")" : "") + "." });
     return { turn: nt, gap: g };
   }
-  // a turn that the source did not have at all (no gap), added from a supplementary copy after a given turn
-  function insertAfter(s, afterTurnId, role, text, sup, at) {
-    text = normal(text);
-    if (!text || (role !== "ai" && role !== "researcher")) return null;
+  /* ---------- messages from supplementary copies (0.4.1, discontinued in 0.4.2) ----------
+     The alignment that added them is no longer in the Companion (kept on the Git branch
+     archive/supplementary-import-0.4.1). Sessions that contain such messages stay readable, and the researcher can
+     withdraw every message that came from one supplementary copy at once: what the original source contained, and what
+     the researcher restored by pasting, are untouched; the gaps those messages filled are reopened; the withdrawal is
+     recorded, and the copy stays listed as withdrawn. */
+  function withdrawSupplement(s, supId, at) {
+    var sup = (s.supplements || []).filter(function (u) { return u.id === supId; })[0];
+    if (!sup) return { error: "That supplementary copy is not in this session." };
+    if (sup.withdrawnAt) return { error: "Its messages were already removed." };
     var now = at || new Date().toISOString();
-    var nt = I.addTurn(s, { role: role }, text, "supplement:" + sup.id + ":" + s.turns.length, null, now);
-    nt.via = "supplement";
-    nt.supplied = { at: now, method: "from a supplementary copy confirmed by the researcher; the original source had no marker here", supplement: sup.id, source: sup.label, gapPage: null, gapKind: "" };
-    // placed after the given turn and anything already restored right after it
-    s.turns.pop();
-    var seq = sequence(s), idx = -1;
-    if (afterTurnId) seq.forEach(function (x, k) { if (x.kind === "turn" && x.turn.turnId === afterTurnId) idx = k; });
-    var k2 = idx + 1;
-    while (k2 < seq.length && seq[k2].kind === "turn" && seq[k2].turn.via === "supplement" && !seq[k2].turn.fillsGap) k2++;
-    var nextTurn = null; for (var q = k2; q < seq.length; q++) if (seq[q].kind === "turn") { nextTurn = seq[q].turn; break; }
-    // gaps between the anchor and the next turn keep their place before the inserted turn
-    var pos = nextTurn ? s.turns.indexOf(nextTurn) : s.turns.length;
-    s.turns.splice(pos, 0, nt);
+    var ids = s.turns.filter(function (t) { return t.via === "supplement" && t.supplied && t.supplied.supplement === supId; }).map(function (t) { return t.turnId; });
+    ids.forEach(function (id) { S.removeTurn(s, id, now); });
+    var before = (s.discrepancies || []).length;
+    s.discrepancies = (s.discrepancies || []).filter(function (d) { return d.supplement !== supId; });
+    sup.withdrawnAt = now; sup.withdrawn = { messages: ids.length, differences: before - s.discrepancies.length };
     reorder(s);
-    return nt;
+    s.events.push({ type: "supplement_withdrawn", at: now, detail: supId + " (" + str(sup.label) + "): " + ids.length + " message(s) from this copy removed and " + sup.withdrawn.differences + " recorded difference(s) withdrawn by the researcher; the gaps they filled are open again. The original source's messages are unchanged." });
+    return { removed: ids, differences: sup.withdrawn.differences };
   }
-
-  /* ---------- aligning another copy of the conversation ---------- */
-  function norm(t) {
-    return str(t).replace(/```[a-z0-9+-]*\n?/gi, " ").replace(/\*\*|__|`/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*[-*•]\s+/gm, "")
-      .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  }
-  function similarity(a, b) {
-    var x = a.split(" ").filter(Boolean), y = b.split(" ").filter(Boolean);
-    if (!x.length || !y.length) return 0;
-    var c = {}, both = 0;
-    x.forEach(function (w) { c[w] = (c[w] || 0) + 1; });
-    y.forEach(function (w) { if (c[w] > 0) { c[w]--; both++; } });
-    return 2 * both / (x.length + y.length);
-  }
-  // incoming: [{ role, text, pages? }] (a parsed paste, saved file or PDF). Returns what would change; changes nothing.
-  function align(s, incoming) {
-    var E = sequence(s).map(function (x) { return x.kind === "turn" ? { kind: "turn", role: x.turn.role, n: norm(x.turn.text), turn: x.turn } : { kind: "gap", role: x.role, gap: x.gap }; });
-    var N = (incoming || []).filter(function (t) { return (t.role === "ai" || t.role === "researcher") && normal(t.text); }).map(function (t, i) { return { role: t.role, text: normal(t.text), n: norm(t.text), i: i, pages: t.pages || null }; });
-    var n = E.length, m = N.length, pairs = [];
-    var eq = function (e, x) { return e.kind === "turn" && e.role === x.role && e.n === x.n && e.n !== ""; };
-    if (n * m <= 25e6) {
-      // longest common subsequence of identical messages
-      var W = m + 1, L = new Uint32Array((n + 1) * W);
-      for (var i = n - 1; i >= 0; i--) for (var j = m - 1; j >= 0; j--) L[i * W + j] = eq(E[i], N[j]) ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
-      var a = 0, b = 0;
-      while (a < n && b < m) { if (eq(E[a], N[b])) { pairs.push([a, b]); a++; b++; } else if (L[(a + 1) * W + b] >= L[a * W + b + 1]) a++; else b++; }
-    } else {
-      // very long conversations: messages that occur once on each side, kept in order
-      var cnt = {}, key = function (r, t) { return r + "|" + t; };
-      E.forEach(function (e) { if (e.kind === "turn") { var k = key(e.role, e.n); cnt[k] = (cnt[k] || 0) + 1; } });
-      var cnN = {}; N.forEach(function (x) { var k = key(x.role, x.n); cnN[k] = (cnN[k] || 0) + 1; });
-      var posN = {}; N.forEach(function (x, j) { var k = key(x.role, x.n); if (cnt[k] === 1 && cnN[k] === 1) posN[k] = j; });
-      var lastJ = -1;
-      E.forEach(function (e, i) { if (e.kind !== "turn") return; var k = key(e.role, e.n); if (posN[k] != null && posN[k] > lastJ) { pairs.push([i, posN[k]]); lastJ = posN[k]; } });
-    }
-    var proposals = [], pid = 0, matched = pairs.map(function (p) { return { turnId: E[p[0]].turn.turnId, incoming: p[1] }; });
-    var bounds = [[-1, -1]].concat(pairs, [[n, m]]);
-    for (var k = 0; k + 1 < bounds.length; k++) {
-      var e0 = bounds[k][0] + 1, e1 = bounds[k + 1][0], x0 = bounds[k][1] + 1, x1 = bounds[k + 1][1];
-      var es = E.slice(e0, e1), xs = N.slice(x0, x1), used = {};
-      var anchor = bounds[k][0] >= 0 ? E[bounds[k][0]].turn.turnId : null, closed = k > 0 && k + 1 < bounds.length - 1;
-      // the same message with different wording: never overwritten, only recorded if the researcher chooses
-      var lastX = -1, pairedAt = [];
-      es.forEach(function (e) {
-        if (e.kind !== "turn") return;
-        for (var q = lastX + 1; q < xs.length; q++) {
-          if (xs[q].role === e.role && similarity(e.n, xs[q].n) >= 0.5) {
-            used[q] = 1; lastX = q; pairedAt.push({ q: q, turnId: e.turn.turnId });
-            proposals.push({ id: "P" + (++pid), type: "differs", certain: false, turnId: e.turn.turnId, role: e.role, existing: e.turn.text, text: xs[q].text, similarity: Math.round(similarity(e.n, xs[q].n) * 100) / 100, incoming: xs[q].i });
-            return;
-          }
-        }
-      });
-      var gaps = es.filter(function (e) { return e.kind === "gap"; }), rest = xs.filter(function (x, q) { return !used[q]; });
-      // missing messages, paired in order with the other copy's messages between the same two matches
-      var sameShape = gaps.length === rest.length && gaps.every(function (g, q) { return !g.role || g.role === rest[q].role; });
-      var gi = 0, after = anchor;
-      rest.forEach(function (x) {
-        var g = null, q0 = xs.indexOf(x);
-        // a message the source lacked goes after the last message before it in the other copy
-        pairedAt.forEach(function (pa) { if (pa.q < q0) after = pa.turnId; });
-        if (sameShape) g = gaps[gi++];
-        else { for (var q = gi; q < gaps.length; q++) if (!gaps[q].role || gaps[q].role === x.role) { g = gaps[q]; gi = q + 1; break; } }
-        if (g) proposals.push({ id: "P" + (++pid), type: "fill", certain: sameShape && closed && !!g.role, gapId: g.gap.id, gapPage: g.gap.page || null, role: x.role, text: x.text, incoming: x.i,
-          why: sameShape ? (closed ? "Between two messages that match, the numbers and speakers of missing and supplied messages agree." : "At the " + (anchor ? "end" : "start") + " of the conversation: check the position.") : "The numbers or speakers around this gap do not agree: check before accepting." });
-        else proposals.push({ id: "P" + (++pid), type: "insert", certain: false, afterTurnId: after, role: x.role, text: x.text, incoming: x.i,
-          why: "The original source has no marker here. Add it only if the conversation really contained this message at this place." });
-      });
-    }
-    var c = { incoming: N.length, matched: matched.length, fills: 0, certain: 0, uncertain: 0, differs: 0, inserts: 0 };
-    proposals.forEach(function (p) { if (p.type === "fill") { c.fills++; if (p.certain) c.certain++; else c.uncertain++; } else if (p.type === "differs") c.differs++; else c.inserts++; });
-    c.gapsLeft = status(s).missing - c.fills;
-    return { matched: matched, proposals: proposals, counts: c };
-  }
-  // accepted: { proposalId: true } (a "differs" proposal accepted records the other version as a difference)
-  function applySupplement(s, plan, accepted, meta, at) {
-    var now = at || new Date().toISOString();
-    s.supplements = s.supplements || [];
-    var sup = { id: "SUP-" + pad(s.supplements.length + 1, 2), label: str(meta && meta.label) || "supplementary copy", kind: str(meta && meta.kind), fileName: str(meta && meta.fileName).slice(0, 260), fileType: str(meta && meta.fileType),
-      method: str(meta && meta.method), at: now, incoming: plan.counts.incoming, matched: plan.counts.matched, applied: { fills: 0, inserts: 0, differences: 0 }, fingerprint: str(meta && meta.fingerprint) };
-    var res = { filled: [], inserted: [], differences: 0, skipped: 0 };
-    // gaps first, then the turns the source lacked, then differences: positions stay right whatever the order
-    plan.proposals.filter(function (p) { return accepted[p.id] && p.type === "fill"; }).forEach(function (p) {
-      var r = fillGap(s, p.gapId, { role: p.role, text: p.text, via: "supplement", supplement: sup, allowDuplicate: true, at: now });
-      if (r.turn) { res.filled.push(r.turn.turnId); sup.applied.fills++; } else res.skipped++;
+  // supplementary copies whose messages are still in the session
+  function activeSupplements(s) {
+    return (s.supplements || []).filter(function (u) { return !u.withdrawnAt; }).map(function (u) {
+      return { id: u.id, label: u.label, at: u.at, messages: s.turns.filter(function (t) { return t.via === "supplement" && t.supplied && t.supplied.supplement === u.id; }).length,
+        differences: (s.discrepancies || []).filter(function (d) { return d.supplement === u.id; }).length };
     });
-    plan.proposals.filter(function (p) { return accepted[p.id] && p.type === "insert"; }).forEach(function (p) {
-      var dup = s.turns.filter(function (t) { return t.role === p.role && t.fp === I.fp(normal(p.text)); })[0];
-      if (dup) { res.skipped++; return; }
-      var t = insertAfter(s, p.afterTurnId, p.role, p.text, sup, now);
-      if (t) { res.inserted.push(t.turnId); sup.applied.inserts++; }
-    });
-    s.discrepancies = s.discrepancies || [];
-    plan.proposals.filter(function (p) { return accepted[p.id] && p.type === "differs"; }).forEach(function (p) {
-      if (s.discrepancies.some(function (d) { return d.turnId === p.turnId && d.text === p.text; })) { res.skipped++; return; }
-      s.discrepancies.push({ turnId: p.turnId, status: "conflict", text: p.text, supplement: sup.id, at: now, resolved: false });
-      res.differences++; sup.applied.differences++;
-    });
-    s.supplements.push(sup);
-    s.events.push({ type: "conversation_supplemented", at: now, detail: sup.id + " (" + sup.label + "): " + plan.counts.incoming + " messages compared, " + plan.counts.matched + " already present, " + sup.applied.fills + " missing restored, " +
-      sup.applied.inserts + " added where the source had no marker, " + sup.applied.differences + " differences recorded; nothing overwritten." });
-    return { supplement: sup, result: res };
   }
 
   /* ---------- where material in a message came from (declared by the researcher, never inferred) ---------- */
@@ -275,10 +175,7 @@
     return true;
   }
 
-  // identifies a plan, so that what the researcher reviewed is exactly what is applied
-  function signature(plan) { return plan.proposals.map(function (p) { return [p.id, p.type, p.gapId || p.turnId || p.afterTurnId || "", p.role, I.fp(p.text)].join(":"); }).join("|"); }
-
   root.SPLC = root.SPLC || {};
-  root.SPLC.repair = { signature: signature, sequence: sequence, status: status, openRoles: openRoles, ensureGaps: ensureGaps, fillGap: fillGap, insertAfter: insertAfter, align: align, applySupplement: applySupplement,
-    reorder: reorder, norm: norm, similarity: similarity, ORIGIN_TYPES: ORIGIN_TYPES, declareOrigin: declareOrigin, removeOrigin: removeOrigin };
+  root.SPLC.repair = { sequence: sequence, status: status, openRoles: openRoles, ensureGaps: ensureGaps, fillGap: fillGap, withdrawSupplement: withdrawSupplement, activeSupplements: activeSupplements,
+    reorder: reorder, ORIGIN_TYPES: ORIGIN_TYPES, declareOrigin: declareOrigin, removeOrigin: removeOrigin };
 })(typeof self !== "undefined" ? self : globalThis);

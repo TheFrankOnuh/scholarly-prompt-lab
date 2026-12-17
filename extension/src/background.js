@@ -169,16 +169,13 @@ const handlers = {
     if (r.warning) return { warning: r.warning, duplicateOf: r.duplicateOf };
     s.reviewed = false; await save(s); return { turnId: r.turn.turnId, status: self.SPLC.repair.status(s) };
   },
-  // supplementing from another copy: first what would change (nothing is saved), then only what the researcher accepted.
-  // The plan is worked out again here from the same copy, so the panel cannot apply anything the alignment did not propose.
-  async supplementPlan({ id, turns }) { const s = await DB.get(id); if (!s) throw new Error("That session is not here."); return self.SPLC.repair.align(s, Array.isArray(turns) ? turns : []); },
-  async supplementApply({ id, turns, accepted, meta }) {
+  // 0.4.1's supplementary-copy import is discontinued: there is no handler that adds messages from another source to a
+  // session. Messages it added earlier can be withdrawn together, safely.
+  async withdrawSupplement({ id, supplementId }) {
     const s = await DB.get(id); if (!s) throw new Error("That session is not here.");
-    const plan = self.SPLC.repair.align(s, Array.isArray(turns) ? turns : []);
-    if (meta && meta.signature && meta.signature !== self.SPLC.repair.signature(plan)) throw new Error("The conversation changed since these proposals were made. Review them again; nothing was changed.");
-    const ok = {}; plan.proposals.forEach((p) => { if (accepted && accepted[p.id] === true) ok[p.id] = true; });
-    const r = self.SPLC.repair.applySupplement(s, plan, ok, meta || {});
-    s.reviewed = false; await save(s); return { result: r.result, supplement: r.supplement.id, status: self.SPLC.repair.status(s) };
+    const r = self.SPLC.repair.withdrawSupplement(s, supplementId);
+    if (r.error) throw new Error(r.error);
+    s.reviewed = false; await save(s); return { removed: r.removed.length, differences: r.differences };
   },
   async declareOrigin({ id, turnId, origin }) { const s = await DB.get(id); const r = self.SPLC.repair.declareOrigin(s, turnId, origin || {}); if (r.error) throw new Error(r.error); s.reviewed = false; await save(s); return r.origin; },
   async removeOrigin({ id, turnId, originId }) { const s = await DB.get(id); if (!self.SPLC.repair.removeOrigin(s, turnId, originId)) throw new Error("Nothing to remove."); s.reviewed = false; return save(s); },

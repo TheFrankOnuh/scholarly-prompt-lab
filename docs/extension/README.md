@@ -7,7 +7,7 @@ Open-source scholarly software (a Chrome extension, Manifest V3) for documenting
 | Document | Contents |
 |---|---|
 | [STATUS.md](STATUS.md) | What is done, what is outstanding, decisions for the author |
-| [REPAIR.md](REPAIR.md) | 0.4.1: repairing and supplementing a conversation, provenance, navigation, material from elsewhere |
+| [REPAIR.md](REPAIR.md) | Missing messages and their restoration, provenance, navigation, material from elsewhere; the discontinued supplementary import |
 | [PDF-IMPORT.md](PDF-IMPORT.md) | PDF conversation import: the genuine diagnosis, how it works, PDF.js security review, limits |
 | [SHARED-LINKS.md](SHARED-LINKS.md) | Import from Shared Link: providers' permissions (none permits it), and the saved-file import implemented instead |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | AI services, their terms on automated extraction, and why capture is deliberate |

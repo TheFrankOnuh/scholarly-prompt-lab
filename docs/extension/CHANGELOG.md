@@ -1,5 +1,14 @@
 # Research Companion: version history
 
+## 0.4.2 (release candidate, not published)
+
+- **Supplementing from another copy is discontinued.** "Supplement from another copy" is removed from the panel, and the service worker no longer has any path that adds messages from another source to a session. The 0.4.1 implementation is kept on the Git branch `archive/supplementary-import-0.4.1`. Messages from different files are never combined automatically: another source is imported as a separate session (also in Scholarly Prompt Lab, where a printed PDF is always a new conversation).
+- **Sessions supplemented with 0.4.1 stay readable**, with their sources named. A notice offers *Remove the messages from SUP-01*: it removes only the messages that copy added (and the differences it recorded), reopens the gaps they filled, leaves the original source's messages and the researcher's own restorations unchanged, and records the withdrawal.
+- **Incomplete imports** are reported plainly before import ("N messages in this conversation are not in the PDF … Nothing is filled in for them"), with two choices: *Import as a partial record*, or *Choose a different source* (a separate session). The completeness line in the session repeats the options.
+- **Simpler import screen**: what was found and what is missing first; the title and *Keep the original PDF*; everything else (counts, service, link, destination, warnings) under *More details*; shorter instructions.
+- No new features. Everything else is as in 0.4.1.
+
+
 ## 0.4.1 (prepared for review, not published)
 
 - **Conversation repair**: one gap per missing message, shown in its place; *Restore this message* by pasting; restored messages marked as supplied by the researcher, with date and method, and no interaction time; completeness updated after each repair; removing a restored message reopens its gap; identifiers never reused.

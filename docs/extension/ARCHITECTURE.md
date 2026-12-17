@@ -11,7 +11,7 @@ extension/
   manifest.json            Manifest V3; Chrome 116 or later (side panel API, sidePanel.open)
   src/background.js        service worker: the only writer of sessions; context menu; badge; transfer
   src/shared/session.js    pure: sessions, deliberate capture, pasted conversations, official exports, branches, claims, annotations, pause/close
-  src/shared/repair.js     pure (0.4.1): the conversation in order with its gaps; restoring a gap; aligning a supplementary copy; declared content origins
+  src/shared/repair.js     pure: the conversation in order with its gaps; restoring a gap by pasting; withdrawing messages a 0.4.1 supplementary copy added; declared content origins
   src/shared/pdf-conversation.js  pure: a printed PDF → turns, with page numbers and missing messages (a copy of the Lab's file)
   vendor/pdfjs/            PDF.js 6.5.438 (legacy build), unmodified, Apache 2.0; loaded only when a PDF is chosen
   src/shared/paste-reader.js  pure: an entire pasted conversation → turns (speaker markers in a formatted copy, then text labels); flags what is uncertain

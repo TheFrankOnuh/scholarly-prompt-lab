@@ -1,4 +1,4 @@
-# Conversation repair, supplementary copies, provenance and material from elsewhere (Companion 0.4.1)
+# Conversation repair, provenance and material from elsewhere (Companion 0.4.1, updated for 0.4.2)
 
 **Prepared on 17 December 2026, on `feature/research-companion`. Not merged, not published.** Capture methods are unchanged: PDF import, whole-conversation paste and official exports. No shared-link retrieval.
 
@@ -11,22 +11,12 @@
 - Removing a restored message reopens its gap. Removing any message keeps the gaps around it in place. Message identifiers are never reused.
 - The completeness line updates after each repair: missing messages by speaker; how many restored, and how. When none is missing, it says so and that completeness still cannot be established from the sources. The record's coverage stays `partial` while any message is missing and becomes `unknown` (never `complete`) afterwards.
 
-## 2. Supplementing from another copy
+## 2. Supplementing from another copy: discontinued in 0.4.2
 
-*Supplement from another copy* (in a session imported from a PDF, saved page or paste) takes a paste or a file (PDF, HTML, MHTML, TXT, Markdown), read on the device as for an import.
+0.4.1 could align another copy of the conversation with an imported one and propose missing messages from it. **The author discontinued this in 0.4.2.** The panel no longer offers it, and the service worker has no handler that adds messages from another source to a session. The implementation, its tests and this section's earlier description are kept on the Git branch `archive/supplementary-import-0.4.1` for possible future consideration.
 
-**Deterministic alignment** (`extension/src/shared/repair.js`, `align`):
-1. Messages are compared by speaker and words, with formatting, punctuation and spacing set aside.
-2. Identical messages are matches (the longest common subsequence of the two conversations; for very long ones, messages that occur once on each side). A match is never added again.
-3. Between two matches, missing messages are paired in order with the other copy's messages. When the numbers and speakers agree on both sides, the proposal is **certain** and starts ticked. Otherwise (and at the very start or end of the conversation) it **needs the researcher's check** and starts unticked.
-4. A message in the same place whose wording differs (at least half its words in common) is **never overwritten**: the proposal, unticked, is to record the other version as a difference; the existing wording stays.
-5. A message the original source had no marker for is proposed, unticked, as an addition after the last message before it in the other copy.
-
-Nothing changes until the researcher ticks proposals and chooses *Apply the ticked changes*. The service worker works out the proposals again from the same copy and refuses to apply them if the conversation changed in the meantime. Applying the same copy again proposes nothing that was already applied.
-
-Each restored or added message records its source (`SUP-01`, "a pasted copy" or the file's name and type), the date and the method. Differences are kept as discrepancies (`conflict`) with their source.
-
-**Known limit:** a plain-text copy whose messages quote a speaker label alone on a line ("You said:") is split at that line by the text reader, so the alignment around it is uncertain and every proposal there needs a check. A formatted copy (copy and paste from the browser, or a saved page) keeps the speakers apart.
+- Messages from different files are never combined automatically. A more complete source (such as the official data export) is imported as a separate session; in Scholarly Prompt Lab a printed PDF is always a new conversation, even when Import is opened from inside an existing one.
+- **Sessions supplemented with 0.4.1** stay readable: their messages keep their place and their source ("From a pasted copy (SUP-01), confirmed by you on …"), and records built from them stay valid. A notice offers *Remove the messages from SUP-01*: it removes exactly the messages that copy added and the differences it recorded, reopens the gaps those messages filled, leaves every message from the original source and every message the researcher restored by pasting unchanged, keeps the copy listed as withdrawn, and records the withdrawal as an event.
 
 ## 3. Provenance of each message
 
@@ -38,7 +28,7 @@ The card of each message says how it reached the record and whether a time is kn
 | Saved page or file | From the saved HTML · no time in the file |
 | Pasted conversation | From the pasted copy · no time in a copy |
 | Restored by pasting | Restored by you on 17 Dec 2026, pasted into the gap (page 7 of the source) · no interaction time |
-| Supplementary copy | From a pasted copy (SUP-01), confirmed by you on 17 Dec 2026 · fills a missing message (page 7) · no interaction time |
+| Supplementary copy (sessions from 0.4.1 only) | From a pasted copy (SUP-01), confirmed by you on 17 Dec 2026 · fills a missing message (page 7) · no interaction time |
 | Official export | From the AI service's data export · its time |
 | Selected or pasted turn | Selected by you · added at its time |
 
@@ -56,15 +46,10 @@ Messages are cards, collapsed to a heading, the provenance line and a snippet; a
 - **Claim History** (Companion and Lab): a claim first appearing in such a message says so, adding that this "does not establish who originated" the claim.
 - **Independent Claim Defence**: a claim first appearing in such material adds one proposed question (template J2) asking for the student's own reasoning from the evidence, with the guidance that explaining material from elsewhere is not the same as having produced it, and that producing it is not what is assessed. Like every question, it starts as *proposed*.
 
-## 6. Genuine acceptance (the author's files, not committed)
+## 6. Genuine acceptance
 
-The author's 28-page printed ChatGPT conversation (31 missing messages) was supplemented with the author's saved page of the same conversation (which holds only the first exchange):
-- the first prompt was recognised as the same message despite different formatting;
-- the first response was proposed for the first gap, as **needs check** (the saved page ends there), and placed correctly when accepted;
-- the record stayed valid; coverage went from 3 prompts and 28 responses missing to 3 and 27; a further manual repair made it 26.
-
-No complete genuine copy of that conversation was available, so a full repair with genuine text was not possible here.
+The author's 28-page printed ChatGPT conversation (31 missing messages) imports as a partial record with every missing message in its place; a manual restoration by pasting updates the counts as described (TESTING.md). The 0.4.1 supplementary-copy test on the author's files is recorded on the archive branch.
 
 ## 7. What did not change
 
-PDF reading (`pdf-conversation.js`) and its performance; capture methods; permissions (none added); the Lab's Research and Teaching capabilities; fonts and identity. The Lab's own PDF import (without the Companion) is unchanged; to supplement a conversation in the Lab, its existing *Import into this conversation* aligns a later transcript with the turns already recorded.
+PDF reading (`pdf-conversation.js`) and its performance; capture methods; permissions (none added); the Lab's Research and Teaching capabilities; fonts and identity. The Lab's own PDF import (without the Companion) always creates a new conversation. The Lab's established checkpoint-and-transcript import into an existing conversation (for records written by the AI system under the SPL protocol) is unchanged: it shows the alignment for review and adds nothing until the researcher saves.

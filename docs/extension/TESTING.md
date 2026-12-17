@@ -1,6 +1,25 @@
-# Testing: SPL Research Companion 0.4.1
+# Testing: SPL Research Companion 0.4.2
 
-Run on 17 December 2026 (0.4.1 sections) and 16 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+Run on 17 December 2026 (0.4.2 and 0.4.1 sections) and 16 December 2026, on the branch `feature/research-companion`, in Chromium (headless, Linux). All test conversations and export files are synthetic and labelled as such. No genuine research conversation appears in any fixture, log or screenshot.
+
+## 0.4.2: supplementary import removed; release candidate
+
+**What was checked:** that "Supplement from another copy" is gone from the panel and from the service worker (no handler adds messages from another source; a request for the old handler is refused); that a restoration can only be the researcher's own paste; that a session supplemented with 0.4.1 opens with its messages in place and their source named, and that *Remove the messages from SUP-01* removes exactly those messages and that copy's recorded difference, reopens the gaps, leaves every message from the original PDF and every message the researcher restored unchanged, records the withdrawal and keeps the record valid; that the import preview states what was found and what is missing, offers *Import as a partial record* or *Choose a different source* (which imports nothing); that in the Lab a PDF imported from inside an existing conversation becomes a separate conversation and leaves the existing one unchanged.
+
+| Suite | Result |
+|---|---|
+| Unit tests (CI command) | **291 tests, 291 passing** (`tests/repair.test.js` now: 0.4.2 removal, a 0.4.1 supplemented session readable, safe withdrawal) |
+| `companion.e2e.js` | 45 checks, all passing |
+| `companion-import.e2e.js` | 58 checks, all passing |
+| `companion-repair.e2e.js` | 29 checks, all passing (supplement checks replaced by removal, legacy and withdrawal checks; simplified preview) |
+| `research-pdf-import.e2e.js` (Lab without the extension) | 13 checks, all passing (a PDF from inside a conversation becomes a separate one) |
+| `research-storage.e2e.js`, `research-navigation.e2e.js` | 30 and 24 checks, all passing |
+| `research-accessibility`, `teaching-accessibility` | no axe violations (not proof of full compliance) |
+| `teaching-offline`, `teaching-workflow` | no errors |
+| Package verifier | all three builds verified; PDF.js pinned and unmodified |
+| Identity check, protocol documentation check | pass |
+
+**PDF parsing unaffected** (benchmark rerun, same cloud container): 10 pages 0.23 s to the preview, 100 pages 0.64 s, 500 pages 2.65 s (2.09–2.24 s in earlier runs; within run-to-run variation on a shared machine, far under the 60 s target); every turn sequence, paragraph, code block, table and link still exact; the genuine 28-page PDF 0.53 s.
 
 ## 0.4.1: repair, supplementary copies, provenance, navigation, content origins
 
@@ -73,7 +92,7 @@ Earlier runs of the benchmark found four defects, all fixed and now covered: an 
 - the manifest: MV3, exactly four permissions, no host permissions or content scripts, private windows not allowed, transfers limited to the Lab, no `eval`, remote scripts or network requests;
 - the Lab reads Companion files in Research Mode and Teaching Mode.
 
-Whole suite: **291 tests, 291 passing** (0.4.1).
+Whole suite: **291 tests, 291 passing** (0.4.2).
 
 ## Package verification (`tools/verify-extension-package.mjs`)
 

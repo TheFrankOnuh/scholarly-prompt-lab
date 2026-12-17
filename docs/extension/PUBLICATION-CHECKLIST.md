@@ -13,8 +13,8 @@
 ## Package
 
 - [x] Manifest V3 (`extension/manifest.json`); `minimum_chrome_version` 116. The side panel API needs Chrome 114+, and `sidePanel.open()` was introduced in Chrome 116. Source: https://developer.chrome.com/docs/extensions/reference/api/sidePanel
-- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.4.1-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
-- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.4.1-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests or documentation; one third-party library, PDF.js 6.5.438 (legacy build, Apache 2.0), unmodified and checked against its published SHA-256, without its scripting sandbox, viewer or WebAssembly decoders; no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
+- [x] Package: `node tools/package-extension.mjs --store` → `dist/spl-research-companion-0.4.2-store.zip` (reproducible; prints SHA-256). The store build allows only `https://thefrankonuh.github.io/scholarly-prompt-lab/*` in `externally_connectable`.
+- [x] Verified with `node tools/verify-extension-package.mjs dist/spl-research-companion-0.4.2-store.zip`. It checks for: no host permissions of any kind (including optional ones), no content scripts or web-accessible resources, no inactive capture logic, tests or documentation; one third-party library, PDF.js 6.5.438 (legacy build, Apache 2.0), unmodified and checked against its published SHA-256, without its scripting sandbox, viewer or WebAssembly decoders; no `eval`, no code built from strings, no remote scripts, no network requests and no injection into pages.
 - [x] 128×128 icon in the package, with artwork 96×96 and 16 px transparent padding. Source: https://developer.chrome.com/docs/webstore/images
 - [x] No remote code: no `eval`, no remote scripts, CSP `script-src 'self'`; checked by `tests/companion.test.js`. Policy: https://developer.chrome.com/docs/webstore/program-policies/policies (remote hosted code).
 - [x] Narrowest permissions (PERMISSIONS.md). Same policy page: "Request access to the narrowest permissions necessary…".
@@ -83,5 +83,5 @@ Fields from https://developer.chrome.com/docs/webstore/cws-dashboard-privacy:
 1. Approve the platform approach (COMPATIBILITY.md: deliberate capture only, recommended).
 2. Merge `feature/research-companion` (with `consolidation/audit`) so the privacy policy URL and the Lab's transfer support are live.
 3. Register the developer account and pay the fee.
-4. Upload `dist/spl-research-companion-0.4.1-store.zip`, the listing text, the images and the privacy answers above.
+4. Upload `dist/spl-research-companion-0.4.2-store.zip`, the listing text, the images and the privacy answers above.
 5. After publication, add the store's extension identifier to the documentation. The Lab does not need it: the Companion passes its identifier when it opens the Lab.

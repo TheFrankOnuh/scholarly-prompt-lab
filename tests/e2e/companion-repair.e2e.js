@@ -28,6 +28,11 @@ function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name +
   const cur = () => sw.evaluate(async () => { const { activeId } = await chrome.storage.local.get('activeId'); return self.SPLC.db.get(activeId); });
 
   /* import the printed fixture */
+  await p.setInputFiles('#convFile', FIX); await p.waitForSelector('#importConv');
+  check('the preview says plainly what was found and what is missing, and offers a partial record or another source', /^Found \d+ prompts and \d+ responses in “synthetic-chatgpt-10\.pdf” \(10 pages\)\.$/.test((await p.textContent('#pvSummary')).trim()) &&
+    /not in the PDF/.test(await p.textContent('#pvPartial')) && /separate session/.test(await p.textContent('#pvPartial')) && /Import as a partial record/.test(await p.textContent('#importConv')) && !(await p.isVisible('#pvPlatform')));
+  await p.click('#pvOther');
+  check('“Choose a different source” clears the preview without importing anything', !(await p.$('#importConv')) && (await sw.evaluate(async () => (await self.SPLC.db.all()).length)) === 0);
   await p.setInputFiles('#convFile', FIX); await p.waitForSelector('#importConv'); await p.click('#importConv'); await p.waitForSelector('#cvList');
   const missing = truth.turns.filter((t) => t.kind === 'missing' || t.kind === 'image').length;
   const items = await p.$$eval('#cvList > li', (l) => l.map((x) => x.classList.contains('gap') ? 'gap' : 'turn'));
@@ -62,45 +67,37 @@ function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name +
   check('the message is restored in its place, marked as supplied by the researcher', rt && rt.fillsGap === g1 && /Restored as T\d+/.test(await p.textContent('#status')));
   check('its provenance line says who supplied it, when, and that no interaction time is known', /^Restored by you on .+, pasted into the gap \(page \d+ of the source\) · no interaction time$/.test((await p.textContent('#card-' + rt.turnId + ' .card-prov')).trim()), await p.textContent('#card-' + rt.turnId + ' .card-prov'));
   check('the completeness line is updated', new RegExp('Partial record: ' + (missing - 1) + ' messages? missing').test(await p.textContent('#completeness')) && /Restored so far: 1 \(1 pasted by you/.test(await p.textContent('#completeness')));
-  /* supplement from a pasted copy: every message, with the missing ones present */
-  s = await cur();
-  // the other copy, as a browser puts a formatted copy on the clipboard: each message marked with its speaker
-  const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const msgs = truth.turns.map((t, k) => { const have = s.turns.find((x) => x.seq === k + 1); return { role: t.role, text: have ? have.text : 'Synthetic message ' + (k + 1) + ', restored from another copy.' }; });
-  const htmlOf = (list) => '<html><body>' + list.map((m) => '<div data-message-author-role="' + (m.role === 'ai' ? 'assistant' : 'user') + '"><p>' + esc(m.text) + '</p></div>').join('') + '</body></html>';
-  const pasteHtml = (list) => p.evaluate((h) => { const ta = document.getElementById('supPaste'); const dt = new DataTransfer(); dt.setData('text/html', h); dt.setData('text/plain', 'copy'); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, htmlOf(list));
-  const full = msgs.concat([{ role: 'researcher', text: 'Synthetic extra prompt the PDF never reached.' }]);
-  await p.click('#supBox > summary');
-  await pasteHtml(full);
-  await p.waitForSelector('#supFacts');
-  const facts = await p.$$eval('#supFacts dt', (d) => Object.fromEntries(d.map((x) => [x.textContent, x.nextElementSibling.textContent])));
-  check('the proposals are shown before anything changes, with matches, fills and additions counted', /not added again/.test(facts['Already in the conversation']) && facts['Missing messages it can restore'].startsWith(String(missing - 1)) && facts['Not in the original source'] === '1', facts);
-  const ticked = await p.$$eval('#supList input[type=checkbox]', (b) => b.map((x) => x.checked));
-  check('certain fills start ticked; the addition the original lacked starts unticked', ticked.filter(Boolean).length === missing - 1 && ticked[ticked.length - 1] === false, ticked);
-  const before = (await cur()).turns.length;
-  check('nothing has changed yet', before === s.turns.length);
-  await p.click('#supApply'); await p.waitForTimeout(600);
-  s = await cur();
-  check('applied: the missing messages are restored, the unticked addition is not added', s.turns.length === before + missing - 1 && !s.turns.some((t) => /extra prompt/.test(t.text)) && /Nothing was overwritten/.test(await p.textContent('#status')), await p.textContent('#status'));
-  check('the completeness line says nothing is still missing, without claiming completeness', /No message is still missing/.test(await p.textContent('#completeness')) && /cannot be established/.test(await p.textContent('#completeness')));
-  const sup = s.turns.find((t) => t.via === 'supplement');
-  check('a message from the copy is marked with its source', /^From a pasted copy \(SUP-01\), confirmed by you on .+ · fills a missing message/.test((await p.textContent('#card-' + sup.turnId + ' .card-prov')).trim()));
-  // the same copy again adds nothing
-  await p.click('#supBox > summary').catch(() => {});
-  if (!(await p.isVisible('#supPaste'))) await p.click('#supBox > summary');
-  await pasteHtml(msgs);
-  await p.waitForSelector('#supFacts');
-  check('the same copy again: every message already present, nothing proposed', /Nothing to add/.test(await p.textContent('#supOut')));
+  /* 0.4.2: supplementing from another copy is gone */
+  check('there is no way to add messages from another copy', !(await p.$('#supBox')) && !/Supplement from another copy/.test(await p.textContent('main')));
+  const refused = await p.evaluate(() => new Promise((res) => chrome.runtime.sendMessage({ type: 'supplementPlan', id: 'x', turns: [] }, (r) => res(r))));
+  check('and the service worker no longer offers it', !refused || refused.ok === false, refused);
 
-  /* a conflicting copy: a different wording is never overwritten */
-  const t1 = s.turns.find((t) => t.role === 'ai' && t.via === 'paste-conversation');
-  const conflicting = ['You said:', s.turns[s.turns.indexOf(t1) - 1].text, 'ChatGPT said:', t1.text.replace('Synthetic paragraph 1', 'A differently worded synthetic paragraph 1')];
-  await p.evaluate((text) => { const ta = document.getElementById('supPaste'); const dt = new DataTransfer(); dt.setData('text/plain', text); ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, conflicting.join('\n'));
-  await p.waitForTimeout(400);
-  check('a different wording is proposed as a difference, unticked', /Record a different wording/.test(await p.textContent('#supList')) && !(await p.isChecked('#supList input[type=checkbox]')));
-  await p.check('#supList input[type=checkbox]'); await p.click('#supApply'); await p.waitForTimeout(500);
+  /* a session supplemented with 0.4.1 stays readable, and its supplementary messages can be withdrawn safely */
+  await sw.evaluate(async () => {
+    const { activeId } = await chrome.storage.local.get('activeId'); const s = await self.SPLC.db.get(activeId);
+    const I = self.SPLC.session._internal, RP = self.SPLC.repair, now = new Date().toISOString();
+    const open = RP.sequence(s).filter((x) => x.kind === 'gap');
+    open.forEach((x, k) => {
+      const t = I.addTurn(s, { role: x.role || 'ai' }, 'Synthetic message ' + (k + 1) + ' from a 0.4.1 supplementary copy.', 'fill:' + x.gap.id, null, now);
+      Object.assign(t, { via: 'supplement', fillsGap: x.gap.id, seq: x.gap.seq, supplied: { at: now, method: 'from a supplementary copy confirmed by the researcher', supplement: 'SUP-01', source: 'a pasted copy', gapPage: x.gap.page, gapKind: x.gap.kind } });
+      x.gap.filledBy.push(t.turnId); x.gap.resolved = true; x.gap.resolved_by = t.turnId;
+    });
+    RP.reorder(s);
+    s.supplements = [{ id: 'SUP-01', label: 'a pasted copy', kind: 'paste', at: now, incoming: 0, matched: 0, applied: { fills: open.length, inserts: 0, differences: 1 } }];
+    s.discrepancies = [{ turnId: 'T002', status: 'conflict', text: 'A differently worded synthetic response.', supplement: 'SUP-01', at: now, resolved: false }];
+    await self.SPLC.db.put(s);
+  });
+  await p.reload(); await p.waitForSelector('#legacySup');
   s = await cur();
-  check('the original wording is kept; the other version is recorded as a difference', s.turns.find((t) => t.turnId === t1.turnId).text === t1.text && s.discrepancies.length === 1 && s.discrepancies[0].turnId === t1.turnId);
+  const before = s.turns.filter((t) => t.via !== 'supplement').map((t) => t.turnId + '|' + t.text);
+  const legacyTurn = s.turns.find((t) => t.via === 'supplement');
+  check('a 0.4.1 supplemented session opens, with its messages in place and their source named', /^From a pasted copy \(SUP-01\), confirmed by you on .+ · fills a missing message/.test((await p.textContent('#card-' + legacyTurn.turnId + ' .card-prov')).trim()) && /No message is still missing/.test(await p.textContent('#completeness')));
+  check('it explains that adding from another copy is no longer offered, and offers to remove those messages', /no longer offered/.test(await p.textContent('#legacySup')) && await p.isVisible('#withdraw-SUP-01'));
+  await p.click('#withdraw-SUP-01'); await p.waitForTimeout(500);
+  s = await cur();
+  check('removing them leaves every original and researcher-restored message unchanged', JSON.stringify(s.turns.map((t) => t.turnId + '|' + t.text)) === JSON.stringify(before) && !s.turns.some((t) => t.via === 'supplement'));
+  check('the gaps they filled are open again, and the difference from that copy is withdrawn', new RegExp('Partial record: ' + (missing - 1) + ' messages? missing').test(await p.textContent('#completeness')) && s.discrepancies.length === 0 && s.supplements[0].withdrawnAt && !(await p.$('#legacySup')));
+  check('the withdrawal is recorded', s.events.some((e) => e.type === 'supplement_withdrawn'));
 
   /* content origins */
   await p.click('#card-T001 summary'); await p.waitForTimeout(100);
@@ -115,14 +112,14 @@ function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name +
   /* the record, a backup and a restore */
   const rec = await sw.evaluate(async () => { const { activeId } = await chrome.storage.local.get('activeId'); return self.SPLC.record.build(await self.SPLC.db.get(activeId)); });
   check('the record is valid, with each source told apart', P.validateRecord(rec).length === 0 && rec.turns.some((t) => t.provenance.origin === 'researcher_reported' && /pasted into the place of a message missing/.test(t.provenance.source_ref)) &&
-    rec.turns.some((t) => /taken on .* from a pasted copy \(SUP-01\)/.test(t.provenance.source_ref)) && rec.turns.some((t) => t.provenance.origin === 'system_recorded' && /printed to PDF, page/.test(t.provenance.source_ref)) &&
-    rec.turns.every((t) => t.timestamp === null) && rec.discrepancies.length === 1 && rec.turns[0].content_origins[0].type === 'external_ai');
+    rec.turns.some((t) => t.provenance.origin === 'system_recorded' && /printed to PDF, page/.test(t.provenance.source_ref)) &&
+    rec.turns.every((t) => t.timestamp === null) && rec.coverage.status === 'partial' && rec.turns[0].content_origins[0].type === 'external_ai');
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('text=Back up all sessions')]);
   const backupPath = await bk.path();
   await p.click('text=Delete all sessions'); await p.waitForTimeout(400);
   await p.setInputFiles('#rsFile', backupPath); await p.waitForTimeout(600);
   const rec2 = await sw.evaluate(async () => { const all = await self.SPLC.db.all(); return self.SPLC.record.build(all[0]); });
-  check('a backup restores every source, gap and declaration exactly', JSON.stringify(rec2.turns) === JSON.stringify(rec.turns) && JSON.stringify(rec2.gaps) === JSON.stringify(rec.gaps) && JSON.stringify(rec2.discrepancies) === JSON.stringify(rec.discrepancies));
+  check('a backup restores every source, gap and declaration exactly', JSON.stringify(rec2.turns) === JSON.stringify(rec.turns) && JSON.stringify(rec2.gaps) === JSON.stringify(rec.gaps) && JSON.stringify(rec2.events) === JSON.stringify(rec.events));
 
   /* transfer to the Lab: provenance and declarations arrive */
   const sid = (await sw.evaluate(async () => (await self.SPLC.db.all())[0].id));
@@ -130,10 +127,10 @@ function check(name, ok, detail) { console.log((ok ? 'ok   ' : 'FAIL ') + name +
   await p.reload(); await p.waitForSelector('text=Your sessions');
   const [lab] = await Promise.all([ctx.waitForEvent('page'), p.click('text=Transfer to Scholarly Prompt Lab')]);
   lab.on('dialog', (d) => d.accept());
-  await lab.waitForSelector('#ciBody button:has-text("Add as a new conversation")', { timeout: 20000 });
+  await lab.waitForSelector('#ciBody button:has-text("Add as a new conversation")', { timeout: 20000 }).catch(async (e) => { console.log('LAB SHOWS:', (await lab.textContent('body').catch(() => '')).slice(0, 600)); throw e; });
   await lab.click('#ciBody button:has-text("Add as a new conversation")'); await lab.waitForTimeout(1200);
-  const conv = await lab.evaluate(() => { const all = window.LAB_CONV.all(); const c = all[all.length - 1]; return { origins: c.turns[0].contentOrigins, refs: c.turns.map((t) => t.provenance.origin + '|' + t.provenance.source_ref), gaps: c.gaps.map((g) => g.resolved), disc: c.discrepancies.map((d) => d.status) }; });
-  check('the Lab keeps the provenance of every message, the restored gaps, the difference and the declaration', conv.origins.length === 1 && conv.refs.some((r) => /^researcher_reported\|.*pasted into the place/.test(r)) && conv.gaps.every(Boolean) && conv.disc[0] === 'conflict', conv);
+  const conv = await lab.evaluate(() => { const all = window.LAB_CONV.all(); const c = all[all.length - 1]; return { origins: c.turns[0].contentOrigins, refs: c.turns.map((t) => t.provenance.origin + '|' + t.provenance.source_ref), gaps: c.gaps.map((g) => g.resolved) }; });
+  check('the Lab keeps the provenance of every message, the gaps (restored and open) and the declaration', conv.origins.length === 1 && conv.refs.some((r) => /^researcher_reported\|.*pasted into the place/.test(r)) && conv.gaps.some(Boolean) && conv.gaps.some((g) => !g), conv);
   await lab.evaluate(() => { const b = document.querySelector('button.cv-mode, #logMode button[data-mode="conv"]'); if (b) b.click(); });
   check('the Lab shows the declaration on the message', /Material from elsewhere, as declared by the researcher/.test(await lab.textContent('body')));
   await lab.close();
